@@ -1,0 +1,24 @@
+[package]
+name = "microservices"
+description = "A microservice, an HTTP gateway and a hybrid application"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+pravel = { workspace = true, features = ["microservices"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+pravel-testing = { workspace = true, features = ["microservices"] }
+tokio = { workspace = true, features = ["macros", "net", "rt", "sync", "time"] }

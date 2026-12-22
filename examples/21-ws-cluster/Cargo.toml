@@ -1,0 +1,27 @@
+[package]
+name = "ws-cluster"
+description = "A chat that runs as two nodes, with Redis or in memory"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+pravel.workspace = true
+# `redis` is for `REDIS_URL`: the broker and the session store of the nodes.
+pravel-websockets = { workspace = true, features = ["redis"] }
+serde.workspace = true
+tokio = { workspace = true, features = ["net", "rt"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt", "sync", "time"] }
+tokio-tungstenite.workspace = true

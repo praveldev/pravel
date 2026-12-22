@@ -1,0 +1,36 @@
+[package]
+name = "shop"
+description = "A shop with PostgreSQL, accounts and a second service"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+default-run = "shop"
+
+[lints]
+workspace = true
+
+[dependencies]
+pravel = { workspace = true, features = ["microservices"] }
+pravel-auth.workspace = true
+pravel-config = { workspace = true, features = ["validation"] }
+pravel-openapi.workspace = true
+pravel-terminus.workspace = true
+pravel-throttler.workspace = true
+pravel-validation.workspace = true
+# The derive of `pravel-openapi` writes `schemars::` paths.
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "macros", "migrate"] }
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+tracing.workspace = true
+tracing-subscriber = { workspace = true, features = ["json", "env-filter"] }
+
+[dev-dependencies]
+# The tests sign bad tokens by hand.
+jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
+pravel-testing = { workspace = true, features = ["microservices"] }
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "sync", "test-util", "time"] }

@@ -55,6 +55,19 @@ jobs:
       - run: cargo test --locked -p pravel --no-default-features --features microservices
       - run: cargo test --locked -p pravel-testing
 
+  # A workspace of its own, which takes the extensions from their repositories.
+  examples:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: examples
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - run: rustup toolchain install "$PINNED" --profile minimal --component clippy,rustfmt && rustup default "$PINNED"
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+
   stable:
     runs-on: ubuntu-latest
     steps:

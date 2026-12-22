@@ -1,0 +1,9 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Server-sent events</title>
+<pre id="log"></pre>
+<script>
+  const source = new EventSource('/sse');
+  source.onmessage = ({ data, lastEventId }) =>
+    document.getElementById('log').append(`${lastEventId}: ${data}\n`);
+</script>

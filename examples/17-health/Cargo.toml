@@ -1,0 +1,23 @@
+[package]
+name = "health"
+description = "A health route with several indicators"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+pravel.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+pravel-terminus.workspace = true
+
+[dev-dependencies]
+pravel-testing.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt", "time"] }

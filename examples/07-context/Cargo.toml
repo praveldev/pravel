@@ -1,0 +1,19 @@
+[package]
+name = "context"
+description = "An application context: modules and providers without a server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+pravel.workspace = true
+
+[dev-dependencies]
+pravel-testing.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }

@@ -1,0 +1,56 @@
+[workspace]
+resolver = "3"
+members = ["0*", "1*", "2*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/praveldev/pravel"
+
+[workspace.dependencies]
+pravel = { git = "https://github.com/praveldev/pravel" }
+pravel-testing = { git = "https://github.com/praveldev/pravel" }
+pravel-auth = { git = "https://github.com/praveldev/auth" }
+pravel-cache = { git = "https://github.com/praveldev/cache" }
+pravel-config = { git = "https://github.com/praveldev/config" }
+pravel-cqrs = { git = "https://github.com/praveldev/cqrs" }
+pravel-event-emitter = { git = "https://github.com/praveldev/event-emitter" }
+pravel-http-client = { git = "https://github.com/praveldev/http-client" }
+pravel-openapi = { git = "https://github.com/praveldev/openapi" }
+pravel-orm = { git = "https://github.com/praveldev/orm" }
+pravel-queue = { git = "https://github.com/praveldev/queue" }
+pravel-schedule = { git = "https://github.com/praveldev/schedule" }
+pravel-terminus = { git = "https://github.com/praveldev/terminus" }
+pravel-throttler = { git = "https://github.com/praveldev/throttler" }
+pravel-validation = { git = "https://github.com/praveldev/validation" }
+pravel-websockets = { git = "https://github.com/praveldev/websockets" }
+
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+schemars = "1"
+sea-orm = { version = "2", default-features = false, features = ["macros"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = "1.55"
+tokio-tungstenite = "0.29"
+tracing = "0.1.45"
+tracing-subscriber = "0.3.24"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+indexing_slicing = "deny"
+
+# The examples run on the framework of this checkout. An application of your own does not need this part.
+[patch."https://github.com/praveldev/pravel"]
+pravel = { path = "../crates/pravel" }
+pravel-testing = { path = "../crates/testing" }

@@ -1,0 +1,25 @@
+[package]
+name = "gateways"
+description = "A WebSocket gateway with a page that talks to it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+pravel.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+pravel-websockets.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt", "time"] }
+tokio-tungstenite.workspace = true
+pravel-testing.workspace = true

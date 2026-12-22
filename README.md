@@ -380,6 +380,15 @@ Some types of other crates are part of the API, and a new major version of them 
 - **Tokio, http, bytes, serde and serde_json**, all at 1.x. `Bytes`, `Value`, `StatusCode`, `HeaderMap` and the other types of `http` are re-exported from `pravel`.
 - **futures-core 0.3.** `Reply::sse` takes any `futures_core::Stream`, the trait that the whole ecosystem uses for streams. It has been unchanged since 2019.
 
+## Examples
+
+[examples](examples) has 22 applications, each about one topic, in the manner of the `sample` folder of NestJS: from the [cats application](examples/01-cats-app) over [login with a JWT](examples/08-auth-jwt), [a database](examples/04-orm), [queues](examples/12-queues) and [WebSockets](examples/02-gateways) to a [shop on PostgreSQL](examples/22-shop). They are a Cargo workspace of their own:
+
+```bash
+cd examples
+cargo run -p cats-app
+```
+
 ## For AI assistants
 
 [skills/pravel](skills/pravel/SKILL.md) is an agent skill: one file with what an assistant needs to write an application with pravel. Its Rust blocks run as tests, so it stays true. Claude Code finds it by itself in a checkout of this repository. For your own project, copy the folder:

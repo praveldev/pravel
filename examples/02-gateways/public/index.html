@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Gateway</title>
+<button id="events">events</button>
+<button id="identity">identity</button>
+<pre id="log"></pre>
+<script>
+  const socket = new WebSocket(`ws://${location.host}/ws`);
+  const log = (text) => document.getElementById('log').append(text + '\n');
+  socket.onopen = () => log('connected');
+  socket.onclose = () => log('closed');
+  socket.onmessage = ({ data }) => log('received ' + data);
+  const send = (event, data) => socket.send(JSON.stringify({ event, data }));
+  document.getElementById('events').onclick = () => send('events', null);
+  document.getElementById('identity').onclick = () => send('identity', 42);
+</script>
