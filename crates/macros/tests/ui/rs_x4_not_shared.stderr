@@ -1,0 +1,11 @@
+error: a request-scoped value is shared: write `Arc<TenantDb>`
+  --> tests/ui/rs_x4_not_shared.rs:24:44
+   |
+24 |     fn owned(&self, #[request_scoped] _db: TenantDb) {}
+   |                                            ^^^^^^^^
+
+error: `_db` is shared, so it is not read from the request. Add `#[request_scoped]`, or make it a field of the controller
+  --> tests/ui/rs_x4_not_shared.rs:28:20
+   |
+28 |     fn bare(&self, _db: Arc<TenantDb>) {}
+   |                    ^^^^^^^^^^^^^^^^^^

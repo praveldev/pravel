@@ -1,0 +1,11 @@
+error: `constructor` takes no attributes. Put them on the `impl` block or on a parameter
+  --> tests/ui/ct_x5_attribute.rs:11:5
+   |
+11 |     #[get]
+   |     ^^^^^^
+
+error: `#[cfg]` is not supported on an injected field. Write the `impl` block twice, each under its own `#[cfg]`
+  --> tests/ui/ct_x5_attribute.rs:17:20
+   |
+17 |     fn constructor(#[cfg(unix)] users: Users);
+   |                    ^^^^^^^^^^^^

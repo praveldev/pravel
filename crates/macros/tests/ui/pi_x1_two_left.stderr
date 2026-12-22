@@ -1,0 +1,5 @@
+error: pravel cannot tell which of `a` and `b` is the body. Add `#[body]`, `#[query]` or another source to one of them
+  --> tests/ui/pi_x1_two_left.rs:19:30
+   |
+19 |     fn create(&self, a: Dto, b: Dto) {}
+   |                              ^^^^^^

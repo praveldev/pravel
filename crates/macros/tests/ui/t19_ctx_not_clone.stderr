@@ -1,0 +1,68 @@
+error[E0277]: the trait bound `Origin: Clone` is not satisfied
+  --> tests/ui/t19_ctx_not_clone.rs:15:35
+   |
+15 |     fn sum(&self, #[ctx] _origin: Origin) {}
+   |                                   ^^^^^^ the trait `Clone` is not implemented for `Origin`
+   |
+note: required by a bound in `rpc_context`
+  --> $WORKSPACE/crates/microservices/src/handlers.rs
+   |
+   | pub fn rpc_context<T: Clone + Send + Sync + 'static>() -> RpcContextArg<T> {
+   |                       ^^^^^ required by this bound in `rpc_context`
+help: consider annotating `Origin` with `#[derive(Clone)]`
+   |
+ 6 + #[derive(Clone)]
+ 7 | struct Origin;
+   |
+
+error[E0277]: the trait bound `Origin: Clone` is not satisfied
+  --> tests/ui/t19_ctx_not_clone.rs:15:21
+   |
+11 | #[controller]
+   | ------------- in this attribute macro expansion
+...
+15 |     fn sum(&self, #[ctx] _origin: Origin) {}
+   |        ---          ^^^^^^^^^^^^^^^^^^^^ the trait `Clone` is not implemented for `Origin`
+   |        |
+   |        required by a bound introduced by this call
+   |
+   = help: the following other types implement trait `ParamSources`:
+             (T₁, T₂, …, Tₙ) up to tuples of arity 8
+   = note: required for `RpcContextArg<Origin>` to implement `ParamSource`
+   = note: required for `(RpcContextArg<Origin>,)` to implement `ParamSources`
+note: required by a bound in `RouteBuilder::<(), K>::params`
+  --> $WORKSPACE/crates/core/src/route.rs
+   |
+   | impl<K: RouteTrigger> RouteBuilder<(), K> {
+...
+   |     pub fn params<P: ParamSources>(self, params: P) -> RouteBuilder<P, K> {
+   |                      ^^^^^^^^^^^^ required by this bound in `RouteBuilder::<(), K>::params`
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: consider annotating `Origin` with `#[derive(Clone)]`
+   |
+ 6 + #[derive(Clone)]
+ 7 | struct Origin;
+   |
+
+error[E0599]: the method `handler` exists for struct `RouteBuilder<(RpcContextArg<Origin>,), TransportTrigger>`, but its trait bounds were not satisfied
+  --> tests/ui/t19_ctx_not_clone.rs:15:8
+   |
+ 6 | struct Origin;
+   | ------------- doesn't satisfy `Origin: Clone`
+...
+11 | #[controller]
+   | ------------- in this attribute macro expansion
+...
+14 |     #[message_pattern("sum")]
+15 |     fn sum(&self, #[ctx] _origin: Origin) {}
+   |        ^^^ method cannot be called due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `Origin: Clone`
+           which is required by `(RpcContextArg<Origin>,): ParamSources`
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: consider annotating `Origin` with `#[derive(Clone)]`
+   |
+ 6 + #[derive(Clone)]
+ 7 | struct Origin;
+   |

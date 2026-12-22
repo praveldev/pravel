@@ -1,0 +1,25 @@
+error[E0446]: private type `Hidden` in public interface
+  --> tests/ui/t17_private_dependency.rs:11:12
+   |
+ 7 | struct Hidden;
+   | ------------- `Hidden` declared as private
+...
+10 | #[injectable]
+   | ------------- in this attribute macro expansion
+11 | pub struct Open {
+   |            ^^^^ can't leak private type
+   |
+   = note: this error originates in the attribute macro `injectable` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0446]: private type `Hidden` in public interface
+  --> tests/ui/t17_private_dependency.rs:19:6
+   |
+ 7 | struct Hidden;
+   | ------------- `Hidden` declared as private
+...
+18 | #[injectable]
+   | ------------- in this attribute macro expansion
+19 | impl Built {
+   |      ^^^^^ can't leak private type
+   |
+   = note: this error originates in the attribute macro `injectable` (in Nightly builds, run with -Z macro-backtrace for more info)

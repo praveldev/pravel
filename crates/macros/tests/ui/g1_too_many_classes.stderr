@@ -1,0 +1,5 @@
+error: a controller uses at most 16 enhancer classes. Move some routes to another controller
+  --> tests/ui/g1_too_many_classes.rs:25:95
+   |
+25 |     #[use_guards(Limit<10>, Limit<11>, Limit<12>, Limit<13>, Limit<14>, Limit<15>, Limit<16>, Limit<17>, Limit<18>)]
+   |                                                                                               ^^^^^^^^^

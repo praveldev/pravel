@@ -1,0 +1,31 @@
+error[E0277]: `Database` is not an interceptor
+  --> tests/ui/t09_not_an_interceptor.rs:16:24
+   |
+12 | #[controller]
+   | ------------- in this attribute macro expansion
+...
+16 |     #[use_interceptors(Database)]
+   |       ---------------- ^^^^^^^^ unsatisfied trait bound
+   |       |
+   |       required by a bound introduced by this call
+   |
+help: the trait `Interceptor` is not implemented for `Database`
+  --> tests/ui/t09_not_an_interceptor.rs:7:1
+   |
+ 7 | struct Database;
+   | ^^^^^^^^^^^^^^^
+   = note: implement `Interceptor` for `Database`
+help: the trait `Interceptor` is implemented for `Arc<T>`
+  --> $WORKSPACE/crates/common/src/enhancers.rs
+   |
+   | impl<T: Interceptor> Interceptor for Arc<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `Arc<Database>` to implement `Interceptor`
+note: required by a bound in `RouteBuilder::<P, K>::use_interceptors`
+  --> $WORKSPACE/crates/core/src/route.rs
+   |
+   | impl<P: ParamSources, K: RouteTrigger> RouteBuilder<P, K> {
+...
+   |     pub fn use_interceptors<I: Interceptor>(mut self, interceptor: I) -> Self {
+   |                                ^^^^^^^^^^^ required by this bound in `RouteBuilder::<P, K>::use_interceptors`
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)

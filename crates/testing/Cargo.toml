@@ -1,0 +1,33 @@
+[package]
+name = "pravel-testing"
+description = "Testing module, overrides and in-process requests for pravel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["framework", "nestjs", "testing", "web"]
+categories = ["development-tools::testing", "web-programming"]
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# `TestingModule::create_microservice`, `start_microservice` and `TestMicroservice`.
+microservices = ["dep:pravel-microservices", "dep:tokio"]
+
+[dependencies]
+pravel-common.workspace = true
+pravel-core = { workspace = true, features = ["__testing"] }
+pravel-platform-axum.workspace = true
+axum.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tower = { workspace = true, features = ["util"] }
+pravel-microservices = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true, features = ["rt", "sync"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
+serde = { workspace = true, features = ["derive"] }

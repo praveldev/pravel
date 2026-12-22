@@ -1,0 +1,5 @@
+error: a request-scoped class needs the request: declare the struct and write `new` instead of `constructor`
+  --> tests/ui/ct_x6_request_scope.rs:11:8
+   |
+11 |     fn constructor(users: Users);
+   |        ^^^^^^^^^^^

@@ -1,0 +1,23 @@
+error: pravel cannot tell where `dto` comes from, because `#[all]` can have a query and a body. Add `#[param("dto")]`, `#[query]`, `#[body]` or another source
+  --> tests/ui/pi_x6_unclear.rs:22:19
+   |
+22 |     fn all(&self, dto: Dto) {}
+   |                   ^^^^^^^^
+
+error: pravel cannot tell where `(a, b)` comes from, because it has no name. Add `#[param("id")]`, `#[query]`, `#[body]` or another source
+  --> tests/ui/pi_x6_unclear.rs:26:23
+   |
+26 |     fn pattern(&self, (a, b): (i64, i64)) {}
+   |                       ^^^^^^^^^^^^^^^^^^
+
+error: pravel cannot tell where `id` comes from, because the path is not a string literal. Add `#[param("id")]`, `#[query]`, `#[body]` or another source
+  --> tests/ui/pi_x6_unclear.rs:30:24
+   |
+30 |     fn constant(&self, id: i64) {}
+   |                        ^^^^^^^
+
+error: pravel cannot tell where `id` comes from, because `#[route]` can be of any kind. Add `#[param("id")]`, `#[query]`, `#[body]` or another source
+  --> tests/ui/pi_x6_unclear.rs:34:21
+   |
+34 |     fn route(&self, id: i64) {}
+   |                     ^^^^^^^

@@ -1,0 +1,39 @@
+error: `#[use_guards]` is read by `#[controller]`. Move it below `#[controller]`, or onto a route method
+  --> tests/ui/u23_misplaced_enhancers.rs:22:1
+   |
+22 | #[use_guards(AnyGuard)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: this error originates in the attribute macro `use_guards` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: `#[use_interceptors]` is read by `#[controller]`. Move it below `#[controller]`, or onto a route method
+  --> tests/ui/u23_misplaced_enhancers.rs:27:1
+   |
+27 | #[use_interceptors(AnyGuard)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: this error originates in the attribute macro `use_interceptors` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: `#[use_pipes]` is read by `#[controller]`. Move it below `#[controller]`, or onto a route method
+  --> tests/ui/u23_misplaced_enhancers.rs:31:1
+   |
+31 | #[use_pipes(AnyGuard)]
+   | ^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: this error originates in the attribute macro `use_pipes` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: `#[use_filters]` is read by `#[controller]`. Move it below `#[controller]`, or onto a route method
+  --> tests/ui/u23_misplaced_enhancers.rs:35:1
+   |
+35 | #[use_filters(AnyGuard)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: this error originates in the attribute macro `use_filters` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: `#[set_metadata]` is read by `#[controller]`. Move it below `#[controller]`, or onto a route method
+  --> tests/ui/u23_misplaced_enhancers.rs:39:1
+   |
+39 | #[set_metadata(ROLES, 1)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: this error originates in the attribute macro `set_metadata` (in Nightly builds, run with -Z macro-backtrace for more info)

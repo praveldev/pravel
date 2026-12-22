@@ -1,0 +1,33 @@
+error[E0277]: `__pravel_no_constructor_Tasks_a2d8c3c5cdd165a8::Tasks` is not a controller
+  --> tests/ui/dm_r8_controllers.rs:38:25
+   |
+38 | #[module(controllers = [Tasks])]
+   |                         ^^^^^ unsatisfied trait bound
+   |
+help: the trait `Controller` is not implemented for `__pravel_no_constructor_Tasks_a2d8c3c5cdd165a8::Tasks`
+  --> tests/ui/dm_r8_controllers.rs:31:6
+   |
+31 | impl Tasks {
+   |      ^^^^^
+   = note: put `#[controller("path")]` on its `impl` block
+
+error[E0277]: `__pravel_no_constructor_Tasks_a2d8c3c5cdd165a8::Tasks` is not a controller
+  --> tests/ui/dm_r8_controllers.rs:38:25
+   |
+38 | #[module(controllers = [Tasks])]
+   |                         ^^^^^ unsatisfied trait bound
+   |
+help: the trait `Controller` is not implemented for `__pravel_no_constructor_Tasks_a2d8c3c5cdd165a8::Tasks`
+  --> tests/ui/dm_r8_controllers.rs:31:6
+   |
+31 | impl Tasks {
+   |      ^^^^^
+   = note: put `#[controller("path")]` on its `impl` block
+note: required by a bound in `ModuleBuilder::controller`
+  --> $WORKSPACE/crates/core/src/module_builder.rs
+   |
+   | impl ModuleBuilder {
+...
+   |     pub fn controller<C: Controller>(
+   |                          ^^^^^^^^^^ required by this bound in `ModuleBuilder::controller`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)

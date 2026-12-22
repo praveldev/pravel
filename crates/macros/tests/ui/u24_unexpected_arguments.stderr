@@ -1,0 +1,11 @@
+error: only `scope = REQUEST` is supported; "request" is not
+ --> tests/ui/u24_unexpected_arguments.rs:6:22
+  |
+6 | #[injectable(scope = "request")]
+  |                      ^^^^^^^^^
+
+error: `#[context]` takes no arguments. Remove them
+  --> tests/ui/u24_unexpected_arguments.rs:16:21
+   |
+16 |     fn index(&self, #[context("user")] _ctx: ExecutionContext) {}
+   |                     ^^^^^^^^^^^^^^^^^^

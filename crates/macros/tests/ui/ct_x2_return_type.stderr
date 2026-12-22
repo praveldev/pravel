@@ -1,0 +1,5 @@
+error: `constructor` only lists the dependencies. Rename `constructor` to `new`, or remove the return type, the body and the struct
+  --> tests/ui/ct_x2_return_type.rs:16:39
+   |
+16 |     fn constructor(users: Arc<Users>) -> Self {
+   |                                       ^^^^^^^

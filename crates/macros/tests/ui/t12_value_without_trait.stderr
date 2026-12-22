@@ -1,0 +1,32 @@
+error[E0277]: the trait bound `SystemClock: Clock` is not satisfied
+  --> tests/ui/t12_value_without_trait.rs:12:34
+   |
+12 | #[module(providers = [{ provide: dyn Clock, use_value: SystemClock }])]
+   |                                  ^^^ unsatisfied trait bound
+   |
+help: the trait `Clock` is not implemented for `SystemClock`
+  --> tests/ui/t12_value_without_trait.rs:9:1
+   |
+ 9 | struct SystemClock;
+   | ^^^^^^^^^^^^^^^^^^
+help: this trait has no implementations, consider adding one
+  --> tests/ui/t12_value_without_trait.rs:6:1
+   |
+ 6 | trait Clock: Send + Sync {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for the cast from `Arc<SystemClock>` to `Arc<dyn Clock>`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0308]: mismatched types
+  --> tests/ui/t12_value_without_trait.rs:16:58
+   |
+16 | #[module(providers = [{ provide: SystemClock, use_value: 5 }])]
+   |                                  -----------             ^ expected `SystemClock`, found integer
+   |                                  |
+   |                                  arguments to this function are incorrect
+   |
+note: associated function defined here
+  --> $RUST/alloc/src/sync.rs
+   |
+   |     pub fn new(data: T) -> Arc<T> {
+   |            ^^^

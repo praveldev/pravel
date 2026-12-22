@@ -1,0 +1,17 @@
+error: unknown key `provider`; expected `imports`, `controllers`, `providers`, `exports` or `middleware`
+  --> tests/ui/u08_module_keys.rs:10:10
+   |
+10 | #[module(provider = [Database])]
+   |          ^^^^^^^^
+
+error: `providers` is given twice. Put all entries in one list
+  --> tests/ui/u08_module_keys.rs:14:34
+   |
+14 | #[module(providers = [Database], providers = [])]
+   |                                  ^^^^^^^^^
+
+error: write `providers = [..]`, with `=` instead of `:`
+  --> tests/ui/u08_module_keys.rs:18:19
+   |
+18 | #[module(providers: [Database])]
+   |                   ^

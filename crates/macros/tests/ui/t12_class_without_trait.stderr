@@ -1,0 +1,37 @@
+error[E0277]: the trait bound `SystemClock: Clock` is not satisfied
+  --> tests/ui/t12_class_without_trait.rs:13:56
+   |
+13 | #[module(providers = [{ provide: dyn Clock, use_class: SystemClock }])]
+   |                                                        ^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `Clock` is not implemented for `SystemClock`
+  --> tests/ui/t12_class_without_trait.rs:10:1
+   |
+10 | struct SystemClock;
+   | ^^^^^^^^^^^^^^^^^^
+help: this trait has no implementations, consider adding one
+  --> tests/ui/t12_class_without_trait.rs:6:1
+   |
+ 6 | trait Clock: Send + Sync {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for the cast from `Arc<SystemClock>` to `Arc<dyn Clock>`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `SystemClock: Clock` is not satisfied
+  --> tests/ui/t12_class_without_trait.rs:17:72
+   |
+17 | #[module(providers = [SystemClock, { provide: dyn Clock, use_existing: SystemClock }])]
+   |                                                                        ^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `Clock` is not implemented for `SystemClock`
+  --> tests/ui/t12_class_without_trait.rs:10:1
+   |
+10 | struct SystemClock;
+   | ^^^^^^^^^^^^^^^^^^
+help: this trait has no implementations, consider adding one
+  --> tests/ui/t12_class_without_trait.rs:6:1
+   |
+ 6 | trait Clock: Send + Sync {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for the cast from `Arc<SystemClock>` to `Arc<dyn Clock>`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)

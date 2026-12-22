@@ -1,0 +1,5 @@
+error: `constructor` declares the class here, so write its plain name and the type parameters of the block: `impl<T> Repository<T>`. If only the trait has these parameters, put `constructor` in an `impl` block of the class
+ --> tests/ui/tb_x7_parameter_of_the_trait.rs:6:46
+  |
+6 | impl<T: Send + 'static> PipeTransform<T> for Echo {
+  |                                              ^^^^

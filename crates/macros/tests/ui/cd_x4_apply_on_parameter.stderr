@@ -1,0 +1,5 @@
+error: `#[apply]` belongs on the method or the `impl` block
+  --> tests/ui/cd_x4_apply_on_parameter.rs:13:21
+   |
+13 |     fn index(&self, #[apply(Decorators::new())] id: i64) -> i64 {
+   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^

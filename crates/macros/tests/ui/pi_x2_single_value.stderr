@@ -1,0 +1,11 @@
+error: `name` is a single value. Add `#[query("name")]`, or read the whole query into a struct
+  --> tests/ui/pi_x2_single_value.rs:15:22
+   |
+15 |     fn search(&self, name: String) {}
+   |                      ^^^^^^^^^^^^
+
+error: `ids` is a single value. Add `#[body("ids")]`, or read the whole body into a struct
+  --> tests/ui/pi_x2_single_value.rs:19:22
+   |
+19 |     fn create(&self, ids: Vec<i64>) {}
+   |                      ^^^^^^^^^^^^^

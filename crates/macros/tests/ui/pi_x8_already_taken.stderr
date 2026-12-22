@@ -1,0 +1,11 @@
+error: `a` is already the body. Add `#[query]`, `#[param(..)]` or another source to `b`
+  --> tests/ui/pi_x8_already_taken.rs:19:38
+   |
+19 |     fn create(&self, #[body] a: Dto, b: Dto) {}
+   |                                      ^^^^^^
+
+error: `a` is already the query. Add `#[body]`, `#[param(..)]` or another source to `b`
+  --> tests/ui/pi_x8_already_taken.rs:23:37
+   |
+23 |     fn find(&self, #[query] a: Dto, b: Dto) {}
+   |                                     ^^^^^^

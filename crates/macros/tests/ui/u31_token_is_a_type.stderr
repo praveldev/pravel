@@ -1,0 +1,35 @@
+error: a token is a type, and `"CONFIG"` is a value. Declare a type for it, such as `struct Config(String);`, and write `Config`
+  --> tests/ui/u31_token_is_a_type.rs:13:20
+   |
+13 |         { provide: "CONFIG", use_value: 1 },
+   |                    ^^^^^^^^
+
+error: a token is a type, and `"PORT"` is a value. Declare a type for it, such as `struct Config(String);`, and write `Config`
+  --> tests/ui/u31_token_is_a_type.rs:14:66
+   |
+14 |         { provide: u8, use_factory: || async { Ok(1) }, inject: ["PORT"] },
+   |                                                                  ^^^^^^
+
+error: a token is a type, and `"CONFIG"` is a value. Declare a type for it, such as `struct Config(String);`, and write `Config`
+  --> tests/ui/u31_token_is_a_type.rs:16:16
+   |
+16 |     exports = ["CONFIG"],
+   |                ^^^^^^^^
+
+error: a token is a type, and `5` is a value. Declare a type for it, such as `struct Config(String);`, and write `Config`
+  --> tests/ui/u31_token_is_a_type.rs:21:23
+   |
+21 | #[module(providers = [5])]
+   |                       ^
+
+error: `imports` lists the types of modules, and `"cats"` is a value. Write a type, such as `CatsModule`
+  --> tests/ui/u31_token_is_a_type.rs:25:21
+   |
+25 | #[module(imports = ["cats"], controllers = ["cats"])]
+   |                     ^^^^^^
+
+error: `controllers` lists the types of controllers, and `"cats"` is a value. Write a type, such as `CatsController`
+  --> tests/ui/u31_token_is_a_type.rs:25:45
+   |
+25 | #[module(imports = ["cats"], controllers = ["cats"])]
+   |                                             ^^^^^^

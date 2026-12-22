@@ -1,0 +1,53 @@
+error: `#[param]` reads an HTTP request, but `sum` handles messages. Use `#[payload("id")]`
+  --> tests/ui/u42_wrong_source.rs:14:9
+   |
+14 |         #[param("id", ParseIntPipe)] _id: i64,
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: `#[query]` reads an HTTP request, but `sum` handles messages. Use `#[payload("page")]`
+  --> tests/ui/u42_wrong_source.rs:15:9
+   |
+15 |         #[query("page")] _page: u32,
+   |         ^^^^^^^^^^^^^^^^
+
+error: `#[query]` reads an HTTP request, but `sum` handles messages. Use `#[payload]`
+  --> tests/ui/u42_wrong_source.rs:16:9
+   |
+16 |         #[query] _all: Value,
+   |         ^^^^^^^^
+
+error: `#[body]` reads an HTTP request, but `sum` handles messages. Use `#[payload]`
+  --> tests/ui/u42_wrong_source.rs:17:9
+   |
+17 |         #[body] _body: Value,
+   |         ^^^^^^^
+
+error: `#[header]` reads an HTTP request, but `sum` handles messages. Use `#[payload("x-role")]`
+  --> tests/ui/u42_wrong_source.rs:18:9
+   |
+18 |         #[header("x-role")] _role: String,
+   |         ^^^^^^^^^^^^^^^^^^^
+
+error: `#[body]` reads an HTTP request, but `created` handles messages. Use `#[payload("id")]`
+  --> tests/ui/u42_wrong_source.rs:24:23
+   |
+24 |     fn created(&self, #[body("id")] _id: i64) {}
+   |                       ^^^^^^^^^^^^^
+
+error: `#[payload]` reads a message, but `find` handles HTTP requests. Use `#[body]`
+  --> tests/ui/u42_wrong_source.rs:28:20
+   |
+28 |     fn find(&self, #[payload] _body: Value, #[payload("id")] _id: i64, #[ctx] _ctx: TcpContext) {}
+   |                    ^^^^^^^^^^
+
+error: `#[payload]` reads a message, but `find` handles HTTP requests. Use `#[body("id")]`
+  --> tests/ui/u42_wrong_source.rs:28:45
+   |
+28 |     fn find(&self, #[payload] _body: Value, #[payload("id")] _id: i64, #[ctx] _ctx: TcpContext) {}
+   |                                             ^^^^^^^^^^^^^^^^
+
+error: `#[ctx]` reads a message, but `find` handles HTTP requests. Use `#[context]`
+  --> tests/ui/u42_wrong_source.rs:28:72
+   |
+28 |     fn find(&self, #[payload] _body: Value, #[payload("id")] _id: i64, #[ctx] _ctx: TcpContext) {}
+   |                                                                        ^^^^^^

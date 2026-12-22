@@ -1,0 +1,43 @@
+[package]
+name = "pravel-macros"
+description = "Attribute macros of pravel: a syntax shell over its builders"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["framework", "nestjs", "macros", "web"]
+categories = ["development-tools::procedural-macro-helpers", "web-programming"]
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+proc-macro = true
+
+[features]
+# Lets `#[controller]` expand `#[message_pattern]` and `#[event_pattern]`. `pravel/microservices` turns it on.
+microservices = []
+
+[dependencies]
+proc-macro2.workspace = true
+quote.workspace = true
+syn.workspace = true
+
+# `pravel` depends on this crate. Without a version, `cargo publish` leaves the dependency out.
+[dev-dependencies]
+axum.workspace = true
+http-body-util.workspace = true
+pravel = { path = "../pravel", features = ["microservices"] }
+pravel-testing = { path = "../testing" }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync"] }
+tower = { workspace = true, features = ["util"] }
+trybuild.workspace = true
+
+# Its `main` is the test.
+[[test]]
+name = "main"
+harness = false

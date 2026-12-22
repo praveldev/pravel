@@ -1,0 +1,5 @@
+error: `APP_GUARD` cannot use a factory. Declare the provider with `use_factory`, then write `{ provide: APP_GUARD, use_existing: .. }`
+  --> tests/ui/u11_app_factory.rs:22:45
+   |
+22 | #[module(providers = [{ provide: APP_GUARD, use_factory: guard }])]
+   |                                             ^^^^^^^^^^^

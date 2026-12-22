@@ -1,0 +1,36 @@
+error[E0277]: this module does not provide `RequestProvider<TenantDb>`
+  --> tests/ui/rs_x6_provider_missing.rs:28:25
+   |
+28 | #[module(controllers = [Cats])]
+   |                         ^^^^ `RequestProvider<TenantDb>` is not available here
+   |
+help: the trait `Resolve<RequestProvider<TenantDb>, _>` is not implemented for `__PravelAppModuleScope`
+  --> tests/ui/rs_x6_provider_missing.rs:29:8
+   |
+28 | #[module(controllers = [Cats])]
+   | ------------------------------- in this attribute macro expansion
+29 | struct AppModule;
+   |        ^^^^^^^^^
+   = note: add `RequestProvider<TenantDb>` to `providers`, or import a module that exports it
+   = note: pravel's own `Reflector` is taken by value, without `Arc`, and needs no provider
+   = help: the following other types implement trait `pravel::__private::InjectableList<S, V>`:
+             `()` implements `pravel::__private::InjectableList<S, ()>`
+             `(std::sync::Arc<A>,)` implements `pravel::__private::InjectableList<S, (VA,)>`
+             `(std::sync::Arc<A>, std::sync::Arc<B>)` implements `pravel::__private::InjectableList<S, (VA, VB)>`
+             `(std::sync::Arc<A>, std::sync::Arc<B>, std::sync::Arc<C>)` implements `pravel::__private::InjectableList<S, (VA, VB, VC)>`
+             `(std::sync::Arc<A>, std::sync::Arc<B>, std::sync::Arc<C>, std::sync::Arc<D>)` implements `pravel::__private::InjectableList<S, (VA, VB, VC, VD)>`
+             `(std::sync::Arc<A>, std::sync::Arc<B>, std::sync::Arc<C>, std::sync::Arc<D>, std::sync::Arc<E>)` implements `pravel::__private::InjectableList<S, (VA, VB, VC, VD, VE)>`
+             `(std::sync::Arc<A>, std::sync::Arc<B>, std::sync::Arc<C>, std::sync::Arc<D>, std::sync::Arc<E>, std::sync::Arc<F>)` implements `pravel::__private::InjectableList<S, (VA, VB, VC, VD, VE, VF)>`
+             `(std::sync::Arc<A>, std::sync::Arc<B>, std::sync::Arc<C>, std::sync::Arc<D>, std::sync::Arc<E>, std::sync::Arc<F>, std::sync::Arc<G>)` implements `pravel::__private::InjectableList<S, (VA, VB, VC, VD, VE, VF, VG)>`
+           and $N others
+   = note: required for `std::sync::Arc<RequestProvider<TenantDb>>` to implement `ResolveFrom<__PravelAppModuleScope, _>`
+   = note: required for `(std::sync::Arc<RequestProvider<TenantDb>>,)` to implement `ResolveAll<__PravelAppModuleScope, (_,)>`
+   = note: required for `(std::sync::Arc<RequestScopedArg<TenantDb>>,)` to implement `pravel::__private::InjectableList<__PravelAppModuleScope, ((_,),)>`
+note: required by a bound in `pravel::__private::InjectableCache::create`
+  --> $WORKSPACE/crates/core/src/__private.rs
+   |
+   | impl InjectableCache {
+   |     /// Creates or reuses every enhancer of `L`. Fails when a constructor fails.
+   |     pub async fn create<L: InjectableList<S, V>, S: Sync, V>(&mut self, scope: &S) -> Result<L> {
+   |                            ^^^^^^^^^^^^^^^^^^^^ required by this bound in `InjectableCache::create`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)

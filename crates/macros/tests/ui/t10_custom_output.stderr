@@ -1,0 +1,43 @@
+error[E0277]: this parameter receives `Value`, but its type is `i64`
+  --> tests/ui/t10_custom_output.rs:12:53
+   |
+ 8 | #[controller]
+   | ------------- in this attribute macro expansion
+...
+12 |     fn find(&self, #[custom(custom(|_| Ok(5)))] id: i64) -> i64 {
+   |                                                     ^^^ expected `Value`
+   |
+   = help: the trait `pravel::__private::Produces<i64>` is not implemented for `Value`
+   = note: change the type, or end the pipes with one that produces `i64`, such as `DeserializePipe::<i64>::new()`
+note: required by a bound in `pravel::__private::argument`
+  --> $WORKSPACE/crates/core/src/__private.rs
+   |
+   | pub fn argument<T, S: ParamSource>(source: S) -> S
+   | where
+   |     S::Output: Produces<T>,
+   |                ^^^^^^^^^^^ required by this bound in `argument`
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0631]: type mismatch in closure arguments
+  --> tests/ui/t10_custom_output.rs:12:61
+   |
+ 8 | #[controller]
+   | ------------- in this attribute macro expansion
+...
+12 |     fn find(&self, #[custom(custom(|_| Ok(5)))] id: i64) -> i64 {
+   |        ----                                                 ^^^
+   |        |                                                    |
+   |        |                                                    expected due to this
+   |        required by a bound introduced by this call          found signature defined here
+   |
+   = note: expected closure signature `fn(Arc<Cats>, Value) -> _`
+              found closure signature `fn(Arc<Cats>, i64) -> _`
+   = note: required for `{closure@$DIR/tests/ui/t10_custom_output.rs:12:61: 12:64}` to implement `pravel::Handler<Cats, (Value,)>`
+note: required by a bound in `RouteBuilder::<P, K>::handler`
+  --> $WORKSPACE/crates/core/src/route.rs
+   |
+   | impl<P: ParamSources, K: RouteTrigger> RouteBuilder<P, K> {
+...
+   |     pub fn handler<C: Controller, F: Handler<C, P::Output>>(self, handler: F) -> Route<C> {
+   |                                      ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `RouteBuilder::<P, K>::handler`
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)

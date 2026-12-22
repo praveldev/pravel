@@ -1,0 +1,5 @@
+error: `constructor` is given twice. Remove one
+  --> tests/ui/ct_x3_two_constructors.rs:12:8
+   |
+12 |     fn constructor();
+   |        ^^^^^^^^^^^

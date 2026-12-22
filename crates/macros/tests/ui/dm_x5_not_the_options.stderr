@@ -1,0 +1,59 @@
+error[E0271]: type mismatch resolving `<O as ModuleOptions>::Options == Config`
+  --> tests/ui/dm_x5_not_the_options.rs:18:53
+   |
+18 | #[module(imports = [OptionsModule<O>], providers = [Database])]
+   |                                                     ^^^^^^^^ expected `Config`, found `DbConfig`
+   |
+note: required for `__PravelDbModuleScope<O>` to implement `Resolve<Config, Import<0>>`
+  --> tests/ui/dm_x5_not_the_options.rs:18:21
+   |
+18 | #[module(imports = [OptionsModule<O>], providers = [Database])]
+   | --------------------^^^^^^^^^^^^^------------------------------
+   | |                   |
+   | |                   unsatisfied trait bound introduced here
+   | in this attribute macro expansion
+19 | struct DbModule<O: ModuleOptions<Options = DbConfig>>;
+   |        ^^^^^^^^
+   = note: associated types for the current `impl` cannot be restricted in `where` clauses
+   = note: associated types for the current `impl` cannot be restricted in `where` clauses
+   = note: associated types for the current `impl` cannot be restricted in `where` clauses
+   = note: associated types for the current `impl` cannot be restricted in `where` clauses
+   = note: required for `std::sync::Arc<Config>` to implement `ResolveFrom<__PravelDbModuleScope<O>, Import<0>>`
+   = note: required for `(std::sync::Arc<Config>,)` to implement `ResolveAll<__PravelDbModuleScope<O>, (Import<0>,)>`
+note: required by a bound in `pravel::inject`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub async fn inject<T, S, V>(scope: &S) -> Result<T>
+...
+   |     T::Dependencies: ResolveAll<S, V>,
+   |                      ^^^^^^^^^^^^^^^^ required by this bound in `inject`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0271]: type mismatch resolving `<O as ModuleOptions>::Options == Config`
+  --> tests/ui/dm_x5_not_the_options.rs:18:53
+   |
+18 | #[module(imports = [OptionsModule<O>], providers = [Database])]
+   |                                                     ^^^^^^^^ expected `Config`, found `DbConfig`
+   |
+note: required for `__PravelDbModuleScope<O>` to implement `Resolve<Config, Import<0>>`
+  --> tests/ui/dm_x5_not_the_options.rs:18:21
+   |
+18 | #[module(imports = [OptionsModule<O>], providers = [Database])]
+   | --------------------^^^^^^^^^^^^^------------------------------
+   | |                   |
+   | |                   unsatisfied trait bound introduced here
+   | in this attribute macro expansion
+19 | struct DbModule<O: ModuleOptions<Options = DbConfig>>;
+   |        ^^^^^^^^
+   = note: associated types for the current `impl` cannot be restricted in `where` clauses
+   = note: associated types for the current `impl` cannot be restricted in `where` clauses
+   = note: associated types for the current `impl` cannot be restricted in `where` clauses
+   = note: associated types for the current `impl` cannot be restricted in `where` clauses
+   = note: required for `std::sync::Arc<Config>` to implement `ResolveFrom<__PravelDbModuleScope<O>, Import<0>>`
+   = note: required for `(std::sync::Arc<Config>,)` to implement `ResolveAll<__PravelDbModuleScope<O>, (Import<0>,)>`
+note: required by a bound in `dependency_depth`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub const fn dependency_depth<D: ResolveAll<S, V>, S: Sync, V>() -> usize {
+   |                                  ^^^^^^^^^^^^^^^^ required by this bound in `dependency_depth`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)

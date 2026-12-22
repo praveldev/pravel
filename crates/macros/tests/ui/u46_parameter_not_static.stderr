@@ -1,0 +1,5 @@
+error: a module lives for the whole application, so `T` must too. Write `T: 'static`, or a trait that requires it
+ --> tests/ui/u46_parameter_not_static.rs:7:16
+  |
+7 | struct Generic<T>;
+  |                ^

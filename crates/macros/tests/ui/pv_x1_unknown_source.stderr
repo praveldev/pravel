@@ -1,0 +1,80 @@
+error[E0425]: cannot find function `currnt_user` in this scope
+  --> tests/ui/pv_x1_unknown_source.rs:19:15
+   |
+19 |     fn find(#[currnt_user] user: u8) -> u8 {
+   |               ^^^^^^^^^^^ not found in this scope
+   |
+note: similarly named function `current_user` defined here
+  --> tests/ui/pv_x1_unknown_source.rs:6:1
+   |
+ 6 | fn current_user() -> impl pravel::ParamSource<Output = u8> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: a function with a similar name exists
+   |
+19 |     fn find(#[current_user] user: u8) -> u8 {
+   |                   +
+
+error[E0277]: the trait bound `u8: ParamSource` is not satisfied
+  --> tests/ui/pv_x1_unknown_source.rs:28:29
+   |
+24 | #[controller("wrong")]
+   | ---------------------- in this attribute macro expansion
+...
+28 |     fn find(#[answer] user: u8) -> u8 {
+   |                             ^^
+   |                             |
+   |                             `u8` doesn't satisfy the trait bound
+   |                             the trait `ParamSource` is not implemented for `u8`
+   |
+   = help: the following other types implement trait `ParamSource`:
+             Arg<P>
+             ContextArg
+             CustomArg<F, P>
+             RpcContextArg<T>
+             TypedArg<F>
+note: required by a bound in `pravel::__private::argument`
+  --> $WORKSPACE/crates/core/src/__private.rs
+   |
+   | pub fn argument<T, S: ParamSource>(source: S) -> S
+   |                       ^^^^^^^^^^^ required by this bound in `argument`
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `u8: ParamSource` is not satisfied
+  --> tests/ui/pv_x1_unknown_source.rs:28:8
+   |
+24 | #[controller("wrong")]
+   | ---------------------- in this attribute macro expansion
+...
+28 |     fn find(#[answer] user: u8) -> u8 {
+   |        ^^^^ the trait `ParamSource` is not implemented for `u8`
+   |
+   = help: the following other types implement trait `ParamSource`:
+             Arg<P>
+             ContextArg
+             CustomArg<F, P>
+             RpcContextArg<T>
+             TypedArg<F>
+   = note: required for `(u8,)` to implement `ParamSources`
+note: required by a bound in `RouteBuilder::<(), K>::params`
+  --> $WORKSPACE/crates/core/src/route.rs
+   |
+   | impl<K: RouteTrigger> RouteBuilder<(), K> {
+...
+   |     pub fn params<P: ParamSources>(self, params: P) -> RouteBuilder<P, K> {
+   |                      ^^^^^^^^^^^^ required by this bound in `RouteBuilder::<(), K>::params`
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0599]: the method `handler` exists for struct `RouteBuilder<(u8,)>`, but its trait bounds were not satisfied
+  --> tests/ui/pv_x1_unknown_source.rs:28:8
+   |
+24 | #[controller("wrong")]
+   | ---------------------- in this attribute macro expansion
+...
+27 |     #[get]
+28 |     fn find(#[answer] user: u8) -> u8 {
+   |        ^^^^ method cannot be called on `RouteBuilder<(u8,)>` due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `u8: ParamSource`
+           which is required by `(u8,): ParamSources`
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)

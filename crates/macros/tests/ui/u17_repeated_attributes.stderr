@@ -1,0 +1,11 @@
+error: a parameter has one source. Remove this attribute, or add another parameter
+  --> tests/ui/u17_repeated_attributes.rs:15:9
+   |
+15 |         #[query("id")]
+   |         ^^^^^^^^^^^^^^
+
+error: a method has one route. Remove this attribute, or add another method
+  --> tests/ui/u17_repeated_attributes.rs:23:5
+   |
+23 |     #[post("b")]
+   |     ^^^^^^^^^^^^

@@ -1,0 +1,13 @@
+error: associated function in `impl` without body
+  --> tests/ui/ct_x11_no_attribute.rs:10:5
+   |
+10 |     fn constructor(users: Users);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^-
+   |                                 |
+   |                                 help: provide a definition for the function: `{ <body> }`
+
+error[E0425]: cannot find type `Auth` in this scope
+ --> tests/ui/ct_x11_no_attribute.rs:9:6
+  |
+9 | impl Auth {
+  |      ^^^^ not found in this scope

@@ -1,0 +1,41 @@
+error: `#[cfg]` is not supported on `new`. Write the `impl` block twice, each under its own `#[cfg]`
+  --> tests/ui/u36_unsupported_cfg.rs:17:5
+   |
+17 |     #[cfg(not(windows))]
+   |     ^^^^^^^^^^^^^^^^^^^^
+
+error: `#[cfg]` is not supported on a parameter. Write the `impl` block twice, each under its own `#[cfg]`
+  --> tests/ui/u36_unsupported_cfg.rs:29:12
+   |
+29 |     fn new(#[cfg(not(windows))] _clock: Arc<Clock>) -> Self {
+   |            ^^^^^^^^^^^^^^^^^^^^
+
+error: `#[cfg]` is not supported on an injected field. Write the struct twice, each under its own `#[cfg]`
+  --> tests/ui/u36_unsupported_cfg.rs:37:5
+   |
+37 |     #[cfg(not(windows))]
+   |     ^^^^^^^^^^^^^^^^^^^^
+
+error: `#[cfg]` is not supported on a parameter. Write the method twice, each under its own `#[cfg]`
+  --> tests/ui/u36_unsupported_cfg.rs:48:21
+   |
+48 |     fn index(&self, #[cfg(not(windows))] #[query("a")] _a: Option<String>) {}
+   |                     ^^^^^^^^^^^^^^^^^^^^
+
+error: `#[cfg]` is not supported inside `#[module]`. For a conditional entry, write the module twice, each under its own `#[cfg]`
+  --> tests/ui/u36_unsupported_cfg.rs:54:9
+   |
+54 |         #[cfg(windows)]
+   |         ^^^^^^^^^^^^^^^
+
+error: a doc comment is not supported inside `#[module]`. Write it with `//`
+  --> tests/ui/u36_unsupported_cfg.rs:56:9
+   |
+56 |         /// Barks.
+   |         ^^^^^^^^^^
+
+error: `#[allow]` is not supported inside `#[module]`. Remove it
+  --> tests/ui/u36_unsupported_cfg.rs:58:9
+   |
+58 |         #[allow(unused)]
+   |         ^^^^^^^^^^^^^^^^

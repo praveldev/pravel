@@ -1,0 +1,62 @@
+error[E0277]: `SystemClock` cannot be created by a module
+  --> tests/ui/t06_class_behind_dyn.rs:14:56
+   |
+14 | #[module(providers = [{ provide: dyn Clock, use_class: SystemClock }])]
+   |                                                        ^^^^^^^^^^^ `SystemClock` is not injectable
+   |
+help: the trait `Injectable` is not implemented for `SystemClock`
+  --> tests/ui/t06_class_behind_dyn.rs:9:1
+   |
+ 9 | struct SystemClock;
+   | ^^^^^^^^^^^^^^^^^^
+   = note: put `#[injectable]` on the struct to inject its fields, or on an `impl` block with `fn constructor(..);` or `fn new(..) -> Self`. A block with neither declares an empty class, unless a class of that name is declared
+   = note: a controller needs it too, unless its `#[controller]` block contains `constructor` or `new`
+   = note: to supply an instance yourself, use `{ provide: .., use_value: .. }` or `{ provide: .., use_factory: .. }`
+help: the following other types implement trait `Injectable`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   |         impl Injectable for $pipe {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |         |
+   |         `Identity`
+   |         `ParseBoolPipe`
+   |         `ParseIntPipe`
+...
+   | impl_injectable_pipe!(ParseIntPipe ParseBoolPipe Identity);
+   | ---------------------------------------------------------- in this macro invocation
+note: required by a bound in `pravel::inject`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub async fn inject<T, S, V>(scope: &S) -> Result<T>
+   | where
+   |     T: Injectable,
+   |        ^^^^^^^^^^ required by this bound in `inject`
+   = note: this error originates in the attribute macro `module` which comes from the expansion of the macro `impl_injectable_pipe` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `SystemClock` cannot be created by a module
+  --> tests/ui/t06_class_behind_dyn.rs:14:56
+   |
+14 | #[module(providers = [{ provide: dyn Clock, use_class: SystemClock }])]
+   |                                                        ^^^^^^^^^^^ `SystemClock` is not injectable
+   |
+help: the trait `Injectable` is not implemented for `SystemClock`
+  --> tests/ui/t06_class_behind_dyn.rs:9:1
+   |
+ 9 | struct SystemClock;
+   | ^^^^^^^^^^^^^^^^^^
+   = note: put `#[injectable]` on the struct to inject its fields, or on an `impl` block with `fn constructor(..);` or `fn new(..) -> Self`. A block with neither declares an empty class, unless a class of that name is declared
+   = note: a controller needs it too, unless its `#[controller]` block contains `constructor` or `new`
+   = note: to supply an instance yourself, use `{ provide: .., use_value: .. }` or `{ provide: .., use_factory: .. }`
+help: the following other types implement trait `Injectable`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   |         impl Injectable for $pipe {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |         |
+   |         `Identity`
+   |         `ParseBoolPipe`
+   |         `ParseIntPipe`
+...
+   | impl_injectable_pipe!(ParseIntPipe ParseBoolPipe Identity);
+   | ---------------------------------------------------------- in this macro invocation
+   = note: this error originates in the macro `impl_injectable_pipe` (in Nightly builds, run with -Z macro-backtrace for more info)

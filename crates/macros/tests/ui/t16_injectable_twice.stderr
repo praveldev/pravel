@@ -1,0 +1,25 @@
+error[E0119]: conflicting implementations of trait `Injectable` for type `CatsService`
+  --> tests/ui/t16_injectable_twice.rs:10:6
+   |
+ 7 | struct CatsService;
+   |        ----------- first implementation here
+ 8 |
+ 9 | #[injectable]
+   | ------------- in this attribute macro expansion
+10 | impl CatsService {
+   |      ^^^^^^^^^^^ conflicting implementation for `CatsService`
+   |
+   = note: this error originates in the attribute macro `injectable` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0119]: conflicting implementations of trait `Injectable` for type `Cats`
+  --> tests/ui/t16_injectable_twice.rs:22:6
+   |
+19 | struct Cats;
+   |        ---- first implementation here
+20 |
+21 | #[controller]
+   | ------------- in this attribute macro expansion
+22 | impl Cats {
+   |      ^^^^ conflicting implementation for `Cats`
+   |
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)

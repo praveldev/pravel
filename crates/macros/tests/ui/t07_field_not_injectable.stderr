@@ -1,0 +1,138 @@
+error[E0277]: `u16` cannot be injected
+  --> tests/ui/t07_field_not_injectable.rs:12:11
+   |
+12 |     port: u16,
+   |           ^^^ not an injectable type
+   |
+   = help: the trait `Injected` is not implemented for `u16`
+   = note: take a shared provider, such as `Arc<CatsService>` or `Arc<dyn Clock>`, or `Reflector`
+   = note: create any other value inside `new`, and put `#[injectable]` on the `impl` block that contains `new`
+help: the following other types implement trait `Injected`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | impl<T: ?Sized + Send + Sync + 'static> Injected for Arc<T> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `std::sync::Arc<T>`
+...
+   | impl Injected for Reflector {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `pravel::Reflector`
+   = note: required for `(u16,)` to implement `DependencyList`
+note: required by a bound in `pravel::Injectable::Dependencies`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub trait Injectable: Send + Sync + Sized + 'static {
+   |     /// Constructor parameters: `()` or a tuple of up to 16 [`Injected`] types.
+   |     type Dependencies: DependencyList;
+   |                        ^^^^^^^^^^^^^^ required by this bound in `Injectable::Dependencies`
+
+error[E0277]: `u64` cannot be injected
+  --> tests/ui/t07_field_not_injectable.rs:17:8
+   |
+17 | struct Timer {
+   |        ^^^^^ not an injectable type
+   |
+   = help: the trait `Injected` is not implemented for `u64`
+   = note: take a shared provider, such as `Arc<CatsService>` or `Arc<dyn Clock>`, or `Reflector`
+   = note: create any other value inside `new`, and put `#[injectable]` on the `impl` block that contains `new`
+help: the following other types implement trait `Injected`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | impl<T: ?Sized + Send + Sync + 'static> Injected for Arc<T> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `std::sync::Arc<T>`
+...
+   | impl Injected for Reflector {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `pravel::Reflector`
+   = note: required for `(std::sync::Arc<Clock>, u64, pravel::Reflector)` to implement `DependencyList`
+note: required by a bound in `pravel::Injectable::Dependencies`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub trait Injectable: Send + Sync + Sized + 'static {
+   |     /// Constructor parameters: `()` or a tuple of up to 16 [`Injected`] types.
+   |     type Dependencies: DependencyList;
+   |                        ^^^^^^^^^^^^^^ required by this bound in `Injectable::Dependencies`
+
+error[E0277]: `u64` cannot be injected
+  --> tests/ui/t07_field_not_injectable.rs:19:14
+   |
+16 | #[injectable]
+   | ------------- in this attribute macro expansion
+...
+19 |     seconds: u64,
+   |              ^^^ not an injectable type
+   |
+   = help: the trait `Injected` is not implemented for `u64`
+   = note: take a shared provider, such as `Arc<CatsService>` or `Arc<dyn Clock>`, or `Reflector`
+   = note: create any other value inside `new`, and put `#[injectable]` on the `impl` block that contains `new`
+help: the following other types implement trait `Injected`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | impl<T: ?Sized + Send + Sync + 'static> Injected for Arc<T> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `std::sync::Arc<T>`
+...
+   | impl Injected for Reflector {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `pravel::Reflector`
+note: required by a bound in `pravel::__private::injected`
+  --> $WORKSPACE/crates/core/src/__private.rs
+   |
+   | pub fn injected<T: Injected>(dependency: T) -> T {
+   |                    ^^^^^^^^ required by this bound in `injected`
+   = note: this error originates in the attribute macro `injectable` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `Clock` cannot be injected
+  --> tests/ui/t07_field_not_injectable.rs:25:8
+   |
+25 | struct Pair(Arc<Clock>, Clock);
+   |        ^^^^ not an injectable type
+   |
+help: the trait `Injected` is not implemented for `Clock`
+  --> tests/ui/t07_field_not_injectable.rs:7:1
+   |
+ 7 | struct Clock;
+   | ^^^^^^^^^^^^
+   = note: take a shared provider, such as `Arc<CatsService>` or `Arc<dyn Clock>`, or `Reflector`
+   = note: create any other value inside `new`, and put `#[injectable]` on the `impl` block that contains `new`
+help: the following other types implement trait `Injected`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | impl<T: ?Sized + Send + Sync + 'static> Injected for Arc<T> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `std::sync::Arc<T>`
+...
+   | impl Injected for Reflector {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `pravel::Reflector`
+   = note: required for `(std::sync::Arc<Clock>, Clock)` to implement `DependencyList`
+note: required by a bound in `pravel::Injectable::Dependencies`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub trait Injectable: Send + Sync + Sized + 'static {
+   |     /// Constructor parameters: `()` or a tuple of up to 16 [`Injected`] types.
+   |     type Dependencies: DependencyList;
+   |                        ^^^^^^^^^^^^^^ required by this bound in `Injectable::Dependencies`
+
+error[E0277]: `Clock` cannot be injected
+  --> tests/ui/t07_field_not_injectable.rs:25:25
+   |
+24 | #[injectable]
+   | ------------- in this attribute macro expansion
+25 | struct Pair(Arc<Clock>, Clock);
+   |                         ^^^^^ not an injectable type
+   |
+help: the trait `Injected` is not implemented for `Clock`
+  --> tests/ui/t07_field_not_injectable.rs:7:1
+   |
+ 7 | struct Clock;
+   | ^^^^^^^^^^^^
+   = note: take a shared provider, such as `Arc<CatsService>` or `Arc<dyn Clock>`, or `Reflector`
+   = note: create any other value inside `new`, and put `#[injectable]` on the `impl` block that contains `new`
+help: the following other types implement trait `Injected`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | impl<T: ?Sized + Send + Sync + 'static> Injected for Arc<T> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `std::sync::Arc<T>`
+...
+   | impl Injected for Reflector {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `pravel::Reflector`
+note: required by a bound in `pravel::__private::injected`
+  --> $WORKSPACE/crates/core/src/__private.rs
+   |
+   | pub fn injected<T: Injected>(dependency: T) -> T {
+   |                    ^^^^^^^^ required by this bound in `injected`
+   = note: this error originates in the attribute macro `injectable` (in Nightly builds, run with -Z macro-backtrace for more info)

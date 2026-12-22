@@ -1,0 +1,38 @@
+[package]
+name = "pravel-platform-axum"
+description = "Axum platform for pravel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["framework", "nestjs", "axum", "http", "server"]
+categories = ["web-programming::http-server"]
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# HTTPS: `App::set_https_options` makes `listen` serve TLS with `rustls`. Off by default; a reverse proxy is the usual
+# choice for production.
+tls = ["dep:rustls", "dep:tokio-rustls"]
+
+[dependencies]
+pravel-common.workspace = true
+pravel-core.workspace = true
+axum.workspace = true
+http.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+matchit.workspace = true
+rustls = { workspace = true, optional = true }
+tokio-rustls = { workspace = true, optional = true }
+tracing.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt", "sync", "time"] }
+
+[dev-dependencies]
+http-body-util = { workspace = true, features = ["channel"] }
+serde_json.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "rt", "time"] }
+tower = { workspace = true, features = ["util"] }

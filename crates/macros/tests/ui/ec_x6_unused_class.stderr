@@ -1,0 +1,17 @@
+error: struct `Userz` is never constructed
+  --> tests/ui/ec_x6_unused_class.rs:22:26
+   |
+22 |     impl Interceptor for Userz {
+   |                          ^^^^^
+   |
+note: the lint level is defined here
+  --> tests/ui/ec_x6_unused_class.rs:3:9
+   |
+ 3 | #![deny(dead_code)]
+   |         ^^^^^^^^^
+
+error: struct `Users` is never constructed
+  --> tests/ui/ec_x6_unused_class.rs:35:10
+   |
+35 |     impl Users {}
+   |          ^^^^^

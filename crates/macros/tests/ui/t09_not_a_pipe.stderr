@@ -1,0 +1,36 @@
+error[E0277]: `Database` is not a pipe for `Value`
+  --> tests/ui/t09_not_a_pipe.rs:16:17
+   |
+12 | #[controller]
+   | ------------- in this attribute macro expansion
+...
+16 |     #[use_pipes(Database)]
+   |       --------- ^^^^^^^^ unsatisfied trait bound
+   |       |
+   |       required by a bound introduced by this call
+   |
+help: the trait `PipeTransform` is not implemented for `Database`
+  --> tests/ui/t09_not_a_pipe.rs:7:1
+   |
+ 7 | struct Database;
+   | ^^^^^^^^^^^^^^^
+   = note: implement `PipeTransform<Value>` for `Database`
+   = help: the following other types implement trait `PipeTransform<In>`:
+             DefaultValuePipe
+             DeserializePipe<T>
+             Identity
+             ParseArrayPipe
+             ParseArrayPipe<ArrayItems<T>>
+             ParseBoolPipe
+             ParseIntPipe
+             ValidationPipe<T>
+             pravel::Chain<P, Q>
+   = note: required for `Arc<Database>` to implement `PipeTransform`
+note: required by a bound in `RouteBuilder::<P, K>::use_pipes`
+  --> $WORKSPACE/crates/core/src/route.rs
+   |
+   | impl<P: ParamSources, K: RouteTrigger> RouteBuilder<P, K> {
+...
+   |     pub fn use_pipes<Q: PipeTransform<Value, Output = Value>>(mut self, pipe: Q) -> Self {
+   |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `RouteBuilder::<P, K>::use_pipes`
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)

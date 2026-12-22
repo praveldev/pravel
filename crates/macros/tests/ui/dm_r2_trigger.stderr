@@ -1,0 +1,33 @@
+error[E0425]: cannot find function `interval` in this scope
+  --> tests/ui/dm_r2_trigger.rs:32:7
+   |
+32 |     #[interval(5)]
+   |       ^^^^^^^^ not found in this scope
+
+error[E0061]: this function takes 1 argument but 0 arguments were supplied
+  --> tests/ui/dm_r2_trigger.rs:44:11
+   |
+41 |     #[injectable]
+   |     ------------- argument #1 of type `&str` is missing
+...
+44 |         #[cron]
+   |           ^^^^
+   |
+note: function defined here
+  --> tests/ui/dm_r2_trigger.rs:13:12
+   |
+13 |     pub fn cron(_expression: &str) -> Schedule {
+   |            ^^^^ -----------------
+help: provide the argument
+   |
+44 |         #[cron(/* &str */)]
+   |               ++++++++++++
+
+error[E0599]: no method named `zone` found for struct `Schedule` in the current scope
+  --> tests/ui/dm_r2_trigger.rs:51:21
+   |
+10 |     pub struct Schedule;
+   |     ------------------- method `zone` not found for this struct
+...
+51 |         #[cron("e", zone = "UTC")]
+   |                     ^^^^ method not found in `Schedule`

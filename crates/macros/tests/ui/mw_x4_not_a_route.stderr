@@ -1,0 +1,65 @@
+error[E0277]: the trait bound `RouteInfo: From<{integer}>` is not satisfied
+  --> tests/ui/mw_x4_not_a_route.rs:19:58
+   |
+19 |     middleware = [{ apply: [LoggerMiddleware], exclude: [4], for_routes: [5] }],
+   |                                                          ^
+   |                                                          |
+   |                                                          the trait `From<{integer}>` is not implemented for `RouteInfo`
+   |                                                          required by a bound introduced by this call
+   |
+help: the trait `From<{integer}>` is not implemented for `RouteInfo`
+      but trait `From<&str>` is implemented for it
+  --> $WORKSPACE/crates/core/src/middleware.rs
+   |
+   | impl From<&str> for RouteInfo {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `&str`, found `{integer}`
+   = note: required for `{integer}` to implement `Into<RouteInfo>`
+note: required by a bound in `MiddlewareBinding::<'_>::exclude`
+  --> $WORKSPACE/crates/core/src/middleware.rs
+   |
+   | impl MiddlewareBinding<'_> {
+...
+   |     pub fn exclude(mut self, route: impl Into<RouteInfo>) -> Self {
+   |                                          ^^^^^^^^^^^^^^^ required by this bound in `MiddlewareBinding::<'_>::exclude`
+
+error[E0277]: the trait bound `RouteInfo: From<{integer}>` is not satisfied
+  --> tests/ui/mw_x4_not_a_route.rs:19:75
+   |
+19 |     middleware = [{ apply: [LoggerMiddleware], exclude: [4], for_routes: [5] }],
+   |                                                                           ^
+   |                                                                           |
+   |                                                                           the trait `From<{integer}>` is not implemented for `RouteInfo`
+   |                                                                           required by a bound introduced by this call
+   |
+help: the trait `From<{integer}>` is not implemented for `RouteInfo`
+      but trait `From<&str>` is implemented for it
+  --> $WORKSPACE/crates/core/src/middleware.rs
+   |
+   | impl From<&str> for RouteInfo {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `&str`, found `{integer}`
+   = note: required for `{integer}` to implement `Into<RouteInfo>`
+
+error[E0277]: `LoggerMiddleware` is not a controller
+  --> tests/ui/mw_x4_not_a_route.rs:26:61
+   |
+26 |     middleware = [{ apply: [LoggerMiddleware], for_routes: [LoggerMiddleware] }],
+   |                                                             ^^^^^^^^^^^^^^^^
+   |                                                             |
+   |                                                             unsatisfied trait bound
+   |                                                             required by a bound introduced by this call
+   |
+help: the trait `Controller` is not implemented for `LoggerMiddleware`
+  --> tests/ui/mw_x4_not_a_route.rs:7:1
+   |
+ 7 | struct LoggerMiddleware;
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   = note: put `#[controller("path")]` on its `impl` block
+note: required by a bound in `MiddlewareBinding::<'_>::for_controller`
+  --> $WORKSPACE/crates/core/src/middleware.rs
+   |
+   | impl MiddlewareBinding<'_> {
+...
+   |     pub fn for_controller<C: Controller>(mut self) -> Self {
+   |                              ^^^^^^^^^^ required by this bound in `MiddlewareBinding::<'_>::for_controller`

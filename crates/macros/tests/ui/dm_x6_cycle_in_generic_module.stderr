@@ -1,0 +1,77 @@
+error[E0391]: cycle detected when simplifying constant for the type system `<impl at $DIR/tests/ui/dm_x6_cycle_in_generic_module.rs:21:23: 21:27>::DEPTH`
+  --> tests/ui/dm_x6_cycle_in_generic_module.rs:21:23
+   |
+21 | #[module(providers = [Cats<O>, Dogs<O>])]
+   |                       ^^^^
+   |
+note: ...which requires const-evaluating + checking `<impl at $DIR/tests/ui/dm_x6_cycle_in_generic_module.rs:21:23: 21:27>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   |     1 + D::DEPTH
+   |         ^^^^^^^^
+note: ...which requires simplifying constant for the type system `<(A,) as pravel_core::injector::ResolveAll<S, (VA,)>>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   |             const DEPTH: usize = {
+   |             ^^^^^^^^^^^^^^^^^^
+...
+   | impl_dependency_list!(A VA);
+   | --------------------------- in this macro invocation
+note: ...which requires const-evaluating + checking `<(A,) as pravel_core::injector::ResolveAll<S, (VA,)>>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   |                 $(let depth = larger(depth, <$item as ResolveFrom<S, $source>>::DEPTH);)+
+   |                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+   | impl_dependency_list!(A VA);
+   | --------------------------- in this macro invocation
+note: ...which requires simplifying constant for the type system `<alloc::sync::Arc<T> as pravel_core::injector::ResolveFrom<S, V>>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   |     const DEPTH: usize = <S as Resolve<T, V>>::DEPTH;
+   |     ^^^^^^^^^^^^^^^^^^
+note: ...which requires const-evaluating + checking `<alloc::sync::Arc<T> as pravel_core::injector::ResolveFrom<S, V>>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   |     const DEPTH: usize = <S as Resolve<T, V>>::DEPTH;
+   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: ...which requires simplifying constant for the type system `<impl at $DIR/tests/ui/dm_x6_cycle_in_generic_module.rs:21:32: 21:36>::DEPTH`...
+  --> tests/ui/dm_x6_cycle_in_generic_module.rs:21:32
+   |
+21 | #[module(providers = [Cats<O>, Dogs<O>])]
+   |                                ^^^^
+note: ...which requires const-evaluating + checking `<impl at $DIR/tests/ui/dm_x6_cycle_in_generic_module.rs:21:32: 21:36>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   |     1 + D::DEPTH
+   |         ^^^^^^^^
+note: ...which requires simplifying constant for the type system `<(A,) as pravel_core::injector::ResolveAll<S, (VA,)>>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   |             const DEPTH: usize = {
+   |             ^^^^^^^^^^^^^^^^^^
+...
+   | impl_dependency_list!(A VA);
+   | --------------------------- in this macro invocation
+note: ...which requires const-evaluating + checking `<(A,) as pravel_core::injector::ResolveAll<S, (VA,)>>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   |                 $(let depth = larger(depth, <$item as ResolveFrom<S, $source>>::DEPTH);)+
+   |                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+   | impl_dependency_list!(A VA);
+   | --------------------------- in this macro invocation
+note: ...which requires simplifying constant for the type system `<alloc::sync::Arc<T> as pravel_core::injector::ResolveFrom<S, V>>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   |     const DEPTH: usize = <S as Resolve<T, V>>::DEPTH;
+   |     ^^^^^^^^^^^^^^^^^^
+note: ...which requires const-evaluating + checking `<alloc::sync::Arc<T> as pravel_core::injector::ResolveFrom<S, V>>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   |     const DEPTH: usize = <S as Resolve<T, V>>::DEPTH;
+   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: ...which again requires simplifying constant for the type system `<impl at $DIR/tests/ui/dm_x6_cycle_in_generic_module.rs:21:23: 21:27>::DEPTH`, completing the cycle
+   = note: cycle used when const-evaluating + checking `<impl at $DIR/tests/ui/dm_x6_cycle_in_generic_module.rs:22:8: 22:18>::IMPORT_CYCLE_CHECK`
+   = note: for more information, see <https://rustc-dev-guide.rust-lang.org/overview.html#queries> and <https://rustc-dev-guide.rust-lang.org/query.html>
+   = note: this error originates in the attribute macro `module` which comes from the expansion of the macro `impl_dependency_list` (in Nightly builds, run with -Z macro-backtrace for more info)

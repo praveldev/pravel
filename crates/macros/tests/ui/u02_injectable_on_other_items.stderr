@@ -1,0 +1,17 @@
+error: `#[injectable]` goes on a struct, or on the `impl X` block that contains `constructor` or `new`
+ --> tests/ui/u02_injectable_on_other_items.rs:7:4
+  |
+7 | fn connect() {}
+  |    ^^^^^^^
+
+error: `#[injectable]` goes on a struct, or on the `impl X` block that contains `constructor` or `new`
+  --> tests/ui/u02_injectable_on_other_items.rs:11:6
+   |
+11 | enum Kind {
+   |      ^^^^
+
+error: `#[injectable]` goes on a struct, or on the `impl X` block that contains `constructor` or `new`
+  --> tests/ui/u02_injectable_on_other_items.rs:17:7
+   |
+17 | union Bits {
+   |       ^^^^

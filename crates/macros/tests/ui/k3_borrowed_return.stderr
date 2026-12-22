@@ -1,0 +1,10 @@
+error[E0515]: cannot return value referencing function parameter
+  --> tests/ui/k3_borrowed_return.rs:21:23
+   |
+10 | #[controller]
+   | ------------- in this attribute macro expansion
+...
+21 |     fn name(&self) -> &str {
+   |                       ^ returns a value referencing data owned by the current function
+   |
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)

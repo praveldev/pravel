@@ -1,0 +1,29 @@
+[package]
+name = "pravel-core"
+description = "Modules, execution pipeline, lifecycle and application factory of pravel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["framework", "nestjs", "dependency-injection", "web"]
+categories = ["web-programming::http-server"]
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Replaces providers and enhancers in tests. Only `pravel-testing` turns it on; never enable it in an application.
+__testing = []
+
+[dependencies]
+pravel-common.workspace = true
+http.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tokio = { workspace = true, features = ["net", "rt", "rt-multi-thread", "signal", "sync", "time", "macros"] }
+
+[dev-dependencies]
+serde = { workspace = true, features = ["derive"] }

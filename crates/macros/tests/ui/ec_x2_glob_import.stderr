@@ -1,0 +1,45 @@
+error[E0659]: `Users` is ambiguous
+  --> tests/ui/ec_x2_glob_import.rs:16:14
+   |
+16 |         impl Users {
+   |              ^^^^^ ambiguous name
+   |
+   = note: ambiguous because of multiple glob imports of a name in the same module
+note: `Users` could refer to the struct imported here
+  --> tests/ui/ec_x2_glob_import.rs:13:13
+   |
+13 |         use super::*;
+   |             ^^^^^^^^
+   = help: consider adding an explicit import of `Users` to disambiguate
+note: `Users` could also refer to the struct imported here
+  --> tests/ui/ec_x2_glob_import.rs:16:14
+   |
+15 |         #[injectable]
+   |         ------------- in this attribute macro expansion
+16 |         impl Users {
+   |              ^^^^^
+   = help: consider adding an explicit import of `Users` to disambiguate
+   = note: this error originates in the attribute macro `injectable` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0659]: `Cats` is ambiguous
+  --> tests/ui/ec_x2_glob_import.rs:38:14
+   |
+38 |         impl Cats {}
+   |              ^^^^ ambiguous name
+   |
+   = note: ambiguous because of multiple glob imports of a name in the same module
+note: `Cats` could refer to the struct imported here
+  --> tests/ui/ec_x2_glob_import.rs:35:13
+   |
+35 |         use super::*;
+   |             ^^^^^^^^
+   = help: consider adding an explicit import of `Cats` to disambiguate
+note: `Cats` could also refer to the struct imported here
+  --> tests/ui/ec_x2_glob_import.rs:38:14
+   |
+37 |         #[controller]
+   |         ------------- in this attribute macro expansion
+38 |         impl Cats {}
+   |              ^^^^
+   = help: consider adding an explicit import of `Cats` to disambiguate
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)

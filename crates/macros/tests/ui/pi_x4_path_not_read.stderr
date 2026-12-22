@@ -1,0 +1,5 @@
+error: no parameter reads `:id`. Add `id: ..`, or mark `dto` with `#[body]`
+  --> tests/ui/pi_x4_path_not_read.rs:19:22
+   |
+19 |     fn update(&self, dto: Dto) {}
+   |                      ^^^^^^^^

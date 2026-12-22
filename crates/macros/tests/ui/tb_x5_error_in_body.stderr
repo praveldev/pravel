@@ -1,0 +1,70 @@
+error[E0407]: method `on_destroy` is not a member of trait `OnModuleDestroy`
+  --> tests/ui/tb_x5_error_in_body.rs:39:5
+   |
+39 | /     async fn on_destroy() -> Result<()> {
+40 | |         Ok(())
+41 | |     }
+   | |_____^ not a member of trait `OnModuleDestroy`
+
+error[E0609]: no field `usres` on type `&Guard`
+  --> tests/ui/tb_x5_error_in_body.rs:17:23
+   |
+17 |         let _ = &self.usres;
+   |                       ^^^^^ unknown field
+   |
+help: a field with a similar name exists
+   |
+17 -         let _ = &self.usres;
+17 +         let _ = &self.users;
+   |
+
+error[E0308]: mismatched types
+  --> tests/ui/tb_x5_error_in_body.rs:18:12
+   |
+18 |         Ok("yes")
+   |         -- ^^^^^ expected `bool`, found `&str`
+   |         |
+   |         arguments to this enum variant are incorrect
+   |
+help: the type constructed contains `&'static str` due to the type of the argument passed
+  --> tests/ui/tb_x5_error_in_body.rs:18:9
+   |
+18 |         Ok("yes")
+   |         ^^^-----^
+   |            |
+   |            this argument influences the type of `Ok`
+note: tuple variant defined here
+  --> $RUST/core/src/result.rs
+   |
+   |     Ok(#[stable(feature = "rust1", since = "1.0.0")] T),
+   |     ^^
+
+error: future cannot be sent between threads safely
+  --> tests/ui/tb_x5_error_in_body.rs:27:34
+   |
+27 |     async fn on_module_init() -> Result<()> {
+   |                                  ^^^^^^^^^^ future returned by `on_module_init` is not `Send`
+   |
+   = help: within `impl Future<Output = std::result::Result<(), Exception>>`, the trait `Send` is not implemented for `Rc<i32>`
+note: future is not `Send` as this value is used across an await
+  --> tests/ui/tb_x5_error_in_body.rs:29:32
+   |
+28 |         let held = Rc::new(1);
+   |             ---- has type `Rc<i32>` which is not `Send`
+29 |         std::future::ready(()).await;
+   |                                ^^^^^ await occurs here, with `held` maybe used later
+note: required by a bound in `pravel::OnModuleInit::on_module_init::{anon_assoc#0}`
+  --> $WORKSPACE/crates/common/src/lifecycle.rs
+   |
+   | pub trait OnModuleInit: Send + Sync + 'static {
+   |     /// Runs once the module's dependencies are initialized. An error aborts initialization.
+   |     fn on_module_init(&self) -> impl Future<Output = Result<()>> + Send;
+   |                                                                    ^^^^ required by this bound in `OnModuleInit::on_module_init::{anon_assoc#0}`
+
+error[E0046]: not all trait items implemented, missing: `on_module_destroy`
+  --> tests/ui/tb_x5_error_in_body.rs:37:1
+   |
+37 | impl OnModuleDestroy for Startup {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ missing `on_module_destroy` in implementation
+   |
+   = help: implement the missing item: `fn on_module_destroy(&self) -> impl Future<Output = std::result::Result<(), Exception>> + Send { todo!() }`

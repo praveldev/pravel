@@ -1,0 +1,5 @@
+error: there is no optional dependency. Provide `Users`, or declare the struct and create the value in `fn new(..) -> Self`
+  --> tests/ui/ct_x15_optional.rs:11:27
+   |
+11 |     fn constructor(users: Option<Users>);
+   |                           ^^^^^^^^^^^^^

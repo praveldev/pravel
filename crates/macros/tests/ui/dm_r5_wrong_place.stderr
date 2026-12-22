@@ -1,0 +1,28 @@
+error: `#[cron]` is not for a class that handles requests. Move the method to an `#[injectable]` class, and list that in `providers`
+  --> tests/ui/dm_r5_wrong_place.rs:33:5
+   |
+33 |     #[cron("e")]
+   |     ^^^^^^^^^^^^
+
+error: `#[on]` is not for a class that handles requests. Move the method to an `#[injectable]` class, and list that in `providers`
+  --> tests/ui/dm_r5_wrong_place.rs:38:5
+   |
+38 |     #[on(cron("e"))]
+   |     ^^^^^^^^^^^^^^^^
+
+error: `#[cron]` runs without a request. Move the method to an injectable class without `scope = REQUEST`
+  --> tests/ui/dm_r5_wrong_place.rs:55:5
+   |
+55 |     #[cron("e")]
+   |     ^^^^^^^^^^^^
+
+error[E0119]: conflicting implementations of trait `Discoverable` for type `Twice`
+  --> tests/ui/dm_r5_wrong_place.rs:69:1
+   |
+59 | #[injectable]
+   | ------------- first implementation here
+...
+69 | #[injectable]
+   | ^^^^^^^^^^^^^ conflicting implementation for `Twice`
+   |
+   = note: this error originates in the attribute macro `injectable` (in Nightly builds, run with -Z macro-backtrace for more info)

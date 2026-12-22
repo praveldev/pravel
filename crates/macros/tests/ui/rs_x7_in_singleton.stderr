@@ -1,0 +1,63 @@
+error[E0277]: this module does not provide `TenantDb`
+  --> tests/ui/rs_x7_in_singleton.rs:23:50
+   |
+23 | #[module(providers = [RequestProvider<TenantDb>, CatsService])]
+   |                                                  ^^^^^^^^^^^ `TenantDb` is not available here
+   |
+help: the trait `Resolve<TenantDb, _>` is not implemented for `__PravelAppModuleScope`
+  --> tests/ui/rs_x7_in_singleton.rs:24:8
+   |
+23 | #[module(providers = [RequestProvider<TenantDb>, CatsService])]
+   | --------------------------------------------------------------- in this attribute macro expansion
+24 | struct AppModule;
+   |        ^^^^^^^^^
+   = note: add `TenantDb` to `providers`, or import a module that exports it
+   = note: pravel's own `Reflector` is taken by value, without `Arc`, and needs no provider
+help: `__PravelAppModuleScope` implements trait `Resolve<T, V>`
+  --> tests/ui/rs_x7_in_singleton.rs:23:23
+   |
+23 | #[module(providers = [RequestProvider<TenantDb>, CatsService])]
+   |                       ^^^^^^^^^^^^^^^            ^^^^^^^^^^^ `Resolve<CatsService, Own>`
+   |                       |
+   |                       `Resolve<pravel::RequestProvider<TenantDb>, Own>`
+   = note: required for `std::sync::Arc<TenantDb>` to implement `ResolveFrom<__PravelAppModuleScope, _>`
+   = note: required for `(std::sync::Arc<TenantDb>,)` to implement `ResolveAll<__PravelAppModuleScope, (_,)>`
+note: required by a bound in `pravel::inject`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub async fn inject<T, S, V>(scope: &S) -> Result<T>
+...
+   |     T::Dependencies: ResolveAll<S, V>,
+   |                      ^^^^^^^^^^^^^^^^ required by this bound in `inject`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: this module does not provide `TenantDb`
+  --> tests/ui/rs_x7_in_singleton.rs:23:50
+   |
+23 | #[module(providers = [RequestProvider<TenantDb>, CatsService])]
+   |                                                  ^^^^^^^^^^^ `TenantDb` is not available here
+   |
+help: the trait `Resolve<TenantDb, _>` is not implemented for `__PravelAppModuleScope`
+  --> tests/ui/rs_x7_in_singleton.rs:24:8
+   |
+23 | #[module(providers = [RequestProvider<TenantDb>, CatsService])]
+   | --------------------------------------------------------------- in this attribute macro expansion
+24 | struct AppModule;
+   |        ^^^^^^^^^
+   = note: add `TenantDb` to `providers`, or import a module that exports it
+   = note: pravel's own `Reflector` is taken by value, without `Arc`, and needs no provider
+help: `__PravelAppModuleScope` implements trait `Resolve<T, V>`
+  --> tests/ui/rs_x7_in_singleton.rs:23:23
+   |
+23 | #[module(providers = [RequestProvider<TenantDb>, CatsService])]
+   |                       ^^^^^^^^^^^^^^^            ^^^^^^^^^^^ `Resolve<CatsService, Own>`
+   |                       |
+   |                       `Resolve<pravel::RequestProvider<TenantDb>, Own>`
+   = note: required for `std::sync::Arc<TenantDb>` to implement `ResolveFrom<__PravelAppModuleScope, _>`
+   = note: required for `(std::sync::Arc<TenantDb>,)` to implement `ResolveAll<__PravelAppModuleScope, (_,)>`
+note: required by a bound in `dependency_depth`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub const fn dependency_depth<D: ResolveAll<S, V>, S: Sync, V>() -> usize {
+   |                                  ^^^^^^^^^^^^^^^^ required by this bound in `dependency_depth`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -1,0 +1,11 @@
+error: const parameters are not supported on a module; use a marker type
+ --> tests/ui/dm_x2_const_parameter.rs:7:14
+  |
+7 | struct Sized<const N: usize>;
+  |              ^^^^^^^^^^^^^^
+
+error: const parameters are not supported on a module; use a marker type
+  --> tests/ui/dm_x2_const_parameter.rs:11:25
+   |
+11 | struct Both<T: 'static, const N: usize>;
+   |                         ^^^^^^^^^^^^^^

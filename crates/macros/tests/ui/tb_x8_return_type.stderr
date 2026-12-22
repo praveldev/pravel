@@ -1,0 +1,5 @@
+error: `constructor` only lists the dependencies. Remove the return type, the body and the struct, or move it to an `impl` block of the class and rename it to `new`
+  --> tests/ui/tb_x8_return_type.rs:11:22
+   |
+11 |     fn constructor() -> Self {
+   |                      ^^^^^^^

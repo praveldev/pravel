@@ -1,0 +1,9 @@
+error[E0308]: mismatched types
+  --> tests/ui/t12_class_for_other_struct.rs:14:55
+   |
+14 | #[module(providers = [{ provide: Database, use_class: MockDatabase }])]
+   |                                                       ^^^^^^^^^^^^ expected `Arc<Database>`, found `Arc<MockDatabase>`
+   |
+   = note: expected struct `Arc<Database>`
+              found struct `Arc<MockDatabase>`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)

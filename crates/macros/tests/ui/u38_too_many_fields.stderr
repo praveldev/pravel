@@ -1,0 +1,5 @@
+error: a class takes at most 16 dependencies. Group some of them in another provider
+  --> tests/ui/u38_too_many_fields.rs:29:5
+   |
+29 |     clock_17: Arc<Clock>,
+   |     ^^^^^^^^^^^^^^^^^^^^

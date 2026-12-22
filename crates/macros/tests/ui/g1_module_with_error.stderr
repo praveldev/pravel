@@ -1,0 +1,5 @@
+error: unknown key `provider`; expected `imports`, `controllers`, `providers`, `exports` or `middleware`
+  --> tests/ui/g1_module_with_error.rs:12:10
+   |
+12 | #[module(provider = [Clock], exports = [Clock])]
+   |          ^^^^^^^^

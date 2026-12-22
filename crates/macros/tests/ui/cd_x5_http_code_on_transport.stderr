@@ -1,0 +1,12 @@
+error[E0599]: no method named `http_code` found for struct `pravel::RouteBuilder<(), TransportTrigger>` in the current scope
+  --> tests/ui/cd_x5_http_code_on_transport.rs:13:17
+   |
+ 9 | #[controller]
+   | ------------- in this attribute macro expansion
+...
+12 |     #[route(RouteBuilder::for_transport(ContextType::Custom("topic"), "news"))]
+13 |     #[http_code(StatusCode::OK)]
+   |                 ^^^^^^^^^^ method not found in `pravel::RouteBuilder<(), TransportTrigger>`
+   |
+   = note: the method was found for `pravel::RouteBuilder<P>`
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)

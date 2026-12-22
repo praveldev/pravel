@@ -1,0 +1,66 @@
+error[E0277]: `Clock` is not a module
+  --> tests/ui/t08_not_a_module_among_several.rs:14:10
+   |
+14 | #[module(imports = [Empty, Clock])]
+   |          ^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `pravel::Module` is not implemented for `Clock`
+  --> tests/ui/t08_not_a_module_among_several.rs:7:1
+   |
+ 7 | struct Clock;
+   | ^^^^^^^^^^^^
+   = note: put `#[module(..)]` on the struct; a provider belongs in `providers`, not in `imports`
+help: the following other types implement trait `pravel::Module`
+  --> tests/ui/t08_not_a_module_among_several.rs:11:8
+   |
+10 | #[module()]
+   | ----------- in this attribute macro expansion
+11 | struct Empty;
+   |        ^^^^^ `Empty`
+...
+14 | #[module(imports = [Empty, Clock])]
+   | ----------------------------------- in this attribute macro expansion
+15 | struct Root;
+   |        ^^^^ `Root`
+   = note: required for `(Arc<Empty>, Arc<Clock>)` to implement `ModuleImports`
+note: required by a bound in `pravel::Module::Imports`
+  --> $WORKSPACE/crates/core/src/module.rs
+   |
+   | pub trait Module: Send + Sync + Sized + 'static {
+   |     /// Tuple of `Arc<OtherModule>`, or `()` (`imports`).
+   |     type Imports: ModuleImports;
+   |                   ^^^^^^^^^^^^^ required by this bound in `Module::Imports`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `Clock` is not a module
+  --> tests/ui/t08_not_a_module_among_several.rs:14:28
+   |
+14 | #[module(imports = [Empty, Clock])]
+   |                            ^^^^^ unsatisfied trait bound
+   |
+help: the trait `pravel::Module` is not implemented for `Clock`
+  --> tests/ui/t08_not_a_module_among_several.rs:7:1
+   |
+ 7 | struct Clock;
+   | ^^^^^^^^^^^^
+   = note: put `#[module(..)]` on the struct; a provider belongs in `providers`, not in `imports`
+help: the following other types implement trait `pravel::Module`
+  --> tests/ui/t08_not_a_module_among_several.rs:11:8
+   |
+10 | #[module()]
+   | ----------- in this attribute macro expansion
+11 | struct Empty;
+   |        ^^^^^ `Empty`
+...
+14 | #[module(imports = [Empty, Clock])]
+   | ----------------------------------- in this attribute macro expansion
+15 | struct Root;
+   |        ^^^^ `Root`
+note: required by a bound in `pravel::ModuleDepth::DEPTH`
+  --> $WORKSPACE/crates/core/src/module.rs
+   |
+   | pub trait ModuleDepth: Module {
+   |                        ^^^^^^ required by this bound in `ModuleDepth::DEPTH`
+   |     /// One more than the largest height among the imports.
+   |     const DEPTH: usize;
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)

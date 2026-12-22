@@ -1,0 +1,234 @@
+---
+name: pravel
+description: "Write, extend and debug server applications with Pravel, the Rust framework with the structure of NestJS: modules, controllers, services, dependency injection, guards, pipes, interceptors, exception filters, microservices, tests and the pravel CLI. Use when a Rust project depends on pravel, or when someone wants NestJS in Rust."
+---
+
+# Pravel
+
+NestJS structure on Axum, wired at compile time. Names are those of NestJS in Rust spelling (`onModuleInit` is `on_module_init`). Needs Rust 1.100 or newer. Not on crates.io: every crate comes from `https://github.com/praveldev`.
+
+## Start and grow a project
+
+```bash
+cargo install --locked --git https://github.com/praveldev/pravel pravel-cli
+pravel new my-app && cd my-app
+pravel generate module cats       # g mo; then: g co cats, g s cats. Registers what it creates
+pravel start --watch              # port 3000
+pravel test && pravel lint && pravel format
+pravel add pravel-cache           # an extension, from its own repository
+pravel add serde --features derive
+```
+
+By hand, in `Cargo.toml`. All crates of pravel in one application must come from the same source:
+
+```toml
+[dependencies]
+pravel = { git = "https://github.com/praveldev/pravel" }   # features: microservices, tls
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+pravel-testing = { git = "https://github.com/praveldev/pravel" }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt"] }
+```
+
+Layout: `src/main.rs`, `src/lib.rs`, `src/app_module.rs`, and a folder for each feature: `src/cats/{mod,cats_module,cats_controller,cats_service}.rs`.
+
+## A complete feature with its test
+
+```rust
+use std::sync::Mutex;
+
+use pravel::prelude::*;
+use pravel_testing::{Test, request};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+/// The body of `POST /cats`.
+#[derive(Deserialize)]
+pub struct CreateCatDto {
+    name: String,
+}
+
+impl Validate for CreateCatDto {
+    /// Returns one message for each broken rule. The framework calls this before the handler, and answers 400 with them.
+    fn validate(&self) -> Vec<String> {
+        if self.name.is_empty() { vec!["name must not be empty".to_owned()] } else { Vec::new() }
+    }
+}
+
+/// A cat, as the API shows it.
+#[derive(Clone, Serialize)]
+pub struct Cat {
+    id: u64,
+    name: String,
+}
+
+/// Keeps the cats. A provider is shared between threads, so state that changes needs a lock.
+pub struct CatsService {
+    cats: Mutex<Vec<Cat>>,
+}
+
+#[injectable]
+impl CatsService {
+    /// Creates the empty store. A provider with fields that are not providers has a `new`.
+    pub fn new() -> Self {
+        Self { cats: Mutex::new(Vec::new()) }
+    }
+
+    /// Adds a cat. Fails when the lock is broken.
+    pub fn create(&self, dto: CreateCatDto) -> Result<Cat> {
+        let mut cats = self.cats.lock().map_err(|_| InternalServerErrorException::new("lock"))?;
+        let cat = Cat { id: cats.len() as u64 + 1, name: dto.name };
+        cats.push(cat.clone());
+        Ok(cat)
+    }
+
+    /// Finds a cat. Fails with 404 when the id is unknown.
+    pub fn find_one(&self, id: u64) -> Result<Cat> {
+        let cats = self.cats.lock().map_err(|_| InternalServerErrorException::new("lock"))?;
+        let found = cats.iter().find(|cat| cat.id == id).cloned();
+        found.ok_or_else(|| NotFoundException::new(format!("Cat {id} not found")).into())
+    }
+}
+
+/// Lets a request pass that has the header `x-role: admin`.
+#[injectable]
+impl CanActivate for AdminGuard {
+    /// `Ok(false)` answers 403.
+    async fn can_activate(ctx: &ExecutionContext) -> Result<bool> {
+        let request = ctx.switch_to_http()?.get_request();
+        Ok(request.headers().get("x-role").is_some_and(|role| role == "admin"))
+    }
+}
+
+/// Serves `/cats`. The parameters of `constructor` are the dependencies, and become fields.
+#[controller("cats")]
+impl CatsController {
+    fn constructor(cats: CatsService);
+
+    /// `POST /cats` answers 201. The parameter that is left is the body.
+    #[post]
+    #[use_guards(AdminGuard)]
+    pub async fn create(dto: CreateCatDto) -> Result<Cat> {
+        self.cats.create(dto)
+    }
+
+    /// `GET /cats/:id`. `id` is in the path, so it is the path parameter; text that is no number answers 400.
+    #[get(":id")]
+    pub async fn find_one(id: u64) -> Result<Cat> {
+        self.cats.find_one(id)
+    }
+}
+
+/// The feature. `exports` would let other modules inject the service.
+#[module(controllers = [CatsController], providers = [CatsService])]
+pub struct CatsModule;
+
+/// The root.
+#[module(imports = [CatsModule])]
+pub struct AppModule;
+
+/// Calls the application in process, without a port. In a project this is a `#[tokio::test]` in `tests/`.
+#[pravel::main]
+async fn main() -> Result<(), AppError> {
+    let module = Test::create_testing_module::<AppModule>().compile().await?;
+    let mut app = module.create_application();
+    app.init().await?;
+    let agent = request(&app);
+
+    let created = agent.post("/cats").header("x-role", "admin").json(json!({ "name": "Tom" })).send().await.unwrap();
+    assert_eq!(created.status, StatusCode::CREATED);
+    let refused = agent.post("/cats").json(json!({ "name": "Tom" })).send().await.unwrap();
+    assert_eq!(refused.status, StatusCode::FORBIDDEN);
+    let missing = agent.get("/cats/9").send().await.unwrap();
+    assert_eq!(missing.status, StatusCode::NOT_FOUND);
+    app.close().await
+}
+```
+
+The `main` of a server, in `src/main.rs`:
+
+```rust,no_run
+use pravel::prelude::*;
+
+/// The root module.
+#[module()]
+pub struct AppModule;
+
+/// Serves on port 3000 until Ctrl+C or SIGTERM. Logs appear only after `tracing_subscriber::fmt().init()`.
+#[pravel::main]
+async fn main() -> Result<(), AppError> {
+    let mut app = Factory::create::<AppModule>().await?;
+    app.enable_shutdown_hooks();
+    app.listen(3000).await
+}
+```
+
+## Which piece to use
+
+| Need | Write |
+|---|---|
+| A dependency | `fn constructor(cats: CatsService, clock: dyn Clock);` in the block, or `Arc<CatsService>` as a parameter of `new` |
+| An interface as a token | `{ provide: dyn Clock, use_class: SystemClock }`; the trait needs `Send + Sync` |
+| A value, a factory, a second name | `use_value: Config { .. }`; `use_factory: \|c: Arc<Config>\| async move { .. }, inject: [Config]`; `use_existing: PgRepository` |
+| Something asynchronous at startup | `new` may be `async` and return `Result<Self>`; or `impl OnModuleInit` |
+| Guard, interceptor, pipe, filter | `CanActivate`, `Interceptor`, `PipeTransform`, `ExceptionFilter`, bound with `#[use_guards(A, B)]`, `#[use_interceptors]`, `#[use_pipes]`, `#[use_filters]` |
+| The same for every route | `{ provide: APP_GUARD, use_class: AuthGuard }`, also `APP_INTERCEPTOR`, `APP_PIPE`, `APP_FILTER`; or `app.use_global_guards(..)` |
+| Metadata for a guard | `static ROLES: MetadataKey<Vec<String>> = MetadataKey::new("roles");`, `#[set_metadata(ROLES, ..)]`, `Reflector::get_all_and_override` |
+| An explicit source or a pipe on a parameter | `#[param("id", ParseIntPipe)]`, `#[query]`, `#[body]`, `#[header("x")]`, `#[context]` |
+| An error | `Err(ConflictException::new("..").into())`; any `std::error::Error` works with `?` and answers 500 unless a filter catches it |
+| A status or a header | `#[http_code(204)]`; return `Reply::data(value).with_status(..).with_header(..)` |
+| CORS, compression, static files | A Tower layer or Axum route through `app.map_router(..)`; `pravel::axum` is the right version of Axum |
+
+Order of a request: middleware, guards, interceptors, pipes, handler, interceptors, and filters for errors. Global before controller before route, and filters the other way round.
+
+## Compiler messages and their fix
+
+| Message | Fix |
+|---|---|
+| ``this module does not provide `X` `` | Add `X` to `providers`, or import a module that has it in `exports`. For a request-scoped `X`, take `Arc<RequestProvider<X>>` |
+| `` `M` does not export `X` `` | `exports = [X]` in `M` |
+| `type annotations needed` (E0283) at a module entry | Two sources of one type: list the provider in one module only and import that module |
+| `cycle detected` (E0391) | There is no `forwardRef`: move the shared part into a third provider or module |
+| `` `X` cannot be created by a module `` | Put `#[injectable]` on the block with `constructor` or `new` |
+| ``cannot find type `X` `` at an `#[injectable]` block | The block reads a field: add `fn constructor(..);` or write the struct |
+| ``no method named `x` found`` on a service | The method never uses `self`: write `&self` |
+| ``cannot tell which of `a` and `b` is the body`` | Add `#[body]` or `#[query]` to one of them |
+| ``route .. is declared twice`` when it starts | One path in two controllers, or one controller in two modules |
+
+Fix the first error and build again: one mistake is often reported twice. The line after `note: add` says what to write.
+
+## Rules
+
+- A controller or provider does nothing until a module lists it. A controller in no module compiles and has no routes.
+- Providers are singletons in `Arc`. Never keep the data of one request in a field.
+- One attribute for each kind: `#[use_guards(A, B)]`, not two `#[use_guards]`.
+- `impl Validate` or `#[derive(Validate)]` of `pravel-validation` is what makes a DTO validated. A type without it is only decoded.
+- A route returns an owned value: `String`, not `&str` of a field.
+- An application that calls `tokio::spawn` or `tokio::time` itself adds `tokio`; `#[pravel::main]` does not need it.
+- In tests, replace what touches the outside: `.override_provider::<dyn Clock>().use_value(Arc::new(FixedClock))` before `.compile()`. A concrete class can only be replaced by a value of the same class.
+- Do not look for `@Global`, `forwardRef`, string tokens, `@Optional`, `ModuleRef` or transient scope: they do not exist on purpose.
+
+## Extensions
+
+Each is `pravel add pravel-<name>`, and has its own skill in `skills/pravel-<name>/SKILL.md` of `https://github.com/praveldev/<name>`. Read it before you use the crate.
+
+| Need | Name |
+|---|---|
+| Settings from `.env` and the environment | `config` |
+| Rules on DTOs | `validation` |
+| Tokens, login, roles, password hashes | `auth` |
+| Rate limits | `throttler` |
+| OpenAPI and Swagger UI | `openapi` |
+| PostgreSQL, MySQL, SQLite | `orm` |
+| Cache of values and answers | `cache` |
+| Background jobs | `queue` |
+| Cron, intervals | `schedule` |
+| Events in the process; commands and queries | `event-emitter`; `cqrs` |
+| Calls to other services | `http-client` |
+| Health checks | `terminus` |
+| WebSockets | `websockets` |
+| Messages over Redis or NATS | `transport-redis`, `transport-nats` |
+
+Complete applications for most topics are in `examples/` of the repository of pravel.

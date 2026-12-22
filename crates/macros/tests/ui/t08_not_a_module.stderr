@@ -1,0 +1,56 @@
+error[E0277]: `Database` is not a module
+  --> tests/ui/t08_not_a_module.rs:10:21
+   |
+10 | #[module(imports = [Database])]
+   |                     ^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `pravel::Module` is not implemented for `Database`
+  --> tests/ui/t08_not_a_module.rs:7:1
+   |
+ 7 | struct Database;
+   | ^^^^^^^^^^^^^^^
+   = note: put `#[module(..)]` on the struct; a provider belongs in `providers`, not in `imports`
+help: the trait `pravel::Module` is implemented for `Root`
+  --> tests/ui/t08_not_a_module.rs:11:8
+   |
+10 | #[module(imports = [Database])]
+   | ------------------------------- in this attribute macro expansion
+11 | struct Root;
+   |        ^^^^
+   = note: required for `(Arc<Database>,)` to implement `ModuleImports`
+note: required by a bound in `pravel::Module::Imports`
+  --> $WORKSPACE/crates/core/src/module.rs
+   |
+   | pub trait Module: Send + Sync + Sized + 'static {
+   |     /// Tuple of `Arc<OtherModule>`, or `()` (`imports`).
+   |     type Imports: ModuleImports;
+   |                   ^^^^^^^^^^^^^ required by this bound in `Module::Imports`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `Database` is not a module
+  --> tests/ui/t08_not_a_module.rs:10:21
+   |
+10 | #[module(imports = [Database])]
+   |                     ^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `pravel::Module` is not implemented for `Database`
+  --> tests/ui/t08_not_a_module.rs:7:1
+   |
+ 7 | struct Database;
+   | ^^^^^^^^^^^^^^^
+   = note: put `#[module(..)]` on the struct; a provider belongs in `providers`, not in `imports`
+help: the trait `pravel::Module` is implemented for `Root`
+  --> tests/ui/t08_not_a_module.rs:11:8
+   |
+10 | #[module(imports = [Database])]
+   | ------------------------------- in this attribute macro expansion
+11 | struct Root;
+   |        ^^^^
+note: required by a bound in `pravel::ModuleDepth::DEPTH`
+  --> $WORKSPACE/crates/core/src/module.rs
+   |
+   | pub trait ModuleDepth: Module {
+   |                        ^^^^^^ required by this bound in `ModuleDepth::DEPTH`
+   |     /// One more than the largest height among the imports.
+   |     const DEPTH: usize;
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -1,0 +1,23 @@
+error: only `providers` takes `{ provide: .. }` entries. Write a type here
+  --> tests/ui/u27_provider_in_other_list.rs:16:16
+   |
+16 |     imports = [{ provide: Clock, use_class: Clock }],
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: only `providers` takes `{ provide: .. }` entries. Write a type here
+  --> tests/ui/u27_provider_in_other_list.rs:17:20
+   |
+17 |     controllers = [{ provide: Clock, use_class: Clock }],
+   |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: only `providers` takes `{ provide: .. }` entries. Write a type here
+  --> tests/ui/u27_provider_in_other_list.rs:20:55
+   |
+20 |         { provide: u8, use_factory: connect, inject: [{ provide: Clock, use_class: Clock }] },
+   |                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: only `providers` takes `{ provide: .. }` entries. Write a type here
+  --> tests/ui/u27_provider_in_other_list.rs:22:16
+   |
+22 |     exports = [{ provide: Clock, use_class: Clock }],
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

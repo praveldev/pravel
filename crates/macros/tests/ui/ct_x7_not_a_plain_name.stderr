@@ -1,0 +1,11 @@
+error: `constructor` declares the class here, so write its plain name and the type parameters of the block: `impl<T> Repository<T>`
+  --> tests/ui/ct_x7_not_a_plain_name.rs:16:6
+   |
+16 | impl cats::Cats {
+   |      ^^^^^^^^^^
+
+error: `constructor` declares the class here, so write its plain name and the type parameters of the block: `impl<T> Repository<T>`
+  --> tests/ui/ct_x7_not_a_plain_name.rs:21:6
+   |
+21 | impl Repository<u8> {
+   |      ^^^^^^^^^^^^^^

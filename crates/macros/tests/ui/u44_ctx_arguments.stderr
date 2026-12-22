@@ -1,0 +1,5 @@
+error: `#[ctx]` takes no arguments. Remove them
+  --> tests/ui/u44_ctx_arguments.rs:12:19
+   |
+12 |     fn sum(&self, #[ctx(TcpContext)] _ctx: TcpContext) {}
+   |                   ^^^^^^^^^^^^^^^^^^

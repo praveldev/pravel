@@ -1,0 +1,11 @@
+error: `main` has no generics. Remove them
+ --> tests/ui/nm_x3_parameters.rs:5:14
+  |
+5 | async fn main<T>(value: T) {
+  |              ^^^
+
+error: `main` takes no parameters. Read the arguments of the program with `std::env::args()`
+ --> tests/ui/nm_x3_parameters.rs:5:18
+  |
+5 | async fn main<T>(value: T) {
+  |                  ^^^^^^^^

@@ -1,0 +1,26 @@
+[package]
+name = "pravel-microservices"
+description = "Message and event patterns, transports and a TCP transport for pravel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["framework", "nestjs", "microservices", "rpc", "tcp"]
+categories = ["network-programming", "web-programming"]
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bytes.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+pravel-common.workspace = true
+pravel-core.workspace = true
+tracing.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

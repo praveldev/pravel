@@ -1,0 +1,23 @@
+error: the name goes in quotes: `#[param("id")]`
+  --> tests/ui/u32_name_without_quotes.rs:14:17
+   |
+14 |         #[param(id)] _id: i64,
+   |                 ^^
+
+error: the name goes in quotes: `#[query("page")]`
+  --> tests/ui/u32_name_without_quotes.rs:15:17
+   |
+15 |         #[query(page, ParseIntPipe)] _page: i64,
+   |                 ^^^^
+
+error: the name goes in quotes: `#[body("name")]`
+  --> tests/ui/u32_name_without_quotes.rs:16:16
+   |
+16 |         #[body(name)] _name: String,
+   |                ^^^^
+
+error: the name goes in quotes: `#[header("accept")]`
+  --> tests/ui/u32_name_without_quotes.rs:17:18
+   |
+17 |         #[header(accept)] _accept: String,
+   |                  ^^^^^^

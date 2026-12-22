@@ -1,0 +1,35 @@
+error: a custom provider needs `provide` and exactly one of `use_class`, `use_value`, `use_factory`, `use_existing`
+  --> tests/ui/u10_custom_providers.rs:11:5
+   |
+11 |     { use_class: Database },
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+error: a custom provider needs `provide` and exactly one of `use_class`, `use_value`, `use_factory`, `use_existing`
+  --> tests/ui/u10_custom_providers.rs:12:5
+   |
+12 |     { provide: Database },
+   |     ^^^^^^^^^^^^^^^^^^^^^
+
+error: a custom provider needs `provide` and exactly one of `use_class`, `use_value`, `use_factory`, `use_existing`
+  --> tests/ui/u10_custom_providers.rs:13:47
+   |
+13 |     { provide: Database, use_class: Database, use_value: Database },
+   |                                               ^^^^^^^^^
+
+error: `inject` belongs to `use_factory`. Remove it
+  --> tests/ui/u10_custom_providers.rs:14:47
+   |
+14 |     { provide: Database, use_class: Database, inject: [Database] },
+   |                                               ^^^^^^
+
+error: unknown key `useClass`: a custom provider needs `provide` and exactly one of `use_class`, `use_value`, `use_factory`, `use_existing`
+  --> tests/ui/u10_custom_providers.rs:15:26
+   |
+15 |     { provide: Database, useClass: Database },
+   |                          ^^^^^^^^
+
+error: `use_class` is given twice. Remove one
+  --> tests/ui/u10_custom_providers.rs:16:47
+   |
+16 |     { provide: Database, use_class: Database, use_class: Database },
+   |                                               ^^^^^^^^^

@@ -1,0 +1,17 @@
+error: a module cannot have lifetime parameters: it lives for the whole application
+ --> tests/ui/dm_x1_lifetime_parameter.rs:7:18
+  |
+7 | struct Borrowing<'a>;
+  |                  ^^
+
+error: a module cannot have lifetime parameters: it lives for the whole application
+  --> tests/ui/dm_x1_lifetime_parameter.rs:11:14
+   |
+11 | struct Tuple<'a>(&'a str);
+   |              ^^
+
+error: `#[module]` needs a struct that is empty or has named fields
+  --> tests/ui/dm_x1_lifetime_parameter.rs:11:17
+   |
+11 | struct Tuple<'a>(&'a str);
+   |                 ^^^^^^^^^

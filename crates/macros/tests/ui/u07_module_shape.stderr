@@ -1,0 +1,23 @@
+error: `#[module]` needs a struct that is empty or has named fields
+ --> tests/ui/u07_module_shape.rs:7:1
+  |
+7 | enum A {
+  | ^^^^
+
+error: `#[module]` needs a struct that is empty or has named fields
+  --> tests/ui/u07_module_shape.rs:13:9
+   |
+13 | struct B(u8);
+   |         ^^^^
+
+error: `#[module]` needs a struct that is empty or has named fields
+  --> tests/ui/u07_module_shape.rs:17:21
+   |
+17 | struct C<T: 'static>(T);
+   |                     ^^^
+
+error: `#[module]` needs a struct that is empty or has named fields
+  --> tests/ui/u07_module_shape.rs:23:1
+   |
+23 | impl D {}
+   | ^^^^

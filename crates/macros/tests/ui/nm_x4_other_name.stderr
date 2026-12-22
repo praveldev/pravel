@@ -1,0 +1,5 @@
+error: `#[pravel::main]` goes on the function `main`, where the program starts
+ --> tests/ui/nm_x4_other_name.rs:5:10
+  |
+5 | async fn start(port: u16) -> u16 {
+  |          ^^^^^

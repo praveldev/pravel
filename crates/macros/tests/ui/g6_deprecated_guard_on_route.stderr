@@ -1,0 +1,11 @@
+error: use of deprecated struct `NotAllowed`
+  --> tests/ui/g6_deprecated_guard_on_route.rs:57:18
+   |
+57 |     #[use_guards(NotAllowed)]
+   |                  ^^^^^^^^^^
+   |
+note: the lint level is defined here
+  --> tests/ui/g6_deprecated_guard_on_route.rs:3:9
+   |
+ 3 | #![deny(deprecated)]
+   |         ^^^^^^^^^^

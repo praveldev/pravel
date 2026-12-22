@@ -1,0 +1,23 @@
+error: `#[get]` is not supported inside `#[cfg_attr]`. Write the method or the `impl` block twice, each under its own `#[cfg]`
+  --> tests/ui/u37_cfg_attr.rs:11:5
+   |
+11 |     #[cfg_attr(not(windows), get("a"))]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: `#[use_pipes]` is not supported inside `#[cfg_attr]`. Write the method or the `impl` block twice, each under its own `#[cfg]`
+  --> tests/ui/u37_cfg_attr.rs:16:5
+   |
+16 |     #[cfg_attr(not(windows), must_use, use_pipes(ParseIntPipe))]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: `#[query]` is not supported inside `#[cfg_attr]`. Write the method or the `impl` block twice, each under its own `#[cfg]`
+  --> tests/ui/u37_cfg_attr.rs:17:21
+   |
+17 |     fn index(&self, #[cfg_attr(not(windows), query("a"))] _a: Option<String>) {}
+   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: `#[use_guards]` is not supported inside `#[cfg_attr]`. Write the method or the `impl` block twice, each under its own `#[cfg]`
+  --> tests/ui/u37_cfg_attr.rs:21:5
+   |
+21 |     #[cfg_attr(not(windows), cfg_attr(not(test), use_guards(Clock)))]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

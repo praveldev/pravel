@@ -1,0 +1,5 @@
+error: a dependency is written as its plain type, and pravel shares it: write `clock: dyn Clock`
+  --> tests/ui/ct_x8_impl_trait.rs:13:27
+   |
+13 |     fn constructor(clock: impl Clock);
+   |                           ^^^^^^^^^^

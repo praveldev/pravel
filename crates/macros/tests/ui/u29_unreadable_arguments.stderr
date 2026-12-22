@@ -1,0 +1,23 @@
+error: `path =` is not a path. Write `#[controller("cats")]`
+ --> tests/ui/u29_unreadable_arguments.rs:8:14
+  |
+8 | #[controller(path = )]
+  |              ^^^^^^
+
+error: `#[get]` takes at most a path: `#[get(":id")]`
+  --> tests/ui/u29_unreadable_arguments.rs:17:5
+   |
+17 |     #[get("a", "b")]
+   |     ^^^^^^^^^^^^^^^^
+
+error: `#[custom]` needs one source: `#[custom(current_user())]`
+  --> tests/ui/u29_unreadable_arguments.rs:22:25
+   |
+22 |     fn no_source(&self, #[custom] _user: u8) {}
+   |                         ^^^^^^^^^
+
+error: `#[set_metadata]` needs a key and a value: `#[set_metadata(ROLES, value)]`
+  --> tests/ui/u29_unreadable_arguments.rs:26:5
+   |
+26 |     #[set_metadata(ROLES)]
+   |     ^^^^^^^^^^^^^^^^^^^^^^

@@ -1,0 +1,61 @@
+error[E0391]: cycle detected when simplifying constant for the type system `<M as pravel_core::module::ModuleDepth>::DEPTH`
+ --> $WORKSPACE/crates/core/src/module.rs
+  |
+  |     const DEPTH: usize = {
+  |     ^^^^^^^^^^^^^^^^^^
+  |
+note: ...which requires const-evaluating + checking `<M as pravel_core::module::ModuleDepth>::DEPTH`...
+ --> $WORKSPACE/crates/core/src/module.rs
+  |
+  |         1 + <M::Imports as ModuleImports>::DEPTH
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: ...which requires simplifying constant for the type system `<(alloc::sync::Arc<A>,) as pravel_core::module::ModuleImports>::DEPTH`...
+ --> $WORKSPACE/crates/core/src/module.rs
+  |
+  |             const DEPTH: usize = {
+  |             ^^^^^^^^^^^^^^^^^^
+...
+  | impl_module_imports!(A);
+  | ----------------------- in this macro invocation
+note: ...which requires const-evaluating + checking `<(alloc::sync::Arc<A>,) as pravel_core::module::ModuleImports>::DEPTH`...
+ --> $WORKSPACE/crates/core/src/module.rs
+  |
+  |                 $(let depth = larger(depth, <$module as ModuleDepth>::DEPTH);)+
+  |                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+  | impl_module_imports!(A);
+  | ----------------------- in this macro invocation
+note: ...which requires simplifying constant for the type system `<M as pravel_core::module::ModuleDepth>::DEPTH`...
+ --> $WORKSPACE/crates/core/src/module.rs
+  |
+  |     const DEPTH: usize = {
+  |     ^^^^^^^^^^^^^^^^^^
+note: ...which requires const-evaluating + checking `<M as pravel_core::module::ModuleDepth>::DEPTH`...
+ --> $WORKSPACE/crates/core/src/module.rs
+  |
+  |         1 + <M::Imports as ModuleImports>::DEPTH
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: ...which requires simplifying constant for the type system `<(alloc::sync::Arc<A>,) as pravel_core::module::ModuleImports>::DEPTH`...
+ --> $WORKSPACE/crates/core/src/module.rs
+  |
+  |             const DEPTH: usize = {
+  |             ^^^^^^^^^^^^^^^^^^
+...
+  | impl_module_imports!(A);
+  | ----------------------- in this macro invocation
+note: ...which requires const-evaluating + checking `<(alloc::sync::Arc<A>,) as pravel_core::module::ModuleImports>::DEPTH`...
+ --> $WORKSPACE/crates/core/src/module.rs
+  |
+  |                 $(let depth = larger(depth, <$module as ModuleDepth>::DEPTH);)+
+  |                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+  | impl_module_imports!(A);
+  | ----------------------- in this macro invocation
+  = note: ...which again requires simplifying constant for the type system `<M as pravel_core::module::ModuleDepth>::DEPTH`, completing the cycle
+note: cycle used when const-evaluating + checking `_`
+ --> $WORKSPACE/crates/core/src/module.rs
+  |
+  |     <M as ModuleDepth>::DEPTH
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+  = note: for more information, see <https://rustc-dev-guide.rust-lang.org/overview.html#queries> and <https://rustc-dev-guide.rust-lang.org/query.html>
+  = note: this error originates in the macro `impl_module_imports` (in Nightly builds, run with -Z macro-backtrace for more info)

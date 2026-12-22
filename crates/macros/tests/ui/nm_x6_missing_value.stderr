@@ -1,0 +1,11 @@
+error[E0308]: mismatched types
+ --> tests/ui/nm_x6_missing_value.rs:7:41
+  |
+7 |   async fn main() -> Result<(), AppError> {
+  |  _________________________________________^
+8 | |     println!("done");
+9 | | }
+  | |_^ expected `Result<(), AppError>`, found `()`
+  |
+  = note:   expected enum `std::result::Result<(), pravel::AppError>`
+          found unit type `()`

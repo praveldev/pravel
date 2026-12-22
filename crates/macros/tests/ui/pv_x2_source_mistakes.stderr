@@ -1,0 +1,11 @@
+error: a source is a function: write `#[current_user]` or `#[current_user(..)]`
+ --> tests/ui/pv_x2_source_mistakes.rs:9:14
+  |
+9 |     fn value(#[current_user = 1] user: u8) -> u8 {
+  |              ^^^^^^^^^^^^^^^^^^^
+
+error: a parameter has one source. Remove this attribute, or add another parameter
+  --> tests/ui/pv_x2_source_mistakes.rs:15:28
+   |
+15 |     fn two(#[current_user] #[query] user: u8) -> u8 {
+   |                            ^^^^^^^^

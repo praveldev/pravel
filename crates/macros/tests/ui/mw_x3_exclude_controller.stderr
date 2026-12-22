@@ -1,0 +1,5 @@
+error: `exclude` takes paths and `RouteInfo` values, such as `"cats/health"`; NestJS does not exclude controllers either
+  --> tests/ui/mw_x3_exclude_controller.rs:27:58
+   |
+27 |     middleware = [{ apply: [LoggerMiddleware], exclude: [Cats], for_routes: ["cats"] }],
+   |                                                          ^^^^

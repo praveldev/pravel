@@ -1,0 +1,16 @@
+error[E0277]: this module does not provide `Database`
+  --> tests/ui/t03_export_not_provided.rs:10:21
+   |
+10 | #[module(exports = [Database])]
+   |                     ^^^^^^^^ `Database` is not available here
+   |
+help: the trait `Resolve<Database, _>` is not implemented for `__PravelDatabaseModuleScope`
+  --> tests/ui/t03_export_not_provided.rs:11:8
+   |
+10 | #[module(exports = [Database])]
+   | ------------------------------- in this attribute macro expansion
+11 | struct DatabaseModule;
+   |        ^^^^^^^^^^^^^^
+   = note: add `Database` to `providers`, or import a module that exports it
+   = note: pravel's own `Reflector` is taken by value, without `Arc`, and needs no provider
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -1,0 +1,35 @@
+error[E0424]: cannot find value `self` in this scope
+  --> tests/ui/sf_x4_no_macro.rs:14:23
+   |
+13 |     fn new() -> Self {
+   |        --- this function doesn't have a `self` parameter
+14 |         Self { count: self.count }
+   |                       ^^^^ `self` value is a keyword only available in methods with a `self` parameter
+   |
+   = note: a module named `self` exists in another namespace
+help: add a `self` receiver parameter to make the associated `fn` a method
+   |
+13 |     fn new(&self) -> Self {
+   |            +++++
+
+error[E0424]: cannot find value `self` in this scope
+  --> tests/ui/sf_x4_no_macro.rs:21:9
+   |
+20 |     fn count() -> u32 {
+   |        ----- this function doesn't have a `self` parameter
+21 |         self.count
+   |         ^^^^ `self` value is a keyword only available in methods with a `self` parameter
+   |
+   = note: a module named `self` exists in another namespace
+help: add a `self` receiver parameter to make the associated `fn` a method
+   |
+20 |     fn count(&self) -> u32 {
+   |              +++++
+
+error[E0186]: method `on_module_init` has a `&self` declaration in the trait, but not in the impl
+  --> tests/ui/sf_x4_no_macro.rs:27:5
+   |
+27 |     async fn on_module_init() -> Result<()> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `&self` in impl
+   |
+   = note: `on_module_init` from trait: `fn(&Self) -> impl Future<Output = std::result::Result<(), Exception>> + Send`

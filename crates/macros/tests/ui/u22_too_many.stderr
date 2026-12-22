@@ -1,0 +1,11 @@
+error: a route takes at most 8 parameters. Group `i: u8` and others in one `#[query]` or `#[body]` struct
+  --> tests/ui/u22_too_many.rs:46:23
+   |
+46 |         #[query("i")] i: u8,
+   |                       ^^^^^
+
+error: a controller uses at most 16 enhancer classes. Move some routes to another controller
+  --> tests/ui/u22_too_many.rs:31:5
+   |
+31 |     Numbered<17>,
+   |     ^^^^^^^^^^^^

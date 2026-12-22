@@ -1,0 +1,31 @@
+[package]
+name = "pravel-cli"
+description = "Command line tool of pravel: creates an application, generates modules, controllers and services, and starts, builds and tests a project"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["cli", "framework", "nestjs", "generator", "scaffold"]
+categories = ["command-line-utilities", "development-tools"]
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+# The binary is called `pravel`, like the umbrella crate. Its documentation would collide with that crate's.
+[[bin]]
+name = "pravel"
+path = "src/main.rs"
+doc = false
+
+[dependencies]
+# `span-locations` gives the byte position of every token, which is how a file is edited without rewriting it.
+proc-macro2 = { workspace = true, features = ["span-locations"] }
+syn.workspace = true
+# Reads the output of `cargo metadata`.
+serde_json.workspace = true
+
+# Catches Ctrl-C and SIGTERM in watch mode; the standard library cannot.
+[target.'cfg(unix)'.dependencies]
+tokio = { workspace = true, features = ["rt", "signal"] }

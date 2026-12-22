@@ -1,0 +1,31 @@
+error[E0277]: `Database` is not an exception filter
+  --> tests/ui/t09_not_a_filter.rs:16:19
+   |
+12 | #[controller]
+   | ------------- in this attribute macro expansion
+...
+16 |     #[use_filters(Database)]
+   |       ----------- ^^^^^^^^ unsatisfied trait bound
+   |       |
+   |       required by a bound introduced by this call
+   |
+help: the trait `ExceptionFilter` is not implemented for `Database`
+  --> tests/ui/t09_not_a_filter.rs:7:1
+   |
+ 7 | struct Database;
+   | ^^^^^^^^^^^^^^^
+   = note: implement `ExceptionFilter` for `Database`
+help: the trait `ExceptionFilter` is implemented for `Arc<T>`
+  --> $WORKSPACE/crates/common/src/enhancers.rs
+   |
+   | impl<T: ExceptionFilter> ExceptionFilter for Arc<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `Arc<Database>` to implement `ExceptionFilter`
+note: required by a bound in `RouteBuilder::<P, K>::use_filters`
+  --> $WORKSPACE/crates/core/src/route.rs
+   |
+   | impl<P: ParamSources, K: RouteTrigger> RouteBuilder<P, K> {
+...
+   |     pub fn use_filters<F: ExceptionFilter>(mut self, filter: F) -> Self {
+   |                           ^^^^^^^^^^^^^^^ required by this bound in `RouteBuilder::<P, K>::use_filters`
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)

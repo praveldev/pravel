@@ -1,0 +1,16 @@
+error[E0277]: this module does not provide `LoggerMiddleware`
+  --> tests/ui/mw_x1_not_visible.rs:17:34
+   |
+17 | #[module(middleware = [{ apply: [LoggerMiddleware], for_routes: ["cats"] }])]
+   |                                  ^^^^^^^^^^^^^^^^ `LoggerMiddleware` is not available here
+   |
+help: the trait `Resolve<LoggerMiddleware, _>` is not implemented for `__PravelAppModuleScope`
+  --> tests/ui/mw_x1_not_visible.rs:18:8
+   |
+17 | #[module(middleware = [{ apply: [LoggerMiddleware], for_routes: ["cats"] }])]
+   | ----------------------------------------------------------------------------- in this attribute macro expansion
+18 | struct AppModule;
+   |        ^^^^^^^^^
+   = note: add `LoggerMiddleware` to `providers`, or import a module that exports it
+   = note: pravel's own `Reflector` is taken by value, without `Arc`, and needs no provider
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)

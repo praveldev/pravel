@@ -1,0 +1,11 @@
+error: `#[apply]` needs a set of decorators: `#[apply(roles(&[Role::Admin]))]`
+  --> tests/ui/cd_x1_apply_without_argument.rs:10:1
+   |
+10 | #[apply]
+   | ^^^^^^^^
+
+error: `#[apply]` needs a set of decorators: `#[apply(roles(&[Role::Admin]))]`
+  --> tests/ui/cd_x1_apply_without_argument.rs:14:5
+   |
+14 |     #[apply()]
+   |     ^^^^^^^^^^

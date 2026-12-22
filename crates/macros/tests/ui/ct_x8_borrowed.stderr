@@ -1,0 +1,17 @@
+error: a dependency is written as its plain type, and pravel shares it: write `users: Users`
+  --> tests/ui/ct_x8_borrowed.rs:14:27
+   |
+14 |     fn constructor(users: &Users, shared: &Arc<Users>, clock: Box<dyn Clock>);
+   |                           ^^^^^^
+
+error: a dependency is written as its plain type, and pravel shares it: write `shared: Users`
+  --> tests/ui/ct_x8_borrowed.rs:14:43
+   |
+14 |     fn constructor(users: &Users, shared: &Arc<Users>, clock: Box<dyn Clock>);
+   |                                           ^^^^^^^^^^^
+
+error: a dependency is written as its plain type, and pravel shares it: write `clock: dyn Clock`
+  --> tests/ui/ct_x8_borrowed.rs:14:63
+   |
+14 |     fn constructor(users: &Users, shared: &Arc<Users>, clock: Box<dyn Clock>);
+   |                                                               ^^^^^^^^^^^^^^

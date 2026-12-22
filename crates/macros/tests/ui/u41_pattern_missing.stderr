@@ -1,0 +1,35 @@
+error: `#[message_pattern]` needs one pattern: `#[message_pattern("sum")]`
+  --> tests/ui/u41_pattern_missing.rs:11:5
+   |
+11 |     #[message_pattern]
+   |     ^^^^^^^^^^^^^^^^^^
+
+error: `#[message_pattern]` needs one pattern: `#[message_pattern("sum")]`
+  --> tests/ui/u41_pattern_missing.rs:15:5
+   |
+15 |     #[message_pattern()]
+   |     ^^^^^^^^^^^^^^^^^^^^
+
+error: `#[message_pattern]` needs one pattern: `#[message_pattern("sum")]`
+  --> tests/ui/u41_pattern_missing.rs:19:5
+   |
+19 |     #[message_pattern("sum", "add")]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: `#[event_pattern]` needs one pattern: `#[event_pattern("user_created")]`
+  --> tests/ui/u41_pattern_missing.rs:23:5
+   |
+23 |     #[event_pattern]
+   |     ^^^^^^^^^^^^^^^^
+
+error: `#[event_pattern]` needs one pattern: `#[event_pattern("user_created")]`
+  --> tests/ui/u41_pattern_missing.rs:27:5
+   |
+27 |     #[event_pattern()]
+   |     ^^^^^^^^^^^^^^^^^^
+
+error: `#[event_pattern]` needs one pattern: `#[event_pattern("user_created")]`
+  --> tests/ui/u41_pattern_missing.rs:31:5
+   |
+31 |     #[event_pattern("created", "added")]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

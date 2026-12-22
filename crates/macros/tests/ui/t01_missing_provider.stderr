@@ -1,0 +1,99 @@
+error[E0277]: this module does not provide `Database`
+  --> tests/ui/t01_missing_provider.rs:23:23
+   |
+23 | #[module(providers = [CatsService])]
+   |                       ^^^^^^^^^^^ `Database` is not available here
+   |
+   = note: add `Database` to `providers`, or import a module that exports it
+   = note: pravel's own `Reflector` is taken by value, without `Arc`, and needs no provider
+help: the trait `Resolve<Database, _>` is not implemented for `__PravelCatsModuleScope`
+      but trait `Resolve<CatsService, Own>` is implemented for it
+  --> tests/ui/t01_missing_provider.rs:23:23
+   |
+23 | #[module(providers = [CatsService])]
+   |                       ^^^^^^^^^^^
+   = help: for that trait implementation, expected `CatsService`, found `Database`
+   = note: required for `Arc<Database>` to implement `ResolveFrom<__PravelCatsModuleScope, _>`
+   = note: required for `(Arc<Database>,)` to implement `ResolveAll<__PravelCatsModuleScope, (_,)>`
+note: required by a bound in `pravel::inject`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub async fn inject<T, S, V>(scope: &S) -> Result<T>
+...
+   |     T::Dependencies: ResolveAll<S, V>,
+   |                      ^^^^^^^^^^^^^^^^ required by this bound in `inject`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: this module does not provide `Database`
+  --> tests/ui/t01_missing_provider.rs:33:23
+   |
+33 | #[module(providers = [DogsService])]
+   |                       ^^^^^^^^^^^ `Database` is not available here
+   |
+   = note: add `Database` to `providers`, or import a module that exports it
+   = note: pravel's own `Reflector` is taken by value, without `Arc`, and needs no provider
+help: the trait `Resolve<Database, _>` is not implemented for `__PravelDogsModuleScope`
+      but trait `Resolve<DogsService, Own>` is implemented for it
+  --> tests/ui/t01_missing_provider.rs:33:23
+   |
+33 | #[module(providers = [DogsService])]
+   |                       ^^^^^^^^^^^
+   = help: for that trait implementation, expected `DogsService`, found `Database`
+   = note: required for `Arc<Database>` to implement `ResolveFrom<__PravelDogsModuleScope, _>`
+   = note: required for `(Arc<Database>,)` to implement `ResolveAll<__PravelDogsModuleScope, (_,)>`
+note: required by a bound in `pravel::inject`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub async fn inject<T, S, V>(scope: &S) -> Result<T>
+...
+   |     T::Dependencies: ResolveAll<S, V>,
+   |                      ^^^^^^^^^^^^^^^^ required by this bound in `inject`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: this module does not provide `Database`
+  --> tests/ui/t01_missing_provider.rs:23:23
+   |
+23 | #[module(providers = [CatsService])]
+   |                       ^^^^^^^^^^^ `Database` is not available here
+   |
+   = note: add `Database` to `providers`, or import a module that exports it
+   = note: pravel's own `Reflector` is taken by value, without `Arc`, and needs no provider
+help: the trait `Resolve<Database, _>` is not implemented for `__PravelCatsModuleScope`
+      but trait `Resolve<CatsService, Own>` is implemented for it
+  --> tests/ui/t01_missing_provider.rs:23:23
+   |
+23 | #[module(providers = [CatsService])]
+   |                       ^^^^^^^^^^^
+   = help: for that trait implementation, expected `CatsService`, found `Database`
+   = note: required for `Arc<Database>` to implement `ResolveFrom<__PravelCatsModuleScope, _>`
+   = note: required for `(Arc<Database>,)` to implement `ResolveAll<__PravelCatsModuleScope, (_,)>`
+note: required by a bound in `dependency_depth`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub const fn dependency_depth<D: ResolveAll<S, V>, S: Sync, V>() -> usize {
+   |                                  ^^^^^^^^^^^^^^^^ required by this bound in `dependency_depth`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: this module does not provide `Database`
+  --> tests/ui/t01_missing_provider.rs:33:23
+   |
+33 | #[module(providers = [DogsService])]
+   |                       ^^^^^^^^^^^ `Database` is not available here
+   |
+   = note: add `Database` to `providers`, or import a module that exports it
+   = note: pravel's own `Reflector` is taken by value, without `Arc`, and needs no provider
+help: the trait `Resolve<Database, _>` is not implemented for `__PravelDogsModuleScope`
+      but trait `Resolve<DogsService, Own>` is implemented for it
+  --> tests/ui/t01_missing_provider.rs:33:23
+   |
+33 | #[module(providers = [DogsService])]
+   |                       ^^^^^^^^^^^
+   = help: for that trait implementation, expected `DogsService`, found `Database`
+   = note: required for `Arc<Database>` to implement `ResolveFrom<__PravelDogsModuleScope, _>`
+   = note: required for `(Arc<Database>,)` to implement `ResolveAll<__PravelDogsModuleScope, (_,)>`
+note: required by a bound in `dependency_depth`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub const fn dependency_depth<D: ResolveAll<S, V>, S: Sync, V>() -> usize {
+   |                                  ^^^^^^^^^^^^^^^^ required by this bound in `dependency_depth`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)

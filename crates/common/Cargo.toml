@@ -1,0 +1,31 @@
+[package]
+name = "pravel-common"
+description = "Traits, context, replies and exceptions shared by every pravel crate"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["framework", "nestjs", "web", "http"]
+categories = ["web-programming"]
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bytes.workspace = true
+futures-core.workspace = true
+http.workspace = true
+http-body.workspace = true
+http-body-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_urlencoded.workspace = true
+tokio = { workspace = true, features = ["fs"] }
+tracing.workspace = true
+
+[dev-dependencies]
+serde = { workspace = true, features = ["derive"] }
+http-body-util = { workspace = true, features = ["channel"] }
+tokio = { workspace = true, features = ["macros", "rt"] }

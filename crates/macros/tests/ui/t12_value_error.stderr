@@ -1,0 +1,15 @@
+error[E0277]: `?` couldn't convert the error: `Missing: std::error::Error` is not satisfied
+  --> tests/ui/t12_value_error.rs:17:59
+   |
+17 | #[module(providers = [{ provide: Config, use_value: read()? }])]
+   |                                                     ------^ the trait `std::error::Error` is not implemented for `Missing`
+   |                                                     |
+   |                                                     this has type `Result<_, Missing>`
+   |
+note: `Missing` needs to implement `std::error::Error`
+  --> tests/ui/t12_value_error.rs:9:1
+   |
+ 9 | struct Missing;
+   | ^^^^^^^^^^^^^^
+   = note: the question mark operation (`?`) implicitly performs a conversion on the error value using the `From` trait
+   = note: required for `Exception` to implement `From<Missing>`

@@ -1,0 +1,49 @@
+error[E0659]: `Both` is ambiguous
+  --> tests/ui/ec_x1_two_blocks.rs:6:22
+   |
+ 6 | impl CanActivate for Both {
+   |                      ^^^^ ambiguous name
+   |
+   = note: ambiguous because of multiple glob imports of a name in the same module
+note: `Both` could refer to the struct imported here
+  --> tests/ui/ec_x1_two_blocks.rs:6:22
+   |
+ 5 | #[injectable]
+   | ------------- in this attribute macro expansion
+ 6 | impl CanActivate for Both {
+   |                      ^^^^
+   = help: consider adding an explicit import of `Both` to disambiguate
+note: `Both` could also refer to the struct imported here
+  --> tests/ui/ec_x1_two_blocks.rs:14:22
+   |
+13 | #[injectable]
+   | ------------- in this attribute macro expansion
+14 | impl Interceptor for Both {
+   |                      ^^^^
+   = help: consider adding an explicit import of `Both` to disambiguate
+   = note: this error originates in the attribute macro `injectable` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0659]: `Both` is ambiguous
+  --> tests/ui/ec_x1_two_blocks.rs:14:22
+   |
+14 | impl Interceptor for Both {
+   |                      ^^^^ ambiguous name
+   |
+   = note: ambiguous because of multiple glob imports of a name in the same module
+note: `Both` could refer to the struct imported here
+  --> tests/ui/ec_x1_two_blocks.rs:6:22
+   |
+ 5 | #[injectable]
+   | ------------- in this attribute macro expansion
+ 6 | impl CanActivate for Both {
+   |                      ^^^^
+   = help: consider adding an explicit import of `Both` to disambiguate
+note: `Both` could also refer to the struct imported here
+  --> tests/ui/ec_x1_two_blocks.rs:14:22
+   |
+13 | #[injectable]
+   | ------------- in this attribute macro expansion
+14 | impl Interceptor for Both {
+   |                      ^^^^
+   = help: consider adding an explicit import of `Both` to disambiguate
+   = note: this error originates in the attribute macro `injectable` (in Nightly builds, run with -Z macro-backtrace for more info)

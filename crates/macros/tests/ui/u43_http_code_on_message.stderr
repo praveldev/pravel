@@ -1,0 +1,5 @@
+error: a message has no HTTP status. Remove `#[http_code]`
+  --> tests/ui/u43_http_code_on_message.rs:12:5
+   |
+12 |     #[http_code(StatusCode::OK)]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -1,0 +1,5 @@
+error: pravel does not know where `id` comes from. Add `#[payload]`, `#[ctx]`, `#[context]` or `#[custom(..)]`
+  --> tests/ui/u16_parameter_without_source.rs:13:20
+   |
+13 |     fn find(&self, id: i64) -> i64 {
+   |                    ^^^^^^^

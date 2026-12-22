@@ -1,0 +1,11 @@
+error: a request-scoped class needs the request: declare the struct and write `new` instead of `constructor`
+ --> tests/ui/tb_x6_request_scope.rs:7:8
+  |
+7 |     fn constructor();
+  |        ^^^^^^^^^^^
+
+error: a request-scoped class is created by `new`: write `#[injectable(scope = REQUEST)]` on the `impl` block of the class that contains it
+  --> tests/ui/tb_x6_request_scope.rs:18:14
+   |
+18 | #[injectable(scope = REQUEST)]
+   |              ^^^^^^^^^^^^^^^

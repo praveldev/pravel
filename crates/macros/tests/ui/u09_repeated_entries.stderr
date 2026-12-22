@@ -1,0 +1,23 @@
+error: `Empty` is listed twice. Remove one
+  --> tests/ui/u09_repeated_entries.rs:22:23
+   |
+22 |     imports = [Empty, Empty],
+   |                       ^^^^^
+
+error: `Cats` is listed twice. Remove one
+  --> tests/ui/u09_repeated_entries.rs:23:26
+   |
+23 |     controllers = [Cats, Cats],
+   |                          ^^^^
+
+error: `Database` is listed twice. Remove one
+  --> tests/ui/u09_repeated_entries.rs:25:26
+   |
+25 |     exports = [Database, Database],
+   |                          ^^^^^^^^
+
+error: `Database` is listed twice. Remove one
+  --> tests/ui/u09_repeated_entries.rs:24:39
+   |
+24 |     providers = [Database, { provide: Database, use_value: Database }],
+   |                                       ^^^^^^^^

@@ -1,0 +1,45 @@
+error[E0277]: `Clock` cannot be injected
+  --> tests/ui/t15_field_not_shared.rs:13:12
+   |
+13 |     clock: Clock,
+   |            ^^^^^ not an injectable type
+   |
+help: the trait `ResolveFrom<_, _>` is not implemented for `Clock`
+  --> tests/ui/t15_field_not_shared.rs:7:1
+   |
+ 7 | struct Clock;
+   | ^^^^^^^^^^^^
+   = note: write `Arc<Clock>` for a shared provider, or use `Reflector`
+help: the following other types implement trait `ResolveFrom<S, V>`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | impl<S: Resolve<T, V>, T: ?Sized + Send + Sync + 'static, V> ResolveFrom<S, V> for Arc<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Arc<T>` implements `ResolveFrom<S, V>`
+...
+   | impl<S: Sync> ResolveFrom<S, ()> for Reflector {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Reflector` implements `ResolveFrom<S, ()>`
+
+error[E0277]: `Clock` cannot be injected
+  --> tests/ui/t15_field_not_shared.rs:13:12
+   |
+10 | #[module(providers = [Clock])]
+   | ------------------------------ in this attribute macro expansion
+...
+13 |     clock: Clock,
+   |            ^^^^^ not an injectable type
+   |
+help: the trait `ResolveFrom<_, _>` is not implemented for `Clock`
+  --> tests/ui/t15_field_not_shared.rs:7:1
+   |
+ 7 | struct Clock;
+   | ^^^^^^^^^^^^
+   = note: write `Arc<Clock>` for a shared provider, or use `Reflector`
+help: the following other types implement trait `ResolveFrom<S, V>`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | impl<S: Resolve<T, V>, T: ?Sized + Send + Sync + 'static, V> ResolveFrom<S, V> for Arc<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Arc<T>` implements `ResolveFrom<S, V>`
+...
+   | impl<S: Sync> ResolveFrom<S, ()> for Reflector {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Reflector` implements `ResolveFrom<S, ()>`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)

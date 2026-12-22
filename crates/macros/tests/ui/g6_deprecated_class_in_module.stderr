@@ -1,0 +1,11 @@
+error: use of deprecated struct `Clock`
+  --> tests/ui/g6_deprecated_class_in_module.rs:13:23
+   |
+13 | #[module(providers = [Clock])]
+   |                       ^^^^^
+   |
+note: the lint level is defined here
+  --> tests/ui/g6_deprecated_class_in_module.rs:3:9
+   |
+ 3 | #![deny(deprecated)]
+   |         ^^^^^^^^^^

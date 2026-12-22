@@ -1,0 +1,5 @@
+error: `DatabaseModule` is an imported module. Export the providers instead, for example `exports = [Database]`
+  --> tests/ui/u12_module_in_exports.rs:10:49
+   |
+10 | #[module(imports = [DatabaseModule], exports = [DatabaseModule])]
+   |                                                 ^^^^^^^^^^^^^^

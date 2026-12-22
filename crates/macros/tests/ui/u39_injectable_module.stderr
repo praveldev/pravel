@@ -1,0 +1,13 @@
+error: pravel creates a module itself and injects its fields. Remove `#[injectable]`
+  --> tests/ui/u39_injectable_module.rs:10:1
+   |
+10 | #[injectable]
+   | ^^^^^^^^^^^^^
+   |
+   = note: this error originates in the attribute macro `injectable` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: pravel creates a module itself and injects its fields. Remove `#[injectable]`
+  --> tests/ui/u39_injectable_module.rs:16:1
+   |
+16 | #[pravel::injectable]
+   | ^^^^^^^^^^^^^^^^^^^^^

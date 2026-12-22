@@ -1,0 +1,21 @@
+error[E0277]: `&str` is not a guard
+  --> tests/ui/n4_use_guards_not_a_guard.rs:14:51
+   |
+14 |         ControllerBuilder::new("cats").use_guards("roles")
+   |                                        ---------- ^^^^^^^ the trait `CanActivate` is not implemented for `&str`
+   |                                        |
+   |                                        required by a bound introduced by this call
+   |
+   = note: implement `CanActivate` for `&str`
+help: the trait `CanActivate` is implemented for `Arc<T>`
+  --> $WORKSPACE/crates/common/src/enhancers.rs
+   |
+   | impl<T: CanActivate> CanActivate for Arc<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `pravel::ControllerBuilder::<C>::use_guards`
+  --> $WORKSPACE/crates/core/src/controller.rs
+   |
+   | impl<C: Controller> ControllerBuilder<C> {
+...
+   |     pub fn use_guards<G: CanActivate>(mut self, guard: G) -> Self {
+   |                          ^^^^^^^^^^^ required by this bound in `ControllerBuilder::<C>::use_guards`

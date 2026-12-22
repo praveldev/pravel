@@ -1,0 +1,5 @@
+error: a factory takes at most 16 providers
+  --> tests/ui/u26_too_many_injected.rs:23:13
+   |
+23 |             u16,
+   |             ^^^

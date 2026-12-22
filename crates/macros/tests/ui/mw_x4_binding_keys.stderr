@@ -1,0 +1,23 @@
+error: unknown key `routes`; expected `apply`, `exclude` or `for_routes`
+  --> tests/ui/mw_x4_binding_keys.rs:20:38
+   |
+20 |         { apply: [LoggerMiddleware], routes: ["cats"] },
+   |                                      ^^^^^^
+
+error: a binding needs `for_routes`
+  --> tests/ui/mw_x4_binding_keys.rs:21:9
+   |
+21 |         { apply: [LoggerMiddleware] },
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: a binding needs `apply`, such as `apply: [LoggerMiddleware]`
+  --> tests/ui/mw_x4_binding_keys.rs:22:9
+   |
+22 |         { for_routes: ["cats"] },
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: `middleware` lists bindings, such as `{ apply: [LoggerMiddleware], for_routes: [CatsController, "dogs"] }`
+  --> tests/ui/mw_x4_binding_keys.rs:23:9
+   |
+23 |         LoggerMiddleware,
+   |         ^^^^^^^^^^^^^^^^

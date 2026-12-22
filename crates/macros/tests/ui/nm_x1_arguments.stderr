@@ -1,0 +1,5 @@
+error: `#[pravel::main]` takes no arguments; use `#[tokio::main(..)]` for a runtime of your own
+ --> tests/ui/nm_x1_arguments.rs:4:16
+  |
+4 | #[pravel::main(flavor = "current_thread")]
+  |                ^^^^^^^^^^^^^^^^^^^^^^^^^

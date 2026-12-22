@@ -1,0 +1,191 @@
+error[E0277]: `(dyn Clock + 'static)` cannot be shared between threads safely
+  --> tests/ui/t20_value_token_not_sync.rs:15:34
+   |
+15 | #[module(providers = [{ provide: dyn Clock, use_value: SystemClock }])]
+   |                                  ^^^ `(dyn Clock + 'static)` cannot be shared between threads safely
+   |
+   = help: the trait `Sync` is not implemented for `(dyn Clock + 'static)`
+note: required by a bound in `Resolve`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub trait Resolve<T: ?Sized + Send + Sync + 'static, V>: Send + Sync {
+   |                                      ^^^^ required by this bound in `Resolve`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `(dyn Clock + 'static)` cannot be sent between threads safely
+  --> tests/ui/t20_value_token_not_sync.rs:15:34
+   |
+15 | #[module(providers = [{ provide: dyn Clock, use_value: SystemClock }])]
+   |                                  ^^^ `(dyn Clock + 'static)` cannot be sent between threads safely
+   |
+   = help: the trait `Send` is not implemented for `(dyn Clock + 'static)`
+note: required by a bound in `Resolve`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub trait Resolve<T: ?Sized + Send + Sync + 'static, V>: Send + Sync {
+   |                               ^^^^ required by this bound in `Resolve`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `dyn Clock` cannot be sent between threads safely
+  --> tests/ui/t20_value_token_not_sync.rs:15:34
+   |
+15 | #[module(providers = [{ provide: dyn Clock, use_value: SystemClock }])]
+   |                                  ^^^ `dyn Clock` cannot be sent between threads safely
+   |
+   = help: the trait `Send` is not implemented for `dyn Clock`
+note: required by a bound in `ProviderCell::<T>::get_or_init`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | impl<T: ?Sized + Send + Sync + 'static> ProviderCell<T> {
+   |                  ^^^^ required by this bound in `ProviderCell::<T>::get_or_init`
+...
+   |     pub async fn get_or_init(
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `dyn Clock` cannot be shared between threads safely
+  --> tests/ui/t20_value_token_not_sync.rs:15:34
+   |
+15 | #[module(providers = [{ provide: dyn Clock, use_value: SystemClock }])]
+   |                                  ^^^ `dyn Clock` cannot be shared between threads safely
+   |
+   = help: the trait `Sync` is not implemented for `dyn Clock`
+note: required by a bound in `ProviderCell::<T>::get_or_init`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | impl<T: ?Sized + Send + Sync + 'static> ProviderCell<T> {
+   |                         ^^^^ required by this bound in `ProviderCell::<T>::get_or_init`
+...
+   |     pub async fn get_or_init(
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `dyn Clock` cannot be shared between threads safely
+  --> tests/ui/t20_value_token_not_sync.rs:15:34
+   |
+15 | #[module(providers = [{ provide: dyn Clock, use_value: SystemClock }])]
+   |                                  ^^^ `dyn Clock` cannot be shared between threads safely
+   |
+   = help: the trait `Sync` is not implemented for `dyn Clock`
+   = note: required for `Arc<dyn Clock>` to implement `Send`
+note: required because it appears within the type `Result<Arc<dyn Clock>, Exception>`
+  --> $RUST/core/src/result.rs
+   |
+   | pub enum Result<T, E> {
+   |          ^^^^^^
+note: required because it appears within the type `Option<Result<Arc<dyn Clock>, Exception>>`
+  --> $RUST/core/src/option.rs
+   |
+   | pub enum Option<T> {
+   |          ^^^^^^
+note: required because it appears within the type `std::future::Ready<Result<Arc<dyn Clock>, Exception>>`
+  --> $RUST/core/src/future/ready.rs
+   |
+   | pub struct Ready<T>(Option<T>);
+   |            ^^^^^
+   = note: required for the cast from `Pin<Box<std::future::Ready<Result<Arc<dyn Clock>, Exception>>>>` to `Pin<Box<dyn Future<Output = Result<Arc<(dyn Clock + 'static)>, Exception>> + Send>>`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `dyn Clock` cannot be sent between threads safely
+  --> tests/ui/t20_value_token_not_sync.rs:15:34
+   |
+15 | #[module(providers = [{ provide: dyn Clock, use_value: SystemClock }])]
+   |                                  ^^^ `dyn Clock` cannot be sent between threads safely
+   |
+   = help: the trait `Send` is not implemented for `dyn Clock`
+   = note: required for `Arc<dyn Clock>` to implement `Send`
+note: required because it appears within the type `Result<Arc<dyn Clock>, Exception>`
+  --> $RUST/core/src/result.rs
+   |
+   | pub enum Result<T, E> {
+   |          ^^^^^^
+note: required because it appears within the type `Option<Result<Arc<dyn Clock>, Exception>>`
+  --> $RUST/core/src/option.rs
+   |
+   | pub enum Option<T> {
+   |          ^^^^^^
+note: required because it appears within the type `std::future::Ready<Result<Arc<dyn Clock>, Exception>>`
+  --> $RUST/core/src/future/ready.rs
+   |
+   | pub struct Ready<T>(Option<T>);
+   |            ^^^^^
+   = note: required for the cast from `Pin<Box<std::future::Ready<Result<Arc<dyn Clock>, Exception>>>>` to `Pin<Box<dyn Future<Output = Result<Arc<(dyn Clock + 'static)>, Exception>> + Send>>`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `dyn Clock` cannot be sent between threads safely
+  --> tests/ui/t20_value_token_not_sync.rs:15:34
+   |
+15 | #[module(providers = [{ provide: dyn Clock, use_value: SystemClock }])]
+   |                                  ^^^^^^^^^ `dyn Clock` cannot be sent between threads safely
+   |
+   = help: the trait `Send` is not implemented for `dyn Clock`
+note: required by a bound in `pravel::Resolve::DEPTH`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub trait Resolve<T: ?Sized + Send + Sync + 'static, V>: Send + Sync {
+   |                               ^^^^ required by this bound in `Resolve::DEPTH`
+   |     /// Length of the longest dependency chain below `T`. Computing it for a cycle does not compile.
+   |     const DEPTH: usize;
+   |
+
+error[E0277]: `dyn Clock` cannot be shared between threads safely
+  --> tests/ui/t20_value_token_not_sync.rs:15:34
+   |
+15 | #[module(providers = [{ provide: dyn Clock, use_value: SystemClock }])]
+   |                                  ^^^^^^^^^ `dyn Clock` cannot be shared between threads safely
+   |
+   = help: the trait `Sync` is not implemented for `dyn Clock`
+note: required by a bound in `pravel::Resolve::DEPTH`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub trait Resolve<T: ?Sized + Send + Sync + 'static, V>: Send + Sync {
+   |                                      ^^^^ required by this bound in `Resolve::DEPTH`
+   |     /// Length of the longest dependency chain below `T`. Computing it for a cycle does not compile.
+   |     const DEPTH: usize;
+   |
+
+error[E0277]: `(dyn Clock + 'static)` cannot be shared between threads safely
+  --> tests/ui/t20_value_token_not_sync.rs:15:34
+   |
+15 | #[module(providers = [{ provide: dyn Clock, use_value: SystemClock }])]
+   |                                  ^^^ `(dyn Clock + 'static)` cannot be shared between threads safely
+   |
+   = help: the trait `Sync` is not implemented for `(dyn Clock + 'static)`
+   = note: required for `Arc<(dyn Clock + 'static)>` to implement `Send`
+note: required because it appears within the type `__PravelRootScope`
+  --> tests/ui/t20_value_token_not_sync.rs:15:34
+   |
+15 | #[module(providers = [{ provide: dyn Clock, use_value: SystemClock }])]
+   |                                  ^^^ required by this field
+16 | struct Root;
+   |
+note: required by a bound in `pravel::Resolve::DEPTH`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub trait Resolve<T: ?Sized + Send + Sync + 'static, V>: Send + Sync {
+   |                                                          ^^^^ required by this bound in `Resolve::DEPTH`
+   |     /// Length of the longest dependency chain below `T`. Computing it for a cycle does not compile.
+   |     const DEPTH: usize;
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `(dyn Clock + 'static)` cannot be sent between threads safely
+  --> tests/ui/t20_value_token_not_sync.rs:15:34
+   |
+15 | #[module(providers = [{ provide: dyn Clock, use_value: SystemClock }])]
+   |                                  ^^^ `(dyn Clock + 'static)` cannot be sent between threads safely
+   |
+   = help: the trait `Send` is not implemented for `(dyn Clock + 'static)`
+   = note: required for `Arc<(dyn Clock + 'static)>` to implement `Send`
+note: required because it appears within the type `__PravelRootScope`
+  --> tests/ui/t20_value_token_not_sync.rs:15:34
+   |
+15 | #[module(providers = [{ provide: dyn Clock, use_value: SystemClock }])]
+   |                                  ^^^ required by this field
+16 | struct Root;
+   |
+note: required by a bound in `pravel::Resolve::DEPTH`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub trait Resolve<T: ?Sized + Send + Sync + 'static, V>: Send + Sync {
+   |                                                          ^^^^ required by this bound in `Resolve::DEPTH`
+   |     /// Length of the longest dependency chain below `T`. Computing it for a cycle does not compile.
+   |     const DEPTH: usize;
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)

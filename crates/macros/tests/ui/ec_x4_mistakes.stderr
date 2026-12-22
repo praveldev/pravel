@@ -1,0 +1,72 @@
+error[E0423]: cannot find value `Empty` in this scope
+  --> tests/ui/ec_x4_mistakes.rs:15:13
+   |
+ 6 | impl Interceptor for Empty {
+   |                      ----- `Empty` defined here
+...
+15 |     let _ = Empty;
+   |             ^^^^^
+   |
+   = note: a struct named `Empty` exists in another namespace
+help: use struct literal syntax instead
+   |
+15 |     let _ = Empty {};
+   |                   ++
+help: consider importing one of these unit variants instead
+   |
+ 3 + use std::num::IntErrorKind::Empty;
+   |
+ 3 + use std::sync::mpsc::TryRecvError::Empty;
+   |
+ 3 + use core::num::IntErrorKind::Empty;
+   |
+
+error[E0425]: cannot find type `Forgotten` in this scope
+  --> tests/ui/ec_x4_mistakes.rs:19:6
+   |
+19 | impl Forgotten {
+   |      ^^^^^^^^^ not found in this scope
+
+error[E0425]: cannot find type `ForgottenController` in this scope
+  --> tests/ui/ec_x4_mistakes.rs:27:6
+   |
+27 | impl ForgottenController {
+   |      ^^^^^^^^^^^^^^^^^^^ not found in this scope
+
+error[E0425]: cannot find type `UsersService` in this scope
+  --> tests/ui/ec_x4_mistakes.rs:44:23
+   |
+44 | #[module(providers = [UsersService])]
+   |                       ^^^^^^^^^^^^ not found in this scope
+   |
+note: similarly named struct `UsersServise` defined here
+  --> tests/ui/ec_x4_mistakes.rs:36:6
+   |
+36 | impl UsersServise {
+   |      ^^^^^^^^^^^^
+help: a struct with a similar name exists
+   |
+44 - #[module(providers = [UsersService])]
+44 + #[module(providers = [UsersServise])]
+   |
+help: you might be missing a type parameter
+   |
+45 | struct UsersModule<UsersService>;
+   |                   ++++++++++++++
+
+error[E0425]: cannot find type `UsersService` in this scope
+  --> tests/ui/ec_x4_mistakes.rs:44:23
+   |
+44 | #[module(providers = [UsersService])]
+   |                       ^^^^^^^^^^^^ not found in this scope
+   |
+note: similarly named struct `UsersServise` defined here
+  --> tests/ui/ec_x4_mistakes.rs:36:6
+   |
+36 | impl UsersServise {
+   |      ^^^^^^^^^^^^
+help: a struct with a similar name exists
+   |
+44 - #[module(providers = [UsersService])]
+44 + #[module(providers = [UsersServise])]
+   |

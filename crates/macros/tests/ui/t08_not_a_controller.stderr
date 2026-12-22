@@ -1,0 +1,33 @@
+error[E0277]: `Database` is not a controller
+  --> tests/ui/t08_not_a_controller.rs:10:25
+   |
+10 | #[module(controllers = [Database])]
+   |                         ^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `Controller` is not implemented for `Database`
+  --> tests/ui/t08_not_a_controller.rs:7:1
+   |
+ 7 | struct Database;
+   | ^^^^^^^^^^^^^^^
+   = note: put `#[controller("path")]` on its `impl` block
+
+error[E0277]: `Database` is not a controller
+  --> tests/ui/t08_not_a_controller.rs:10:25
+   |
+10 | #[module(controllers = [Database])]
+   |                         ^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `Controller` is not implemented for `Database`
+  --> tests/ui/t08_not_a_controller.rs:7:1
+   |
+ 7 | struct Database;
+   | ^^^^^^^^^^^^^^^
+   = note: put `#[controller("path")]` on its `impl` block
+note: required by a bound in `ModuleBuilder::controller`
+  --> $WORKSPACE/crates/core/src/module_builder.rs
+   |
+   | impl ModuleBuilder {
+...
+   |     pub fn controller<C: Controller>(
+   |                          ^^^^^^^^^^ required by this bound in `ModuleBuilder::controller`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)

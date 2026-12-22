@@ -1,0 +1,16 @@
+error[E0308]: mismatched types
+  --> tests/ui/t13_factory_parameter.rs:23:81
+   |
+23 | #[module(providers = [Database, { provide: Pool, use_factory: connect, inject: [Database] }])]
+   |                                                               -------           ^^^^^^^^ expected `Arc<Config>`, found `Arc<Database>`
+   |                                                               |
+   |                                                               arguments to this function are incorrect
+   |
+   = note: expected struct `Arc<Config>`
+              found struct `Arc<Database>`
+note: function defined here
+  --> tests/ui/t13_factory_parameter.rs:18:10
+   |
+18 | async fn connect(_config: Arc<Config>) -> Result<Pool> {
+   |          ^^^^^^^ --------------------
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)

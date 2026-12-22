@@ -1,0 +1,19 @@
+error: associated function in `impl` without body
+  --> tests/ui/tb_x4_no_attribute.rs:10:5
+   |
+10 |     fn constructor(users: Users);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^-
+   |                                 |
+   |                                 help: provide a definition for the function: `{ <body> }`
+
+error[E0407]: method `constructor` is not a member of trait `OnModuleInit`
+  --> tests/ui/tb_x4_no_attribute.rs:10:5
+   |
+10 |     fn constructor(users: Users);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a member of trait `OnModuleInit`
+
+error[E0425]: cannot find type `Startup` in this scope
+ --> tests/ui/tb_x4_no_attribute.rs:9:23
+  |
+9 | impl OnModuleInit for Startup {
+  |                       ^^^^^^^ not found in this scope

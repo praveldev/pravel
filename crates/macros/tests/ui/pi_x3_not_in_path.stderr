@@ -1,0 +1,5 @@
+error: `cat_id` is not in the path, which has `:id`. Rename it to `id`, or add `#[param("id")]`
+  --> tests/ui/pi_x3_not_in_path.rs:13:22
+   |
+13 |     fn update(&self, cat_id: i64) -> i64 {
+   |                      ^^^^^^^^^^^

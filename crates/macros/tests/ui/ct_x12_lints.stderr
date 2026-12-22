@@ -1,0 +1,28 @@
+error: field `users` is never read
+  --> tests/ui/ct_x12_lints.rs:13:20
+   |
+12 | impl Auth {
+   |      ---- field in this struct
+13 |     fn constructor(users: Users);
+   |                    ^^^^^
+   |
+note: the lint level is defined here
+  --> tests/ui/ct_x12_lints.rs:3:23
+   |
+ 3 | #![deny(missing_docs, dead_code, unused_qualifications)]
+   |                       ^^^^^^^^^
+
+error: missing documentation for a struct
+  --> tests/ui/ct_x12_lints.rs:12:6
+   |
+11 | #[injectable]
+   | ------------- in this attribute macro expansion
+12 | impl Auth {
+   |      ^^^^
+   |
+note: the lint level is defined here
+  --> tests/ui/ct_x12_lints.rs:3:9
+   |
+ 3 | #![deny(missing_docs, dead_code, unused_qualifications)]
+   |         ^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `injectable` (in Nightly builds, run with -Z macro-backtrace for more info)

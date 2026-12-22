@@ -1,0 +1,12 @@
+error[E0446]: private type `Users` in public interface
+  --> tests/ui/ct_x13_private_dependency.rs:14:10
+   |
+11 |     struct Users;
+   |     ------------ `Users` declared as private
+12 |
+13 |     #[injectable]
+   |     ------------- in this attribute macro expansion
+14 |     impl Auth {
+   |          ^^^^ can't leak private type
+   |
+   = note: this error originates in the attribute macro `injectable` (in Nightly builds, run with -Z macro-backtrace for more info)

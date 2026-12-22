@@ -1,0 +1,17 @@
+error: `find` has no route. Add `#[get]` or another method attribute
+  --> tests/ui/u20_method_without_route.rs:22:5
+   |
+22 |     #[use_guards(AnyGuard)]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+error: `find` has no route. Add `#[get]` or another method attribute
+  --> tests/ui/u20_method_without_route.rs:23:5
+   |
+23 |     #[http_code(StatusCode::OK)]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: `find` has no route. Add `#[get]` or another method attribute
+  --> tests/ui/u20_method_without_route.rs:24:20
+   |
+24 |     fn find(&self, #[param("id")] id: i64) -> i64 {
+   |                    ^^^^^^^^^^^^^^

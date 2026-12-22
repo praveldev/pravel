@@ -1,0 +1,17 @@
+error: `#[param]` needs a name: `#[param("id")]`
+  --> tests/ui/u18_source_without_name.rs:12:20
+   |
+12 |     fn find(&self, #[param] id: i64, #[header] role: String) -> String {
+   |                    ^^^^^^^^
+
+error: `#[header]` needs a name: `#[header("x-role")]`
+  --> tests/ui/u18_source_without_name.rs:12:38
+   |
+12 |     fn find(&self, #[param] id: i64, #[header] role: String) -> String {
+   |                                      ^^^^^^^^^
+
+error: `#[param]` needs a name: `#[param("id")]`
+  --> tests/ui/u18_source_without_name.rs:18:21
+   |
+18 |     fn piped(&self, #[param(ParseIntPipe)] id: i64) -> i64 {
+   |                     ^^^^^^^^^^^^^^^^^^^^^^

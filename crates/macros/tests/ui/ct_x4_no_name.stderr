@@ -1,0 +1,11 @@
+error: a dependency has a plain name, which becomes the field
+  --> tests/ui/ct_x4_no_name.rs:11:20
+   |
+11 |     fn constructor(_: Users, mut users: Users, good: Users);
+   |                    ^
+
+error: a dependency has a plain name, which becomes the field
+  --> tests/ui/ct_x4_no_name.rs:11:30
+   |
+11 |     fn constructor(_: Users, mut users: Users, good: Users);
+   |                              ^^^^^^^^^

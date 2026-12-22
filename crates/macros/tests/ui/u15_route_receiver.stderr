@@ -1,0 +1,17 @@
+error: a route method takes `&self` or `self: Arc<Self>` and has no generics
+  --> tests/ui/u15_route_receiver.rs:12:17
+   |
+12 |     fn by_value(self) {}
+   |                 ^^^^
+
+error: a route method takes `&self` or `self: Arc<Self>` and has no generics
+  --> tests/ui/u15_route_receiver.rs:16:29
+   |
+16 |     fn by_mutable_reference(&mut self) {}
+   |                             ^^^^^^^^^
+
+error: a route method takes `&self` or `self: Arc<Self>` and has no generics
+  --> tests/ui/u15_route_receiver.rs:20:15
+   |
+20 |     fn generic<T>(&self) {}
+   |               ^^^

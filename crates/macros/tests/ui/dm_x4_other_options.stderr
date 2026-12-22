@@ -1,0 +1,84 @@
+error[E0271]: type mismatch resolving `<MainDb as ModuleOptions>::Options == DbConfig`
+  --> tests/ui/dm_x4_other_options.rs:48:21
+   |
+48 | #[module(imports = [DbModule<MainDb>])]
+   |                     ^^^^^^^^ type mismatch resolving `<MainDb as ModuleOptions>::Options == DbConfig`
+   |
+note: expected this to be `DbConfig`
+  --> tests/ui/dm_x4_other_options.rs:38:20
+   |
+38 |     type Options = String;
+   |                    ^^^^^^
+note: required for `DbModule<MainDb>` to implement `pravel::Module`
+  --> tests/ui/dm_x4_other_options.rs:32:8
+   |
+31 | #[module(imports = [OptionsModule<O>], providers = [Database<O>], exports = [Database<O>])]
+   | ------------------------------------------------------------------------------------------- in this attribute macro expansion
+32 | struct DbModule<O: ModuleOptions<Options = DbConfig>>;
+   |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `(std::sync::Arc<DbModule<MainDb>>,)` to implement `ModuleImports`
+note: required by a bound in `pravel::Module::Imports`
+  --> $WORKSPACE/crates/core/src/module.rs
+   |
+   | pub trait Module: Send + Sync + Sized + 'static {
+   |     /// Tuple of `Arc<OtherModule>`, or `()` (`imports`).
+   |     type Imports: ModuleImports;
+   |                   ^^^^^^^^^^^^^ required by this bound in `Module::Imports`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0271]: type mismatch resolving `<MainDb as ModuleOptions>::Options == DbConfig`
+  --> tests/ui/dm_x4_other_options.rs:49:8
+   |
+48 | #[module(imports = [DbModule<MainDb>])]
+   | --------------------------------------- in this attribute macro expansion
+49 | struct Root;
+   |        ^^^^ type mismatch resolving `<MainDb as ModuleOptions>::Options == DbConfig`
+   |
+note: expected this to be `DbConfig`
+  --> tests/ui/dm_x4_other_options.rs:38:20
+   |
+38 |     type Options = String;
+   |                    ^^^^^^
+note: required by a bound in `DbModule`
+  --> tests/ui/dm_x4_other_options.rs:32:34
+   |
+32 | struct DbModule<O: ModuleOptions<Options = DbConfig>>;
+   |                                  ^^^^^^^^^^^^^^^^^^ required by this bound in `DbModule`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0271]: type mismatch resolving `<MainDb as ModuleOptions>::Options == DbConfig`
+  --> tests/ui/dm_x4_other_options.rs:49:8
+   |
+48 | #[module(imports = [DbModule<MainDb>])]
+   | --------------------------------------- in this attribute macro expansion
+49 | struct Root;
+   |        ^^^^ type mismatch resolving `<MainDb as ModuleOptions>::Options == DbConfig`
+   |
+note: expected this to be `DbConfig`
+  --> tests/ui/dm_x4_other_options.rs:38:20
+   |
+38 |     type Options = String;
+   |                    ^^^^^^
+note: required by a bound in `DbModule`
+  --> tests/ui/dm_x4_other_options.rs:32:34
+   |
+32 | struct DbModule<O: ModuleOptions<Options = DbConfig>>;
+   |                                  ^^^^^^^^^^^^^^^^^^ required by this bound in `DbModule`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0271]: type mismatch resolving `<MainDb as ModuleOptions>::Options == DbConfig`
+  --> tests/ui/dm_x4_other_options.rs:48:21
+   |
+48 | #[module(imports = [DbModule<MainDb>])]
+   |                     ^^^^^^^^^^^^^^^^ type mismatch resolving `<MainDb as ModuleOptions>::Options == DbConfig`
+   |
+note: expected this to be `DbConfig`
+  --> tests/ui/dm_x4_other_options.rs:38:20
+   |
+38 |     type Options = String;
+   |                    ^^^^^^
+note: required by a bound in `DbModule`
+  --> tests/ui/dm_x4_other_options.rs:32:34
+   |
+32 | struct DbModule<O: ModuleOptions<Options = DbConfig>>;
+   |                                  ^^^^^^^^^^^^^^^^^^ required by this bound in `DbModule`

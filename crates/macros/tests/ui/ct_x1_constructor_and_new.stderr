@@ -1,0 +1,5 @@
+error: `constructor` already creates the class. Remove it or `new`
+  --> tests/ui/ct_x1_constructor_and_new.rs:14:8
+   |
+14 |     fn new(users: Arc<Users>) -> Self {
+   |        ^^^

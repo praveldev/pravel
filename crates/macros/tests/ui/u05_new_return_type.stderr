@@ -1,0 +1,17 @@
+error: `new` must return `Self` or `Result<Self, _>`
+  --> tests/ui/u05_new_return_type.rs:13:17
+   |
+13 |     fn new() -> Arc<Self> {
+   |                 ^^^^^^^^^
+
+error: `new` must return `Self` or `Result<Self, _>`
+  --> tests/ui/u05_new_return_type.rs:24:8
+   |
+24 |     fn new() {}
+   |        ^^^
+
+error: `new` must return `Self` or `Result<Self, _>`
+  --> tests/ui/u05_new_return_type.rs:33:17
+   |
+33 |     fn new() -> Result<Option<Self>> {
+   |                 ^^^^^^^^^^^^^^^^^^^^

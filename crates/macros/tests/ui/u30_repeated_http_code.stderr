@@ -1,0 +1,5 @@
+error: `#[http_code]` is given twice. Remove one
+  --> tests/ui/u30_repeated_http_code.rs:13:5
+   |
+13 |     #[http_code(StatusCode::CREATED)]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

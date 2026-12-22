@@ -1,0 +1,53 @@
+error[E0391]: cycle detected when simplifying constant for the type system `<M as pravel_core::module::ModuleDepth>::DEPTH`
+  --> $WORKSPACE/crates/core/src/module.rs
+   |
+   |     const DEPTH: usize = {
+   |     ^^^^^^^^^^^^^^^^^^
+   |
+note: ...which requires const-evaluating + checking `<M as pravel_core::module::ModuleDepth>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/module.rs
+   |
+   |         let _location = M::IMPORT_CYCLE_CHECK;
+   |                         ^^^^^^^^^^^^^^^^^^^^^
+note: ...which requires simplifying constant for the type system `<impl at $DIR/tests/ui/u47_cycle_of_generic_modules.rs:7:8: 7:18>::IMPORT_CYCLE_CHECK`...
+  --> tests/ui/u47_cycle_of_generic_modules.rs:7:8
+   |
+ 6 | #[module(imports = [DogsModule<O>])]
+   | ------------------------------------ in this attribute macro expansion
+ 7 | struct CatsModule<O: 'static>;
+   |        ^^^^^^^^^^
+note: ...which requires const-evaluating + checking `<impl at $DIR/tests/ui/u47_cycle_of_generic_modules.rs:7:8: 7:18>::IMPORT_CYCLE_CHECK`...
+  --> tests/ui/u47_cycle_of_generic_modules.rs:6:21
+   |
+ 6 | #[module(imports = [DogsModule<O>])]
+   |                     ^^^^^^^^^^
+note: ...which requires simplifying constant for the type system `<M as pravel_core::module::ModuleDepth>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/module.rs
+   |
+   |     const DEPTH: usize = {
+   |     ^^^^^^^^^^^^^^^^^^
+note: ...which requires const-evaluating + checking `<M as pravel_core::module::ModuleDepth>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/module.rs
+   |
+   |         let _location = M::IMPORT_CYCLE_CHECK;
+   |                         ^^^^^^^^^^^^^^^^^^^^^
+note: ...which requires simplifying constant for the type system `<impl at $DIR/tests/ui/u47_cycle_of_generic_modules.rs:11:8: 11:18>::IMPORT_CYCLE_CHECK`...
+  --> tests/ui/u47_cycle_of_generic_modules.rs:11:8
+   |
+10 | #[module(imports = [CatsModule<O>])]
+   | ------------------------------------ in this attribute macro expansion
+11 | struct DogsModule<O: 'static>;
+   |        ^^^^^^^^^^
+note: ...which requires const-evaluating + checking `<impl at $DIR/tests/ui/u47_cycle_of_generic_modules.rs:11:8: 11:18>::IMPORT_CYCLE_CHECK`...
+  --> tests/ui/u47_cycle_of_generic_modules.rs:10:21
+   |
+10 | #[module(imports = [CatsModule<O>])]
+   |                     ^^^^^^^^^^
+   = note: ...which again requires simplifying constant for the type system `<M as pravel_core::module::ModuleDepth>::DEPTH`, completing the cycle
+note: cycle used when elaborating drops for `<impl at $DIR/tests/ui/u47_cycle_of_generic_modules.rs:15:8: 15:12>::IMPORT_CYCLE_CHECK`
+  --> tests/ui/u47_cycle_of_generic_modules.rs:14:21
+   |
+14 | #[module(imports = [CatsModule<u8>])]
+   |                     ^^^^^^^^^^
+   = note: for more information, see <https://rustc-dev-guide.rust-lang.org/overview.html#queries> and <https://rustc-dev-guide.rust-lang.org/query.html>
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)

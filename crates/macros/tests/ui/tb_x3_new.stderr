@@ -1,0 +1,11 @@
+error: `OnModuleInit` has no `new`. Put it in a block of its own, `#[injectable] impl Counting { .. }`
+  --> tests/ui/tb_x3_new.rs:13:8
+   |
+13 |     fn new() -> Self {
+   |        ^^^
+
+error: `constructor` already creates the class. Remove it or `new`
+  --> tests/ui/tb_x3_new.rs:29:8
+   |
+29 |     fn new() -> Self {
+   |        ^^^

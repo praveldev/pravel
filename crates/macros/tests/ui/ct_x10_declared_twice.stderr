@@ -1,0 +1,27 @@
+error[E0428]: the name `Auth` is defined multiple times
+  --> tests/ui/ct_x10_declared_twice.rs:13:6
+   |
+10 | pub struct Auth;
+   | ---------------- previous definition of the type `Auth` here
+11 |
+12 | #[injectable]
+   | ------------- in this attribute macro expansion
+13 | impl Auth {
+   |      ^^^^ `Auth` redefined here
+   |
+   = note: `Auth` must be defined only once in the type namespace of this module
+   = note: this error originates in the attribute macro `injectable` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0428]: the name `Mail` is defined multiple times
+  --> tests/ui/ct_x10_declared_twice.rs:22:6
+   |
+19 | pub struct Mail;
+   | ---------------- previous definition of the type `Mail` here
+20 |
+21 | #[injectable]
+   | ------------- in this attribute macro expansion
+22 | impl Mail {
+   |      ^^^^ `Mail` redefined here
+   |
+   = note: `Mail` must be defined only once in the type namespace of this module
+   = note: this error originates in the attribute macro `injectable` (in Nightly builds, run with -Z macro-backtrace for more info)

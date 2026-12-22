@@ -1,0 +1,17 @@
+error: `#[use_guards]` lists no guards. Add at least one, or remove the attribute
+  --> tests/ui/g1_errors_are_collected.rs:21:1
+   |
+21 | #[use_guards]
+   | ^^^^^^^^^^^^^
+
+error: a method has one route. Remove this attribute, or add another method
+  --> tests/ui/g1_errors_are_collected.rs:25:5
+   |
+25 |     #[get("b")]
+   |     ^^^^^^^^^^^
+
+error: `id` is a single value. Add `#[query("id")]`, or read the whole query into a struct
+  --> tests/ui/g1_errors_are_collected.rs:30:20
+   |
+30 |     fn find(&self, id: i64) -> i64 {
+   |                    ^^^^^^^

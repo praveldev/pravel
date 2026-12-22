@@ -1,0 +1,5 @@
+error: write a `StatusCode`, such as `StatusCode::NO_CONTENT`
+  --> tests/ui/u21_numeric_status.rs:12:17
+   |
+12 |     #[http_code(204)]
+   |                 ^^^

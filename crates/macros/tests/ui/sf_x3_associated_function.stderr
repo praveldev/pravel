@@ -1,0 +1,33 @@
+error[E0599]: no method named `health` found for reference `&Health` in the current scope
+  --> tests/ui/sf_x3_associated_function.rs:24:13
+   |
+24 |     service.health() && Health::check(1)
+   |             ^^^^^^ this is an associated function, not a method
+   |
+   = note: found the following associated functions; to be used as methods, functions must have a `self` parameter
+note: the candidate is defined in an impl for the type `Health`
+  --> tests/ui/sf_x3_associated_function.rs:11:5
+   |
+11 |     pub fn health() -> bool {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+help: use associated function syntax instead
+   |
+24 -     service.health() && Health::check(1)
+24 +     Health::health() && Health::check(1)
+   |
+
+error[E0061]: this function takes 2 arguments but 1 argument was supplied
+  --> tests/ui/sf_x3_associated_function.rs:24:25
+   |
+24 |     service.health() && Health::check(1)
+   |                         ^^^^^^^^^^^^^ - argument #1 of type `&Health` is missing
+   |
+note: method defined here
+  --> tests/ui/sf_x3_associated_function.rs:16:12
+   |
+16 |     pub fn check(depth: u8) -> bool {
+   |            ^^^^^ -
+help: provide the argument
+   |
+24 |     service.health() && Health::check(/* &Health */, 1)
+   |                                       ++++++++++++++

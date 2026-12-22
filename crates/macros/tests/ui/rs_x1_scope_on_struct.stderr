@@ -1,0 +1,5 @@
+error: a request-scoped class needs the request: write `#[injectable(scope = REQUEST)]` on an `impl` block with `new`
+ --> tests/ui/rs_x1_scope_on_struct.rs:6:14
+  |
+6 | #[injectable(scope = REQUEST)]
+  |              ^^^^^^^^^^^^^^^

@@ -1,0 +1,111 @@
+error[E0277]: `Database` is not request-scoped
+  --> tests/ui/rs_x5_not_request_scoped.rs:17:48
+   |
+13 | #[controller]
+   | ------------- in this attribute macro expansion
+...
+17 |     fn index(&self, #[request_scoped] _db: Arc<Database>) {}
+   |                                                ^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `RequestScoped` is not implemented for `Database`
+  --> tests/ui/rs_x5_not_request_scoped.rs:7:1
+   |
+ 7 | struct Database;
+   | ^^^^^^^^^^^^^^^
+   = note: put `#[injectable(scope = REQUEST)]` on its `impl` block, or implement `RequestScoped` for it
+note: required by a bound in `RequestScopedArg`
+  --> $WORKSPACE/crates/core/src/request_scope.rs
+   |
+   | pub struct RequestScopedArg<T: RequestScoped> {
+   |                                ^^^^^^^^^^^^^ required by this bound in `RequestScopedArg`
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `Database` is not request-scoped
+  --> tests/ui/rs_x5_not_request_scoped.rs:14:6
+   |
+13 | #[controller]
+   | ------------- in this attribute macro expansion
+14 | impl Cats {
+   |      ^^^^ unsatisfied trait bound
+   |
+help: the trait `RequestScoped` is not implemented for `Database`
+  --> tests/ui/rs_x5_not_request_scoped.rs:7:1
+   |
+ 7 | struct Database;
+   | ^^^^^^^^^^^^^^^
+   = note: put `#[injectable(scope = REQUEST)]` on its `impl` block, or implement `RequestScoped` for it
+note: required by a bound in `RequestScopedArg`
+  --> $WORKSPACE/crates/core/src/request_scope.rs
+   |
+   | pub struct RequestScopedArg<T: RequestScoped> {
+   |                                ^^^^^^^^^^^^^ required by this bound in `RequestScopedArg`
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `Database` is not request-scoped
+  --> tests/ui/rs_x5_not_request_scoped.rs:17:44
+   |
+13 | #[controller]
+   | ------------- in this attribute macro expansion
+...
+17 |     fn index(&self, #[request_scoped] _db: Arc<Database>) {}
+   |                                            ^^^ unsatisfied trait bound
+   |
+help: the trait `RequestScoped` is not implemented for `Database`
+  --> tests/ui/rs_x5_not_request_scoped.rs:7:1
+   |
+ 7 | struct Database;
+   | ^^^^^^^^^^^^^^^
+   = note: put `#[injectable(scope = REQUEST)]` on its `impl` block, or implement `RequestScoped` for it
+note: required by a bound in `RequestScopedArg`
+  --> $WORKSPACE/crates/core/src/request_scope.rs
+   |
+   | pub struct RequestScopedArg<T: RequestScoped> {
+   |                                ^^^^^^^^^^^^^ required by this bound in `RequestScopedArg`
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `Database` is not request-scoped
+  --> tests/ui/rs_x5_not_request_scoped.rs:16:7
+   |
+13 |   #[controller]
+   |   ------------- in this attribute macro expansion
+...
+16 |       #[get]
+   |  _______^
+17 | |     fn index(&self, #[request_scoped] _db: Arc<Database>) {}
+   | |____________^ unsatisfied trait bound
+   |
+help: the trait `RequestScoped` is not implemented for `Database`
+  --> tests/ui/rs_x5_not_request_scoped.rs:7:1
+   |
+ 7 | struct Database;
+   | ^^^^^^^^^^^^^^^
+   = note: put `#[injectable(scope = REQUEST)]` on its `impl` block, or implement `RequestScoped` for it
+note: required by a bound in `RequestScopedArg`
+  --> $WORKSPACE/crates/core/src/request_scope.rs
+   |
+   | pub struct RequestScopedArg<T: RequestScoped> {
+   |                                ^^^^^^^^^^^^^ required by this bound in `RequestScopedArg`
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0599]: the method `handler` exists for struct `RouteBuilder<(std::sync::Arc<RequestScopedArg<Database>>,)>`, but its trait bounds were not satisfied
+  --> tests/ui/rs_x5_not_request_scoped.rs:17:8
+   |
+ 7 | struct Database;
+   | --------------- doesn't satisfy `Database: RequestScoped`
+...
+13 | #[controller]
+   | ------------- in this attribute macro expansion
+...
+16 |     #[get]
+17 |     fn index(&self, #[request_scoped] _db: Arc<Database>) {}
+   |        ^^^^^ method cannot be called due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `Database: RequestScoped`
+           which is required by `(std::sync::Arc<RequestScopedArg<Database>>,): ParamSources`
+note: the trait `RequestScoped` must be implemented
+  --> $WORKSPACE/crates/core/src/request_scope.rs
+   |
+   | pub trait RequestScoped: Send + Sync + Sized + 'static {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)

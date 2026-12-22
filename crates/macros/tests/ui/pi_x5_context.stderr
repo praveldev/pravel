@@ -1,0 +1,5 @@
+error: add `#[context]` to `ctx`
+  --> tests/ui/pi_x5_context.rs:15:21
+   |
+15 |     fn index(&self, ctx: ExecutionContext) {}
+   |                     ^^^^^^^^^^^^^^^^^^^^^

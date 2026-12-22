@@ -1,0 +1,47 @@
+error: constructor parameters are owned: write `Arc<Database>`
+  --> tests/ui/u06_reference_parameters.rs:15:23
+   |
+15 |     fn new(_database: &Database) -> Self {
+   |                       ^^^^^^^^^
+
+error: route parameters are owned: write `String` or another owned type
+  --> tests/ui/u06_reference_parameters.rs:27:43
+   |
+27 |     fn find(&self, #[param("name")] name: &str) -> String {
+   |                                           ^^^^
+
+error: route parameters are owned: write `Value` or another owned type
+  --> tests/ui/u06_reference_parameters.rs:33:36
+   |
+33 |     fn all(&self, #[query] filter: &Value) -> Value {
+   |                                    ^^^^^^
+
+error: injected fields are owned: write `Arc<Database>`
+  --> tests/ui/u06_reference_parameters.rs:41:15
+   |
+41 |     database: &'static Database,
+   |               ^^^^^^^^^^^^^^^^^
+
+error: constructor parameters are owned: write `Arc<Database>`
+  --> tests/ui/u06_reference_parameters.rs:50:23
+   |
+50 |     fn new(_database: &Arc<Database>, _reflector: &Reflector) -> Self {
+   |                       ^^^^^^^^^^^^^^
+
+error: constructor parameters are owned: write `Reflector` by value for pravel's own, or `Arc<Reflector>` for a provider of yours with that name
+  --> tests/ui/u06_reference_parameters.rs:50:51
+   |
+50 |     fn new(_database: &Arc<Database>, _reflector: &Reflector) -> Self {
+   |                                                   ^^^^^^^^^^
+
+error: injected fields are owned: write `Arc<Database>`
+  --> tests/ui/u06_reference_parameters.rs:58:15
+   |
+58 |     database: &'static Arc<Database>,
+   |               ^^^^^^^^^^^^^^^^^^^^^^
+
+error: injected fields are owned: write `pravel::Reflector` by value for pravel's own, or `Arc<pravel::Reflector>` for a provider of yours with that name
+  --> tests/ui/u06_reference_parameters.rs:59:16
+   |
+59 |     reflector: &'static pravel::Reflector,
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^

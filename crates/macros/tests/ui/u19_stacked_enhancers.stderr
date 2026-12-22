@@ -1,0 +1,11 @@
+error: `#[use_guards]` is given twice. List all guards in one attribute, in the order they run
+  --> tests/ui/u19_stacked_enhancers.rs:24:1
+   |
+24 | #[use_guards(AnyGuard)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+
+error: `#[set_metadata]` is given twice for `ROLES`. Remove one
+  --> tests/ui/u19_stacked_enhancers.rs:29:5
+   |
+29 |     #[set_metadata(ROLES, 2)]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^

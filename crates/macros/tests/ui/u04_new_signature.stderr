@@ -1,0 +1,23 @@
+error: `new` must be an associated function without generics, with at most 16 parameters
+  --> tests/ui/u04_new_signature.rs:11:12
+   |
+11 |     fn new(&self) -> Self {
+   |            ^^^^^
+
+error: `new` must be an associated function without generics, with at most 16 parameters
+  --> tests/ui/u04_new_signature.rs:22:11
+   |
+22 |     fn new<T>(_value: T) -> Self {
+   |           ^^^
+
+error: `new` must be an associated function without generics, with at most 16 parameters
+  --> tests/ui/u04_new_signature.rs:33:20
+   |
+33 |     fn new(_value: impl Clone) -> Self {
+   |                    ^^^^^^^^^^
+
+error: `new` must be an associated function without generics, with at most 16 parameters
+  --> tests/ui/u04_new_signature.rs:50:65
+   |
+50 |         _10: R, _11: R, _12: R, _13: R, _14: R, _15: R, _16: R, _17: R,
+   |                                                                 ^^^^^^

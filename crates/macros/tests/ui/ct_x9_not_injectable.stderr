@@ -1,0 +1,17 @@
+error: `u16` is a value, not a class. Give it a type of its own and provide that, or declare the struct and create the value in `fn new(..) -> Self`
+  --> tests/ui/ct_x9_not_injectable.rs:11:40
+   |
+11 |     fn constructor(users: Users, port: u16, host: &str, name: String);
+   |                                        ^^^
+
+error: `str` is a value, not a class. Give it a type of its own and provide that, or declare the struct and create the value in `fn new(..) -> Self`
+  --> tests/ui/ct_x9_not_injectable.rs:11:51
+   |
+11 |     fn constructor(users: Users, port: u16, host: &str, name: String);
+   |                                                   ^^^^
+
+error: `String` is a value, not a class. Give it a type of its own and provide that, or declare the struct and create the value in `fn new(..) -> Self`
+  --> tests/ui/ct_x9_not_injectable.rs:11:63
+   |
+11 |     fn constructor(users: Users, port: u16, host: &str, name: String);
+   |                                                               ^^^^^^

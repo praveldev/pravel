@@ -1,0 +1,11 @@
+error: `#[controller]` goes on the `impl X` block that contains the routes
+ --> tests/ui/u14_controller_on_other_items.rs:7:8
+  |
+7 | struct Cats;
+  |        ^^^^
+
+error: `#[controller]` goes on the `impl X` block that contains the routes
+  --> tests/ui/u14_controller_on_other_items.rs:13:6
+   |
+13 | impl Default for Dogs {
+   |      ^^^^^^^

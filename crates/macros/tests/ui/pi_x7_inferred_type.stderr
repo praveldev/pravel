@@ -1,0 +1,93 @@
+error[E0277]: the trait bound `Dto: serde::de::DeserializeOwned` is not satisfied
+  --> tests/ui/pi_x7_inferred_type.rs:16:28
+   |
+16 |     fn create(&self, _dto: Dto) {}
+   |                            ^^^
+   |                            |
+   |                            unsatisfied trait bound
+   |                            required by a bound introduced by this call
+   |
+help: the trait `for<'de> serde_core::de::Deserialize<'de>` is not implemented for `Dto`
+  --> tests/ui/pi_x7_inferred_type.rs:10:1
+   |
+10 | struct Dto;
+   | ^^^^^^^^^^
+   = help: the following other types implement trait `serde_core::de::Deserialize<'de>`:
+             &'a [u8]
+             &'a std::path::Path
+             &'a str
+             ()
+             (T,)
+             (T0, T1)
+             (T0, T1, T2)
+             (T0, T1, T2, T3)
+           and $N others
+   = note: required for `Dto` to implement `serde_core::de::DeserializeOwned`
+note: required by a bound in `Arg::<P>::to`
+  --> $WORKSPACE/crates/core/src/params.rs
+   |
+   | impl<P: PipeTransform<Value, Output = Value>> Arg<P> {
+...
+   |     pub fn to<T: DeserializeOwned + Send + 'static>(self) -> Arg<Chain<P, DeserializePipe<T>>> {
+   |                  ^^^^^^^^^^^^^^^^ required by this bound in `Arg::<P>::to`
+
+error[E0277]: the trait bound `Dto: serde::Deserialize<'de>` is not satisfied
+  --> tests/ui/pi_x7_inferred_type.rs:16:28
+   |
+12 | #[controller]
+   | ------------- in this attribute macro expansion
+...
+16 |     fn create(&self, _dto: Dto) {}
+   |        ------              ^^^ unsatisfied trait bound
+   |        |
+   |        required by a bound introduced by this call
+   |
+help: the trait `for<'de> serde_core::de::Deserialize<'de>` is not implemented for `Dto`
+  --> tests/ui/pi_x7_inferred_type.rs:10:1
+   |
+10 | struct Dto;
+   | ^^^^^^^^^^
+   = note: for local types consider adding `#[derive(serde::Deserialize)]` to your `Dto` type
+   = note: for types from other crates check whether the crate offers a `serde` feature flag
+   = help: the following other types implement trait `serde_core::de::Deserialize<'de>`:
+             &'a [u8]
+             &'a std::path::Path
+             &'a str
+             ()
+             (T,)
+             (T0, T1)
+             (T0, T1, T2)
+             (T0, T1, T2, T3)
+           and $N others
+   = note: required for `Dto` to implement `serde_core::de::DeserializeOwned`
+   = note: required for `DeserializePipe<Dto>` to implement `PipeTransform`
+   = note: 1 redundant requirement hidden
+   = note: required for `pravel::Chain<Identity, DeserializePipe<Dto>>` to implement `PipeTransform`
+   = note: required for `Arg<pravel::Chain<Identity, DeserializePipe<Dto>>>` to implement `ParamSource`
+   = note: required for `(Arg<pravel::Chain<Identity, DeserializePipe<Dto>>>,)` to implement `ParamSources`
+note: required by a bound in `RouteBuilder::<(), K>::params`
+  --> $WORKSPACE/crates/core/src/route.rs
+   |
+   | impl<K: RouteTrigger> RouteBuilder<(), K> {
+...
+   |     pub fn params<P: ParamSources>(self, params: P) -> RouteBuilder<P, K> {
+   |                      ^^^^^^^^^^^^ required by this bound in `RouteBuilder::<(), K>::params`
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0599]: the method `handler` exists for struct `RouteBuilder<(Arg<pravel::Chain<Identity, DeserializePipe<Dto>>>,)>`, but its trait bounds were not satisfied
+  --> tests/ui/pi_x7_inferred_type.rs:16:8
+   |
+10 | struct Dto;
+   | ---------- doesn't satisfy `Dto: serde_core::de::Deserialize<'de>`
+11 |
+12 | #[controller]
+   | ------------- in this attribute macro expansion
+...
+15 |     #[post]
+16 |     fn create(&self, _dto: Dto) {}
+   |        ^^^^^^ method cannot be called due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `Dto: serde_core::de::Deserialize<'de>`
+           which is required by `(Arg<pravel::Chain<Identity, DeserializePipe<Dto>>>,): ParamSources`
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)

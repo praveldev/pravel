@@ -1,0 +1,11 @@
+error: only `scope = REQUEST` is supported; TRANSIENT is not
+ --> tests/ui/rs_x2_other_scope.rs:6:22
+  |
+6 | #[injectable(scope = TRANSIENT)]
+  |                      ^^^^^^^^^
+
+error: `#[injectable]` takes only `scope = REQUEST`
+  --> tests/ui/rs_x2_other_scope.rs:10:14
+   |
+10 | #[injectable(durable = true)]
+   |              ^^^^^^^^^^^^^^

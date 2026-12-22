@@ -1,0 +1,5 @@
+error: `new` is the constructor and cannot be a route. Remove `#[get]`, or rename the method
+  --> tests/ui/u34_route_called_new.rs:11:5
+   |
+11 |     #[get("new")]
+   |     ^^^^^^^^^^^^^

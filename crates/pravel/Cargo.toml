@@ -1,0 +1,38 @@
+[package]
+name = "pravel"
+description = "A NestJS-style framework core for Rust, running on Axum"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["framework", "nestjs", "dependency-injection", "axum", "web"]
+categories = ["web-programming::http-server"]
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["macros"]
+# Attribute macros: `#[module]`, `#[injectable]`, `#[controller]` and the enhancer attributes.
+macros = ["dep:pravel-macros"]
+# Message and event patterns, transports and TCP: `pravel::TcpServer`, `Factory::create_microservice` and the like.
+microservices = ["dep:pravel-microservices", "pravel-macros?/microservices"]
+# HTTPS through `App::set_https_options`: turns on the `tls` feature of `pravel-platform-axum`.
+tls = ["pravel-platform-axum/tls"]
+
+[dependencies]
+pravel-common.workspace = true
+pravel-core.workspace = true
+pravel-macros = { workspace = true, optional = true }
+pravel-microservices = { workspace = true, optional = true }
+pravel-platform-axum.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt", "time"] }
+
+[[example]]
+name = "hello"
+required-features = ["macros"]

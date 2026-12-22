@@ -1,0 +1,23 @@
+error: `#[use_guards]` lists no guards. Add at least one, or remove the attribute
+ --> tests/ui/u25_empty_enhancers.rs:9:1
+  |
+9 | #[use_guards]
+  | ^^^^^^^^^^^^^
+
+error: `#[use_filters]` lists no filters. Add at least one, or remove the attribute
+  --> tests/ui/u25_empty_enhancers.rs:10:1
+   |
+10 | #[use_filters()]
+   | ^^^^^^^^^^^^^^^^
+
+error: `#[use_interceptors]` lists no interceptors. Add at least one, or remove the attribute
+  --> tests/ui/u25_empty_enhancers.rs:14:5
+   |
+14 |     #[use_interceptors()]
+   |     ^^^^^^^^^^^^^^^^^^^^^
+
+error: `#[use_pipes]` lists no pipes. Add at least one, or remove the attribute
+  --> tests/ui/u25_empty_enhancers.rs:15:5
+   |
+15 |     #[use_pipes]
+   |     ^^^^^^^^^^^^

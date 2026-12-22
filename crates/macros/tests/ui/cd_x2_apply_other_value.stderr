@@ -1,0 +1,29 @@
+error[E0308]: mismatched types
+  --> tests/ui/cd_x2_apply_other_value.rs:10:9
+   |
+10 | #[apply("roles")]
+   |         ^^^^^^^
+   |         |
+   |         expected `Decorators`, found `&str`
+   |         arguments to this method are incorrect
+   |
+note: method defined here
+  --> $WORKSPACE/crates/core/src/controller.rs
+   |
+   |     pub fn apply(mut self, decorators: Decorators) -> Self {
+   |            ^^^^^
+
+error[E0308]: mismatched types
+  --> tests/ui/cd_x2_apply_other_value.rs:14:13
+   |
+14 |     #[apply(5)]
+   |             ^
+   |             |
+   |             expected `Decorators`, found integer
+   |             arguments to this method are incorrect
+   |
+note: method defined here
+  --> $WORKSPACE/crates/core/src/route.rs
+   |
+   |     pub fn apply(mut self, decorators: Decorators) -> Self {
+   |            ^^^^^

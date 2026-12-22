@@ -1,0 +1,41 @@
+error[E0593]: closure is expected to take 0 arguments, but it takes 1 argument
+  --> tests/ui/dm_r3_method.rs:34:8
+   |
+30 | #[injectable]
+   | ------------- in this attribute macro expansion
+...
+34 |     fn with_parameter(_event: String) {}
+   |        ^^^^^^^^^^^^^^
+   |        |
+   |        expected closure that takes 0 arguments
+   |        takes 1 argument
+   |
+   = note: this error originates in the attribute macro `injectable` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `u8: Outcome` is not satisfied
+  --> tests/ui/dm_r3_method.rs:41:14
+   |
+37 | #[injectable]
+   | ------------- in this attribute macro expansion
+...
+41 |     async fn no_outcome() -> u8 {
+   |              ^^^^^^^^^^ the trait `Outcome` is not implemented for `u8`
+   |
+help: the following other types implement trait `Outcome`
+  --> $WORKSPACE/crates/common/src/exception.rs
+   |
+   | impl Outcome for () {
+   | ^^^^^^^^^^^^^^^^^^^ `()`
+...
+   | impl<T, E: Into<Exception>> Outcome for Result<T, E> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Result<T, E>`
+note: required by a bound in `Schedule::bind`
+  --> tests/ui/dm_r3_method.rs:22:33
+   |
+17 |     impl Schedule {
+18 |         /// Adds a method.
+19 |         pub fn bind<F, Fut>(self, _found: &mut Discovered, _method: &'static str, _run: F)
+...
+22 |             Fut: Future<Output: Outcome> + Send + 'static,
+   |                                 ^^^^^^^ required by this bound in `Schedule::bind`
+   = note: this error originates in the attribute macro `injectable` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -1,0 +1,23 @@
+error: `new` takes the context once
+  --> tests/ui/rs_x3_context_in_new.rs:11:46
+   |
+11 |     fn new(#[context] _a: &ExecutionContext, #[context] _b: &ExecutionContext) -> Self {
+   |                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: the context is borrowed: write `&ExecutionContext`
+  --> tests/ui/rs_x3_context_in_new.rs:22:29
+   |
+22 |     fn new(#[context] _ctx: ExecutionContext) -> Self {
+   |                             ^^^^^^^^^^^^^^^^
+
+error: only a request-scoped class takes the context: put `#[context]` on this parameter and `#[injectable(scope = REQUEST)]` on the block
+  --> tests/ui/rs_x3_context_in_new.rs:33:18
+   |
+33 |     fn new(_ctx: &ExecutionContext) -> Self {
+   |                  ^^^^^^^^^^^^^^^^^
+
+error: only a request-scoped class takes the context: put `#[context]` on this parameter and `#[injectable(scope = REQUEST)]` on the block
+  --> tests/ui/rs_x3_context_in_new.rs:44:18
+   |
+44 |     fn new(_ctx: &ExecutionContext) -> Self {
+   |                  ^^^^^^^^^^^^^^^^^

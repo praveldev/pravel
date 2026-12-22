@@ -1,0 +1,26 @@
+error[E0277]: `AnyGuard` is not middleware
+  --> tests/ui/mw_x2_not_middleware.rs:17:58
+   |
+17 | #[module(providers = [AnyGuard], middleware = [{ apply: [AnyGuard], for_routes: ["cats"] }])]
+   |                                                          ^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `Middleware` is not implemented for `AnyGuard`
+  --> tests/ui/mw_x2_not_middleware.rs:7:1
+   |
+ 7 | struct AnyGuard;
+   | ^^^^^^^^^^^^^^^
+   = note: implement `Middleware` for `AnyGuard`; a guard belongs in `use_guards`
+help: the trait `Middleware` is implemented for `Arc<M>`
+  --> $WORKSPACE/crates/common/src/middleware.rs
+   |
+   | impl<M: Middleware> Middleware for Arc<M> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `Arc<AnyGuard>` to implement `Middleware`
+note: required by a bound in `pravel_core::middleware::<impl ModuleBuilder>::apply`
+  --> $WORKSPACE/crates/core/src/middleware.rs
+   |
+   | impl ModuleBuilder {
+   |     /// Starts binding middleware (`consumer.apply(..)`). Nothing is bound until `for_routes` or `for_controller`.
+   |     pub fn apply<W: Middleware>(&mut self, middleware: W) -> MiddlewareBinding<'_> {
+   |                     ^^^^^^^^^^ required by this bound in `pravel_core::middleware::<impl ModuleBuilder>::apply`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)

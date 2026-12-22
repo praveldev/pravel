@@ -1,0 +1,25 @@
+error: use of deprecated method `routes::declare::_::__PravelHidden::__pravel_compare`: this block is in the body of a function, so it declares a new class and does not reach the `Dogs` of the module. Move it out of the function, or add `fn constructor();` when a new class is meant
+  --> tests/ui/ec_x7_function_body.rs:29:30
+   |
+28 |         #[injectable]
+   |         ------------- in this attribute macro expansion
+29 |         impl CanActivate for Dogs {
+   |                              ^^^^
+   |
+note: the lint level is defined here
+  --> tests/ui/ec_x7_function_body.rs:3:9
+   |
+ 3 | #![deny(warnings)]
+   |         ^^^^^^^^
+   = note: `#[deny(deprecated)]` implied by `#[deny(warnings)]`
+   = note: this error originates in the attribute macro `injectable` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: use of deprecated method `routes::declare::_::__PravelHidden::__pravel_compare`: this block is in the body of a function, so it declares a new class and does not reach the `Cats` of the module. Move it out of the function, or add `fn constructor();` when a new class is meant
+  --> tests/ui/ec_x7_function_body.rs:37:14
+   |
+36 |         #[controller]
+   |         ------------- in this attribute macro expansion
+37 |         impl Cats {}
+   |              ^^^^
+   |
+   = note: this error originates in the attribute macro `controller` (in Nightly builds, run with -Z macro-backtrace for more info)
