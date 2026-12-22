@@ -156,7 +156,7 @@ What a server needs for that:
 | CPU time for a request, light route | 32 µs | 46 µs | **26 µs** | 83 µs |
 | CPU time for a request, application with all of it at once | **56 µs** | 203 µs | 86 µs | 193 µs |
 
-Medians of 3 rounds of 2 seconds, on one Apple M1 Pro (8 cores, 32 GB) with Node.js 22, on 2026-12-22, on the code that became 0.1.0. These are measurements of the author: the two applications and the raw results are not in this repository yet, so nobody else has repeated them.
+Medians of 3 rounds of 2 seconds, on one Apple M1 Pro (8 cores, 32 GB) with Node.js 22, on 2026-12-22, shortly before version 0.1.0. An empty cell was not measured. Other programs ran on the machine at the time. These are measurements of the author: the two applications and the raw results are not in this repository yet, so nobody else has repeated them.
 
 How to read them:
 
@@ -168,7 +168,10 @@ How to read them:
 - The load generator ran on the same 8 cores as the server. The light routes of pravel all end near 118,000 requests per second with cores to spare, so this is probably the limit of the generator and not of pravel.
 - PostgreSQL, Redis and NATS ran in Docker on macOS, where each call crosses a virtual machine. An application that mostly waits for a database gains little.
 - The memory of 8 processes counts the pages they share more than once.
-- The two sides do not always do the same work below the application: they use different database drivers, Redis clients and queue protocols.
+- The two sides do not always do the same work below the application: they use different database drivers, Redis clients and queue protocols, and Express adds an `ETag` to each answer.
+- The first row of the extensions varied most: its rounds were between 71,617 and 91,766 for pravel. Its lead is larger than that.
+- Eight processes do not share memory, so each has a cache and rate limits of its own and an eighth of the connections to PostgreSQL. pravel has one of each.
+- The rate limit was measured with 10,000 clients. One client that sends very many requests was not measured.
 
 Compare figures from one run with each other, not with those of another machine.
 
