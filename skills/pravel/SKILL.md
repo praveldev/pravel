@@ -5,29 +5,29 @@ description: "Write, extend and debug server applications with Pravel, the Rust 
 
 # Pravel
 
-NestJS structure on Axum, wired at compile time. Names are those of NestJS in Rust spelling (`onModuleInit` is `on_module_init`). Needs Rust 1.100 or newer. Not on crates.io: every crate comes from `https://github.com/praveldev`.
+NestJS structure on Axum, wired at compile time. Names are those of NestJS in Rust spelling (`onModuleInit` is `on_module_init`). Needs Rust 1.100 or newer. Every crate is on crates.io, and all crates of pravel in one application have the same version.
 
 ## Start and grow a project
 
 ```bash
-cargo install --locked --git https://github.com/praveldev/pravel pravel-cli
+cargo install --locked pravel-cli
 pravel new my-app && cd my-app
 pravel generate module cats       # g mo; then: g co cats, g s cats. Registers what it creates
 pravel start --watch              # port 3000
 pravel test && pravel lint && pravel format
-pravel add pravel-cache           # an extension, from its own repository
+pravel add pravel-cache           # an extension, in the version of pravel
 pravel add serde --features derive
 ```
 
-By hand, in `Cargo.toml`. All crates of pravel in one application must come from the same source:
+By hand, in `Cargo.toml`. All crates of pravel in one application must come from the same source, crates.io or Git, and not from both:
 
 ```toml
 [dependencies]
-pravel = { git = "https://github.com/praveldev/pravel" }   # features: microservices, tls
+pravel = "0.1.0"   # features: microservices, tls
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
-pravel-testing = { git = "https://github.com/praveldev/pravel" }
+pravel-testing = "0.1.0"
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt"] }
 ```

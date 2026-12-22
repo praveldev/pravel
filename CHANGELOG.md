@@ -1,6 +1,6 @@
 # Changelog
 
-Pravel follows [Semantic Versioning](https://semver.org). Before 1.0, a new minor version may break code, and its entry says what to write instead. Every crate of this repository has the same version. Nothing has been published on crates.io yet.
+Pravel follows [Semantic Versioning](https://semver.org). Before 1.0, a new minor version may break code, and its entry says what to write instead. Every crate of this repository has the same version.
 
 ## 0.1.0
 

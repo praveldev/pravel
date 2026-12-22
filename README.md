@@ -1,4 +1,4 @@
-![Pravel.dev: structured server applications, checked by the Rust compiler](assets/banner.png)
+![Pravel.dev: structured server applications, checked by the Rust compiler](https://raw.githubusercontent.com/praveldev/pravel/main/assets/banner.png)
 
 # Pravel.dev
 
@@ -65,13 +65,13 @@ error[E0277]: this module does not provide `GreetingService`
 
 The same holds between modules. A provider belongs to its module, and others can use it only when the module exports it:
 
-![Two pictures of CatsModule, which imports DatabaseModule. On the left DatabaseModule exports Database, and the project builds. On the right it does not export it, and the compiler answers: DatabaseModule does not export Database.](assets/modules.png)
+![Two pictures of CatsModule, which imports DatabaseModule. On the left DatabaseModule exports Database, and the project builds. On the right it does not export it, and the compiler answers: DatabaseModule does not export Database.](https://raw.githubusercontent.com/praveldev/pravel/main/assets/modules.png)
 
 What happens to a request is fixed too, and it is the order of NestJS:
 
-![The path of a request: middleware, guards, interceptors, pipes, the handler, the interceptors in reverse order, the response. An error after the middleware goes to the nearest matching exception filter.](assets/pipeline.png)
+![The path of a request: middleware, guards, interceptors, pipes, the handler, the interceptors in reverse order, the response. An error after the middleware goes to the nearest matching exception filter.](https://raw.githubusercontent.com/praveldev/pravel/main/assets/pipeline.png)
 
-> **Status: in development and not ready for production.** Nothing is published on crates.io, and the version is 0.1.0. HTTP, the macros, configurable modules, custom decorators, middleware, versioning, event streams, request scope, microservices, `pravel-testing` and the CLI work. The counterparts of the NestJS packages are [repositories of their own](#extension-crates). The API may still change before 1.0: see the [changelog](CHANGELOG.md) and the [roadmap](#roadmap).
+> **Status: in development and not ready for production.** The version is 0.1.0. HTTP, the macros, configurable modules, custom decorators, middleware, versioning, event streams, request scope, microservices, `pravel-testing` and the CLI work. The counterparts of the NestJS packages are [repositories of their own](#extension-crates). The API may still change before 1.0: see the [changelog](CHANGELOG.md) and the [roadmap](#roadmap).
 
 ## Why I am building this
 
@@ -113,7 +113,7 @@ Rust takes longer to learn and to compile, and the NestJS ecosystem is far large
 
 The same application in both, with a guard that reads metadata, an interceptor, `ParseIntPipe`, a service and a small JSON answer. Both give the same answers, errors included. NestJS 12.7 runs on Express, on Fastify, and on Fastify with one process per core. The last one is the fair comparison, because pravel uses all cores in one process.
 
-![Four bar charts of Pravel and NestJS. Everything at once: 89,664 requests per second against 32,447 on 8 processes. Memory after that test: 34 MiB against 1,550. Light route: 118,889 against 107,874. One row from PostgreSQL: 12,128, where one Fastify process reaches 14,288.](assets/speed.png)
+![Four bar charts of Pravel and NestJS. Everything at once: 89,664 requests per second against 32,447 on 8 processes. Memory after that test: 34 MiB against 1,550. Light route: 118,889 against 107,874. One row from PostgreSQL: 12,128, where one Fastify process reaches 14,288.](https://raw.githubusercontent.com/praveldev/pravel/main/assets/speed.png)
 
 All the numbers of the charts are in the tables:
 
@@ -176,12 +176,12 @@ pravel stays small on purpose: at most 24,000 lines for the framework itself, so
 
 ## Try it
 
-pravel needs Rust 1.100 or newer and is not on crates.io yet.
+pravel needs Rust 1.100 or newer.
 
-Install the command from this repository. This is the only time you call Cargo yourself; after it you use the project through `pravel`, which runs Cargo underneath, so Rust and Cargo must stay installed:
+Install the command. This is the only time you call Cargo yourself; after it you use the project through `pravel`, which runs Cargo underneath, so Rust and Cargo must stay installed:
 
 ```bash
-cargo install --locked --git https://github.com/praveldev/pravel pravel-cli
+cargo install --locked pravel-cli
 pravel new my-app
 cd my-app
 pravel start
@@ -189,11 +189,11 @@ pravel start
 
 `pravel start --watch` restarts the application when a source file changes, `pravel test` runs the tests, `pravel lint` and `pravel format` check the code, and `pravel add` and `pravel remove` change the dependencies. `pravel <command> --help` lists every option. `pravel new` hides `Cargo.toml`, `Cargo.lock` and `target` in VS Code: `.vscode/settings.json` shows them again.
 
-To use it in a project that you made by hand, name this repository in `Cargo.toml`:
+To use it in a project that you made by hand, add it to `Cargo.toml`:
 
 ```toml
 [dependencies]
-pravel = { git = "https://github.com/praveldev/pravel" }
+pravel = "0.1.0"
 ```
 
 **Without macros.** Every macro has a hand-written form that uses the same public API, and both forms work together. To leave the macros out completely, add `default-features = false` to the `pravel` dependency.
@@ -268,7 +268,7 @@ matching exception filter:
 | `Transport.NATS` | [`pravel-transport-nats`](https://github.com/praveldev/transport-nats) | Messages over NATS |
 | `@nestjs/websockets` | [`pravel-websockets`](https://github.com/praveldev/websockets) | Gateways |
 
-Each crate has its own repository and its own releases, outside the core. None is on crates.io yet. What needs a server has been tested with Redis 8, NATS 2 and PostgreSQL 17, on one machine. `pravel-orm` has never been run against MySQL. The README of each repository says what its crate does not do.
+Each crate has its own repository, outside the core, and the version of the pravel it belongs to. What needs a server has been tested with Redis 8, NATS 2 and PostgreSQL 17, on one machine. `pravel-orm` has never been run against MySQL. The README of each repository says what its crate does not do.
 
 ## What the compiler checks
 
@@ -351,7 +351,7 @@ These do not exist, and will not, because they hide wiring from the compiler or 
 
 | Version | Outcome | State |
 |---|---|---|
-| 0.1.0 | Everything in [Standard features](#standard-features): modules, the request pipeline, macros with tests for their compile errors, microservices over TCP, `pravel-testing` and the CLI. With it, the 16 [extension crates](#extension-crates) | Built. Not published on crates.io |
+| 0.1.0 | Everything in [Standard features](#standard-features): modules, the request pipeline, macros with tests for their compile errors, microservices over TCP, `pravel-testing` and the CLI. With it, the 16 [extension crates](#extension-crates) | Released |
 | 0.x | What real applications show to be missing or wrong. A minor version may break code; the [changelog](CHANGELOG.md) says how to change it | Next |
 | 1.0 | Stable API | Only once a real application runs well on pravel and the API has been stable across several 0.x releases |
 

@@ -295,7 +295,8 @@ fn new_application(
         PravelSource::Version => {
             writeln!(
                 out,
-                "pravel is not on crates.io yet; pass `--pravel <dir>` with a copy of the repository"
+                "uses pravel {} from crates.io",
+                env!("CARGO_PKG_VERSION")
             )
             .ok();
         }
