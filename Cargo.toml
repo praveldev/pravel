@@ -33,7 +33,7 @@ quote = "1"
 serde = "1"
 serde_json = "1"
 serde_urlencoded = "0.7"
-syn = { version = "2", features = ["full"] }
+syn = { version = "3", features = ["full"] }
 tokio = "1.55"
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 tower = "0.5.3"
