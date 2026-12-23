@@ -9,11 +9,12 @@ use std::{
 };
 
 use crate::{
+    app,
     cargo::{Cargo, exit_code},
     commands::Failure,
     empty_class::{self, Finding},
     process::{GRACE, Running, describe},
-    project::{Origin, Package, Project},
+    project::{Origin, Package, Project, TAURI_CONFIG},
     signals,
     task::{Parsed, Task, Verb, is_pravel},
     watch::{Looker, POLL, Watcher},
@@ -43,7 +44,11 @@ pub fn command(
     let result = match verb {
         Verb::Lint => lint(&task, &cargo, cwd, err),
         Verb::Format => cargo.replace_by(&task.cargo_args(None, None), cwd),
-        Verb::Add => add(&task, &cargo, cwd, err),
+        Verb::Add => match app::requested(&task) {
+            Ok(true) => app::add(&task, &cargo, cwd, out),
+            Ok(false) => add(&task, &cargo, cwd, err),
+            Err(message) => Err(message),
+        },
         _ => with_project(&task, &cargo, cwd, out, err),
     };
     out.flush().ok();
@@ -62,7 +67,32 @@ fn with_project(
     // `remove` needs no dependency graph, which may be broken: the packages of the workspace are enough.
     let graph = task.verb != Verb::Remove;
     let project = Project::parse(&cargo.metadata(cwd, graph)?)?;
+    if let Some(target) = task.target()
+        && project.find(target).is_none()
+    {
+        return app::build_target(target, task, cargo, &project, cwd, out, err);
+    }
+    if let Some(extra) = &task.second {
+        return Err(format!("unexpected argument `{extra}`"));
+    }
     let package = project.select(task.app.as_deref(), cwd, task.verb == Verb::Start)?;
+    if task.verb == Verb::Start && package.is_app() && package.window_config().dev_url {
+        // The tool of Tauri starts the server of the page and watches the files itself.
+        app::check_tool(cargo, &package.dir)?;
+        warn_about_empty_classes(&project, package, err);
+        return cargo.replace_by(&app::dev_args(task), &package.dir);
+    }
+    if task.verb == Verb::Build
+        && task.release
+        && package.is_app()
+        && package.window_config().dev_url
+    {
+        writeln!(
+            err,
+            "warning: `build.devUrl` is set, so this program would load its page from that address. For a program to hand out, run `pravel build desktop`"
+        )
+        .ok();
+    }
     let bin = match task.verb {
         Verb::Start => Some(Project::binary(package, task.bin.as_deref())?),
         _ => None,
@@ -90,7 +120,7 @@ fn empty_classes(project: &Project, package: &Package) -> Vec<Finding> {
 }
 
 /// Prints a warning for each block that declares an empty class which nothing names (rule CR10). The command goes on.
-fn warn_about_empty_classes(project: &Project, package: &Package, err: &mut dyn Write) {
+pub(crate) fn warn_about_empty_classes(project: &Project, package: &Package, err: &mut dyn Write) {
     for finding in empty_classes(project, package) {
         write!(err, "{}", finding.report(&project.root, "warning")).ok();
     }
@@ -207,7 +237,7 @@ const FRAMEWORK: [&str; 8] = [
 /// Returns the arguments that make Cargo take the package `name` from Git, for a project whose `pravel` comes from
 /// `url` at `reference`: the same repository for the framework, and the repository of the crate for an extension, which
 /// is named after its folder.
-fn git_args(name: &str, url: &str, reference: &[String]) -> Vec<String> {
+pub(crate) fn git_args(name: &str, url: &str, reference: &[String]) -> Vec<String> {
     if FRAMEWORK.contains(&name) {
         let source = ["--git".to_owned(), url.to_owned()];
         return source
@@ -222,7 +252,7 @@ fn git_args(name: &str, url: &str, reference: &[String]) -> Vec<String> {
 
 /// Finds the folder of the package `name` next to the one of `pravel` in a copy of the repository: in `crates` or in
 /// `extensions`.
-fn sibling(pravel: &Path, name: &str) -> Option<PathBuf> {
+pub(crate) fn sibling(pravel: &Path, name: &str) -> Option<PathBuf> {
     let crates = pravel.parent()?;
     let repository = crates.parent()?;
     let folder = folder(name);
@@ -408,6 +438,29 @@ impl Watching<'_> {
             .unwrap_or_default()
     }
 
+    /// Returns what else to watch for an application with a window (rule AP-C3): the folder of the page, the
+    /// configuration, and the folders of capabilities and permissions.
+    fn assets(&self) -> Vec<PathBuf> {
+        let Some(package) = self
+            .project
+            .find(&self.name)
+            .filter(|package| package.is_app())
+        else {
+            return Vec::new();
+        };
+        let mut assets: Vec<PathBuf> = ["capabilities", "permissions", TAURI_CONFIG]
+            .iter()
+            .map(|name| package.dir.join(name))
+            .collect();
+        assets.extend(
+            package
+                .window_config()
+                .frontend
+                .filter(|path| path.is_dir()),
+        );
+        assets
+    }
+
     /// Returns the manifest and the lock file of the workspace.
     fn files(&self) -> Vec<PathBuf> {
         vec![
@@ -455,6 +508,7 @@ impl Watching<'_> {
     fn run(mut self, out: &mut dyn Write, err: &mut dyn Write) -> Result<u8, String> {
         signals::install()?;
         let mut looker = Looker::new(self.folders(), self.files());
+        looker.set_assets(self.assets());
         let mut watcher = Watcher::new(looker.look());
         writeln!(out, "pravel: watching {} for changes", self.name).ok();
         let mut running: Option<Running> = None;
@@ -551,9 +605,11 @@ impl Watching<'_> {
                 )
                 .ok();
             }
-            if changed.iter().any(|path| is_manifest(path)) {
+            let configured = changed.iter().any(|path| path.ends_with(TAURI_CONFIG));
+            if configured || changed.iter().any(|path| is_manifest(path)) {
                 self.reload(err);
                 looker.set_folders(self.folders());
+                looker.set_assets(self.assets());
                 watcher.reset(looker.look());
             }
         }

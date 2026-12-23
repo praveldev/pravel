@@ -10,7 +10,7 @@ use std::{
 #[derive(Debug, Default)]
 pub struct Plan {
     /// New files and their content.
-    creates: Vec<(PathBuf, String)>,
+    creates: Vec<(PathBuf, Vec<u8>)>,
     /// Existing files and their new content.
     edits: Vec<(PathBuf, String)>,
     /// Things the user has to do by hand, printed after the command ran.
@@ -18,9 +18,9 @@ pub struct Plan {
 }
 
 impl Plan {
-    /// Plans a new file.
-    pub fn create(&mut self, path: impl Into<PathBuf>, content: String) {
-        self.creates.push((path.into(), content));
+    /// Plans a new file, of text or of bytes.
+    pub fn create(&mut self, path: impl Into<PathBuf>, content: impl Into<Vec<u8>>) {
+        self.creates.push((path.into(), content.into()));
     }
 
     /// Plans the new content of an existing file.
@@ -34,7 +34,7 @@ impl Plan {
     }
 
     /// The files to create.
-    pub fn creates(&self) -> &[(PathBuf, String)] {
+    pub fn creates(&self) -> &[(PathBuf, Vec<u8>)] {
         &self.creates
     }
 
@@ -50,8 +50,8 @@ impl Plan {
 
     /// Writes everything below `root`. Fails without writing when a file to create exists. New files are opened
     /// with `create_new`, then the edited files are replaced through a temporary file. When a step fails, what was
-    /// done so far is undone.
-    pub fn apply(&self, root: &Path) -> Result<(), String> {
+    /// done so far is undone. Returns what was done, which a caller can still undo.
+    pub fn apply(&self, root: &Path) -> Result<Done, String> {
         for (path, _) in &self.creates {
             if root.join(path).symlink_metadata().is_ok() {
                 return Err(format!(
@@ -72,11 +72,13 @@ impl Plan {
             originals.push((full, bytes));
         }
         let mut done = Done::default();
-        let result = self.write_all(root, &originals, &mut done);
-        if result.is_err() {
-            done.undo();
+        match self.write_all(root, &originals, &mut done) {
+            Ok(()) => Ok(done),
+            Err(error) => {
+                done.undo();
+                Err(error)
+            }
         }
-        result
     }
 
     /// Creates the folders and files, then replaces the edited files, recording each step in `done`.
@@ -112,7 +114,7 @@ impl Plan {
                 .open(&full)
                 .map_err(|error| format!("cannot create `{}`: {error}", shown(path)))?;
             done.files.push(full);
-            file.write_all(content.as_bytes())
+            file.write_all(content)
                 .map_err(|error| format!("cannot write `{}`: {error}", shown(path)))?;
         }
         for ((path, content), (full, original)) in self.edits.iter().zip(originals) {
@@ -125,8 +127,8 @@ impl Plan {
 }
 
 /// What `apply` has done so far, to undo it.
-#[derive(Default)]
-struct Done {
+#[derive(Debug, Default)]
+pub struct Done {
     /// Folders created, outermost first.
     folders: Vec<PathBuf>,
     /// Files created.
@@ -137,7 +139,7 @@ struct Done {
 
 impl Done {
     /// Puts everything back as it was. Errors are ignored: there is nobody left to tell.
-    fn undo(self) {
+    pub fn undo(self) {
         for (path, original) in self.edited {
             replace(&path, &original).ok();
         }

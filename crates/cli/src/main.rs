@@ -2,11 +2,14 @@
 //! and starts, builds and tests a project through Cargo. It opens no connection and never overwrites a file (see
 //! the design notes).
 
+mod app;
+mod app_templates;
 mod blocks;
 mod cargo;
 mod commands;
 mod edit;
 mod empty_class;
+mod manifest;
 mod names;
 mod plan;
 mod process;

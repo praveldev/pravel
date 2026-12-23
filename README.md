@@ -190,7 +190,7 @@ cd my-app
 pravel start
 ```
 
-`pravel start --watch` restarts the application when a source file changes, `pravel test` runs the tests, `pravel lint` and `pravel format` check the code, and `pravel add` and `pravel remove` change the dependencies. `pravel <command> --help` lists every option. `pravel new` hides `Cargo.toml`, `Cargo.lock` and `target` in VS Code: `.vscode/settings.json` shows them again.
+`pravel start --watch` restarts the application when a source file changes, `pravel test` runs the tests, `pravel lint` and `pravel format` check the code, and `pravel add` and `pravel remove` change the dependencies. `pravel add app` puts the application into a desktop window (`pravel-app`), and `pravel build desktop` makes its installers. `pravel <command> --help` lists every option. `pravel new` hides `Cargo.toml`, `Cargo.lock` and `target` in VS Code: `.vscode/settings.json` shows them again.
 
 To use it in a project that you made by hand, add it to `Cargo.toml`:
 
@@ -270,6 +270,7 @@ matching exception filter:
 | `Transport.REDIS` | [`pravel-transport-redis`](https://github.com/praveldev/transport-redis) | Messages over Redis Pub/Sub |
 | `Transport.NATS` | [`pravel-transport-nats`](https://github.com/praveldev/transport-nats) | Messages over NATS |
 | `@nestjs/websockets` | [`pravel-websockets`](https://github.com/praveldev/websockets) | Gateways |
+| none (Electron) | `pravel-app`, not yet on crates.io | A desktop window on Tauri; tried on Linux only |
 
 Each crate has its own repository, outside the core, and the version of the pravel it belongs to. What needs a server has been tested with Redis 8, NATS 2 and PostgreSQL 17, on one machine. `pravel-orm` has never been run against MySQL. The README of each repository says what its crate does not do.
 

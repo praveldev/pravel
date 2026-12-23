@@ -25,10 +25,12 @@ Usage:
   pravel generate service <name>        alias: g s
   pravel start [app]                    build and run (cargo run); --watch restarts on changes
   pravel build [app]                    build (cargo build)
+  pravel build desktop [app]            installers of an application with a window (cargo tauri build)
   pravel test [app]                     run the tests (cargo test)
   pravel lint                           clippy on the workspace, warnings are errors
   pravel format [--check]               rustfmt on the workspace
   pravel add <package>...               add dependencies (cargo add)
+  pravel add app                        put the application into a desktop window (pravel-app)
   pravel remove <package>...            remove dependencies (cargo remove)
   pravel <command> --help               options of a command
   pravel --help | --version
@@ -338,7 +340,7 @@ fn check_empty_target(target: &Path, package: &str) -> Result<(), String> {
 }
 
 /// One change to a source file, as it is applied and as it is told to the user when it cannot be applied.
-enum Step {
+pub(crate) enum Step {
     /// A `use` or `mod` line.
     Item(String),
     /// An entry in the list `key` of the `#[module]`.
@@ -370,7 +372,7 @@ impl Step {
 
 /// Plans the steps for one existing file below `root`. All of them are applied in memory; when one fails the file is
 /// left alone and a note lists what to add (rule CG4). Returns whether the file is now as wanted.
-fn plan_edit(plan: &mut Plan, root: &Path, file: &str, steps: &[Step]) -> bool {
+pub(crate) fn plan_edit(plan: &mut Plan, root: &Path, file: &str, steps: &[Step]) -> bool {
     let attempt = fs::read_to_string(root.join(file))
         .map_err(|error| match error.kind() {
             std::io::ErrorKind::NotFound => "does not exist".to_owned(),
@@ -406,7 +408,7 @@ fn plan_edit(plan: &mut Plan, root: &Path, file: &str, steps: &[Step]) -> bool {
 
 /// Like [`plan_edit`], for a file that only works when `needs` was edited: when it was not, the file is left alone
 /// and the note says so.
-fn plan_dependent_edit(
+pub(crate) fn plan_dependent_edit(
     plan: &mut Plan,
     root: &Path,
     file: &str,
@@ -432,7 +434,7 @@ fn plan_dependent_edit(
 /// `import`, the path of the `use` that the command adds (rule CG6): the new `use` would clash with it, or the entry
 /// would name another class, and the project would not do what the command says. A file that is missing or unreadable
 /// is left to [`plan_edit`], which says what to add.
-fn refuse_clash(
+pub(crate) fn refuse_clash(
     cwd: &Path,
     file: &str,
     class: &str,

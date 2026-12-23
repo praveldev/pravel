@@ -2,6 +2,15 @@
 
 Pravel follows [Semantic Versioning](https://semver.org). Before 1.0, a new minor version may break code, and its entry says what to write instead. Every crate of this repository has the same version.
 
+## Unreleased
+
+`pravel-cli` knows applications in a desktop window, with the extension `pravel-app` (not yet on crates.io).
+
+- `pravel add app` adds `pravel-app` and writes the files of a Tauri window. It overwrites no file of yours.
+- `pravel build desktop` makes installers with `cargo tauri build`, which needs `cargo install tauri-cli --version "^2" --locked`.
+- `pravel start` runs `cargo tauri dev` when `tauri.conf.json` sets `build.devUrl`, and `--watch` also watches the page and the configuration of the window.
+- `pravel lint` finds a `#[commands]` block whose class nothing names, as it does for controllers.
+
 ## 0.1.0
 
 The first version.

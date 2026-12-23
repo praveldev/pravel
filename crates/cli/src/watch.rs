@@ -106,6 +106,27 @@ fn note(path: &Path, cache: &Snapshot, found: &mut Snapshot) {
     found.insert(path.to_path_buf(), Entry { time, len, hash });
 }
 
+/// Records `path`: a file, or every file below a folder except hidden entries, `target` and `node_modules`.
+fn collect_asset(path: &Path, cache: &Snapshot, found: &mut Snapshot) {
+    if path.is_file() {
+        note(path, cache, found);
+        return;
+    }
+    let Ok(entries) = fs::read_dir(path) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let skipped = name.starts_with('.') || name == "target" || name == "node_modules";
+        // A link to a folder is not followed, so that a loop of links ends.
+        let linked_folder =
+            entry.file_type().is_ok_and(|kind| kind.is_symlink()) && entry.path().is_dir();
+        if !skipped && !linked_folder {
+            collect_asset(&entry.path(), cache, found);
+        }
+    }
+}
+
 /// Looks at the files of a project, remembering the last look so that only files whose time changed are read again.
 #[derive(Debug)]
 pub struct Looker {
@@ -113,6 +134,8 @@ pub struct Looker {
     folders: Vec<PathBuf>,
     /// The manifest and the lock file of the workspace.
     files: Vec<PathBuf>,
+    /// Files and folders watched whatever their names are: the page and the configuration of a window.
+    assets: Vec<PathBuf>,
     /// What the last look found.
     last: Snapshot,
 }
@@ -123,6 +146,7 @@ impl Looker {
         Self {
             folders,
             files,
+            assets: Vec::new(),
             last: Snapshot::new(),
         }
     }
@@ -132,11 +156,19 @@ impl Looker {
         self.folders = folders;
     }
 
+    /// Watches these files and folders too, with every file in them; one that does not exist is watched once it does.
+    pub fn set_assets(&mut self, assets: Vec<PathBuf>) {
+        self.assets = assets;
+    }
+
     /// Looks at the files now.
     pub fn look(&mut self) -> Snapshot {
         let mut found = Snapshot::new();
         for folder in &self.folders {
             collect(folder, false, true, &self.last, &mut found);
+        }
+        for asset in &self.assets {
+            collect_asset(asset, &self.last, &mut found);
         }
         for file in &self.files {
             note(file, &self.last, &mut found);

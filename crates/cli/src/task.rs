@@ -80,8 +80,8 @@ impl Verb {
 const START_HELP: &str = "\
 Usage: pravel start [app] [options] [-- <arguments of the application>]
 
-Builds the application and runs it (cargo run). [app] is a package of the workspace; without it, the package of the
-current folder. It warns about a block that declares an empty class which nothing names (see `pravel lint`).
+Builds the application and runs it (cargo run; cargo tauri dev for an application whose tauri.conf.json sets
+build.devUrl). [app] is a package of the workspace; without it, the package of the current folder. It warns about a block that declares an empty class which nothing names (see `pravel lint`).
 
 Options:
   -w, --watch            build again and restart the application when a source file changes
@@ -97,6 +97,10 @@ Usage: pravel build [app] [options]
 
 Builds a package (cargo build). [app] is a package of the workspace; without it, the package of the current folder.
 It warns about a block that declares an empty class which nothing names (see `pravel lint`).
+
+`pravel build desktop [app]` makes a release build with installers of an application with a window
+(cargo tauri build, which needs `cargo install tauri-cli`). What follows `--` goes to that tool. A package named
+`desktop` wins over the target.
 
 Options:
   -w, --watch            build again when a source file changes
@@ -124,8 +128,8 @@ const LINT_HELP: &str = "\
 Usage: pravel lint
 
 Runs clippy on every package and target of the workspace, with warnings as errors
-(cargo clippy --workspace --all-targets -- -D warnings). It also fails for an `#[injectable]`, `#[controller]` or
-`#[gateway]` block that declares an empty class which nothing in the workspace names: a mistyped class name or a missing
+(cargo clippy --workspace --all-targets -- -D warnings). It also fails for an `#[injectable]`, `#[controller]`,
+`#[gateway]` or `#[commands]` block that declares an empty class which nothing in the workspace names: a mistyped class name or a missing
 `use`. Write `fn constructor();` in the block when an empty class is meant.
 
 Options:
@@ -147,7 +151,8 @@ Options:
 const ADD_HELP: &str = "\
 Usage: pravel add <package>... [options]
 
-Adds dependencies to the package of the current folder (cargo add). A package can have a version (serde@1). The
+Adds dependencies to the package of the current folder (cargo add). `pravel add app` puts the application into a
+desktop window: it adds pravel-app and writes the files of the window, and overwrites none. A package can have a version (serde@1). The
 packages of pravel (pravel-websockets, ...) come from where the `pravel` dependency of the project comes from: their
 repositories on GitHub, a folder next to it, or the same version.
 
@@ -228,6 +233,8 @@ pub struct Task {
     pub verb: Verb,
     /// The package to act on, from `[app]` or `--package`.
     pub app: Option<String>,
+    /// The package of `build desktop` or `build mobile`, when `app` holds the target.
+    pub second: Option<String>,
     /// Whether to repeat the work when a file changes.
     pub watch: bool,
     /// Whether to build with optimizations.
@@ -261,6 +268,7 @@ impl Task {
         Self {
             verb,
             app: None,
+            second: None,
             watch: false,
             release: false,
             bin: None,
@@ -320,6 +328,9 @@ impl Task {
                     ));
                 }
                 _ if verb.takes_app() && task.app.is_none() => task.app = Some(argument.to_owned()),
+                _ if task.second.is_none() && task.target().is_some() => {
+                    task.second = Some(argument.to_owned())
+                }
                 _ if verb.takes_dependencies() => task.dependencies.push(argument.to_owned()),
                 _ => return Err(format!("unexpected argument `{argument}`")),
             }
@@ -328,6 +339,13 @@ impl Task {
             return Err(format!("`{}` needs the name of a package", verb.name()));
         }
         Ok(Parsed::Task(Box::new(task)))
+    }
+
+    /// Returns `desktop` or `mobile` when the command is `build` and its first name is one of these targets.
+    pub fn target(&self) -> Option<&str> {
+        self.app
+            .as_deref()
+            .filter(|word| self.verb == Verb::Build && matches!(*word, "desktop" | "mobile"))
     }
 
     /// Tells whether `add` has to know where `pravel` comes from: a package of pravel is named without a version or a

@@ -17,6 +17,8 @@ pravel start --watch              # port 3000
 pravel test && pravel lint && pravel format
 pravel add pravel-cache           # an extension, in the version of pravel
 pravel add serde --features derive
+pravel add app                    # a desktop window on Tauri (pravel-app)
+pravel build desktop              # its installers; needs cargo install tauri-cli
 ```
 
 By hand, in `Cargo.toml`. All crates of pravel in one application must come from the same source, crates.io or Git, and not from both:
@@ -229,6 +231,7 @@ Each is `pravel add pravel-<name>`, and has its own skill in `skills/pravel-<nam
 | Calls to other services | `http-client` |
 | Health checks | `terminus` |
 | WebSockets | `websockets` |
+| Desktop window (not on crates.io yet; tried on Linux) | `app`, added with `pravel add app` |
 | Messages over Redis or NATS | `transport-redis`, `transport-nats` |
 
 Complete applications for most topics are in `examples/` of the repository of pravel.

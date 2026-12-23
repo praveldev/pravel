@@ -20,12 +20,13 @@ use serde_json::json;
 
 /// The stand-in for Cargo. It logs its arguments; `metadata` prints a file, `build` exits with the code in
 /// `build-exit`, `run` is an application that notes its end when it is asked to stop (when the file `serve` exists, else
-/// it ends at once), and the rest exits with `code`.
+/// it ends at once), `tauri` is passed to `cargo-tauri` on `PATH` as Cargo does, and the rest exits with `code`.
 const STAND_IN: &str = r#"#!/bin/sh
 D="$FAKE_DIR"
 echo "$*" >> "$D/log"
 echo "$(pwd) target=$CARGO_TARGET_DIR" >> "$D/where"
 case "$1" in
+tauri) exec cargo-tauri "$@" ;;
 metadata) cat "$D/metadata.json" ;;
 build|test)
   echo "$1 $$" >> "$D/calls"
@@ -108,6 +109,9 @@ impl Fixture {
             .env("CARGO", self.dir.join("cargo"))
             .env("FAKE_DIR", &self.dir);
         command.env("CARGO_TARGET_DIR", self.dir.join("elsewhere"));
+        // The folder comes first, so that a `cargo-tauri` of a test is found and no other one is.
+        let path = format!("{}:/usr/bin:/bin", self.dir.display());
+        command.env("PATH", path);
         command
     }
 
@@ -640,4 +644,229 @@ fn cr6_i_what_the_build_writes_is_no_change() {
     thread::sleep(Duration::from_secs(3));
     assert_eq!(fixture.calls("build"), 2);
     assert!(!fixture.dir.join("pid-3").exists());
+}
+
+/// The `tauri.conf.json` of an application whose page is the folder `ui`.
+const CONFIG: &str = r#"{"build": {"frontendDist": "ui"}}"#;
+
+impl Fixture {
+    /// Makes `app` an application with a window, with `config` as its `tauri.conf.json`.
+    fn window(&self, config: &str) {
+        self.metadata(json!([
+            {"name": "lib", "path": self.dir.join("lib")},
+            {"name": "pravel-app"},
+        ]));
+        fs::create_dir_all(self.dir.join("app/ui")).unwrap();
+        fs::write(self.dir.join("app/ui/index.html"), "<p>1</p>").unwrap();
+        fs::write(self.dir.join("app/tauri.conf.json"), config).unwrap();
+    }
+
+    /// Puts a stand-in for the tool of Tauri on `PATH`, which says it has the version `version`.
+    fn tool(&self, version: &str) {
+        let script =
+            format!("#!/bin/sh\n[ \"$2\" = --version ] && echo 'tauri-cli {version}'\nexit 0\n");
+        let program = self.dir.join("cargo-tauri");
+        fs::write(&program, script).unwrap();
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    /// Runs `pravel` to its end and returns its exit code, standard output and standard error.
+    fn output(&self, args: &[&str]) -> (i32, String, String) {
+        let output = self.pravel(args).output().unwrap();
+        (
+            output.status.code().unwrap(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    }
+}
+
+/// AP-C1, C2: an application starts with `cargo run`, with or without a configuration, and needs no other tool;
+/// with `build.devUrl` it starts with `cargo tauri dev` in the folder of the package.
+#[test]
+fn ap_c2_start_of_an_application() {
+    let fixture = Fixture::new("app-start");
+    fixture.window(CONFIG);
+    assert_eq!(fixture.run(&["start"]).0, 0);
+    assert_eq!(fixture.log().last().unwrap(), "run -p app --bin app");
+    fs::remove_file(fixture.dir.join("app/tauri.conf.json")).unwrap();
+    assert_eq!(fixture.run(&["start"]).0, 0);
+    assert_eq!(fixture.log().last().unwrap(), "run -p app --bin app");
+
+    fixture.window(r#"{"build": {"devUrl": "http://localhost:1420"}}"#);
+    fixture.tool("2.13.1");
+    let (code, stderr) = fixture.run(&["start", "--release", "--", "--port", "1"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert_eq!(
+        fixture.log().last().unwrap(),
+        "tauri dev --release -- -- --port 1"
+    );
+}
+
+/// AP-C4, C5: `build desktop` runs the tool of Tauri in the folder of the package, passes on what follows `--` and
+/// says where the installers are; `build` without a target stays `cargo build`.
+#[test]
+fn ap_c4_build_desktop() {
+    let fixture = Fixture::new("app-build");
+    fixture.window(CONFIG);
+    fixture.tool("2.13.1");
+    let (code, stdout, stderr) = fixture.output(&["build", "desktop", "-F", "x", "--", "--debug"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert_eq!(
+        fixture.log().last().unwrap(),
+        "tauri build --features x --debug"
+    );
+    let folder = fixture.dir.join("target/debug/bundle");
+    assert_eq!(
+        stdout,
+        format!("pravel: the installers are in {}\n", folder.display())
+    );
+    let ran = fs::read_to_string(fixture.dir.join("where")).unwrap();
+    let app = fixture.dir.join("app").canonicalize().unwrap();
+    assert!(
+        ran.lines()
+            .last()
+            .unwrap()
+            .starts_with(app.to_str().unwrap()),
+        "{ran}"
+    );
+    let (code, stderr) = fixture.run(&["build", "desktop", "app"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert_eq!(fixture.log().last().unwrap(), "tauri build");
+    assert_eq!(fixture.run(&["build"]).0, 0);
+    assert_eq!(fixture.log().last().unwrap(), "build -p app");
+    let (code, stderr) = fixture.run(&["build", "desktop", "--watch"]);
+    assert_eq!(
+        (code, stderr.as_str()),
+        (1, "error: `pravel build desktop` does not take `--watch`\n")
+    );
+}
+
+/// AP-C1, C4, C6: without `tauri.conf.json` there is nothing to build; a package named `desktop` wins over the
+/// target; `mobile` is not there yet.
+#[test]
+fn ap_c4_targets_and_packages() {
+    let fixture = Fixture::new("app-targets");
+    let (code, stderr) = fixture.run(&["build", "desktop"]);
+    assert_eq!(
+        (code, stderr.as_str()),
+        (
+            1,
+            "error: no `tauri.conf.json` in app: run `pravel add app`\n"
+        )
+    );
+    let (code, stderr) = fixture.run(&["build", "mobile"]);
+    assert_eq!(
+        (code, stderr.as_str()),
+        (1, "error: the target `mobile` is not available yet\n")
+    );
+    let metadata = fs::read_to_string(fixture.dir.join("metadata.json")).unwrap();
+    fs::write(
+        fixture.dir.join("metadata.json"),
+        metadata.replace("extra", "desktop"),
+    )
+    .unwrap();
+    assert_eq!(fixture.run(&["build", "desktop"]).0, 0);
+    assert_eq!(fixture.log().last().unwrap(), "build -p desktop");
+    let (code, stderr) = fixture.run(&["build", "desktop", "app"]);
+    assert_eq!(
+        (code, stderr.as_str()),
+        (1, "error: unexpected argument `app`\n")
+    );
+}
+
+/// AP-C7: a missing tool of Tauri, or one that is not version 2, is told with the line that installs it, and nothing
+/// is built.
+#[test]
+fn ap_c7_the_tool_of_tauri() {
+    let fixture = Fixture::new("app-tool");
+    fixture.window(r#"{"build": {"devUrl": "http://localhost:1420"}}"#);
+    let expected = "error: this needs the tool of Tauri 2: cargo install tauri-cli --version \"^2\" --locked\n";
+    for version in [None, Some("1.6.0")] {
+        if let Some(version) = version {
+            fixture.tool(version);
+        }
+        for args in [&["build", "desktop"][..], &["start"]] {
+            let (code, stderr) = fixture.run(args);
+            assert_eq!(
+                (code, stderr.as_str()),
+                (1, expected),
+                "{version:?} {args:?}"
+            );
+        }
+    }
+    assert!(!fixture.log().iter().any(|line| line == "tauri build"));
+}
+
+/// AP-C3: a change of the page, of the configuration or of a capability restarts an application.
+#[test]
+fn ap_c3_the_page_is_watched() {
+    let mut fixture = Fixture::new("app-watch");
+    fixture.window(CONFIG);
+    fixture.spawn(&["start", "--watch"]);
+    fixture.wait_for("pid-1");
+    fixture.touch("app/ui/index.html", "<p>second</p>");
+    fixture.wait_for("pid-2");
+    fixture.touch(
+        "app/tauri.conf.json",
+        r#"{"build": {"frontendDist": "page"}}"#,
+    );
+    fixture.wait_for("pid-3");
+    fs::create_dir_all(fixture.dir.join("app/capabilities")).unwrap();
+    fixture.touch("app/capabilities/default.json", "{}");
+    fixture.wait_for("pid-4");
+}
+
+/// AP 6.1: the dependency names the version or the repository `pravel` comes from.
+#[test]
+fn ap_add_names_the_source_of_pravel() {
+    let cases = [
+        (
+            "registry",
+            json!([{"name": "pravel"}]),
+            "pravel-app = { version = \"=0.6.0\", default-features = false }",
+        ),
+        (
+            "git",
+            json!([{"name": "pravel", "source": "git+https://github.com/praveldev/pravel?branch=next"}]),
+            "pravel-app = { git = \"https://github.com/praveldev/app\", default-features = false }",
+        ),
+    ];
+    for (label, dependencies, expected) in cases {
+        let fixture = Fixture::new(&format!("app-{label}"));
+        fixture.metadata(dependencies);
+        let text = fs::read_to_string(fixture.dir.join("metadata.json")).unwrap();
+        let mut metadata: serde_json::Value = serde_json::from_str(&text).unwrap();
+        metadata["packages"].as_array_mut().unwrap().push(json!({
+            "name": "pravel", "version": "0.6.0", "source": "registry+x",
+        }));
+        fs::write(fixture.dir.join("metadata.json"), metadata.to_string()).unwrap();
+        fs::write(
+            fixture.dir.join("app/Cargo.toml"),
+            "[package]\nname = \"app\"\n",
+        )
+        .unwrap();
+        let (code, stderr) = fixture.run(&["add", "app"]);
+        assert_eq!(code, 0, "{stderr}");
+        let manifest = fs::read_to_string(fixture.dir.join("app/Cargo.toml")).unwrap();
+        assert!(manifest.contains(expected), "{manifest}");
+    }
+}
+
+/// AP-C5: a release build of an application with `build.devUrl` warns that the program would load the page from there.
+#[test]
+fn ap_c5_release_with_a_dev_url() {
+    let fixture = Fixture::new("app-release");
+    fixture.window(r#"{"build": {"devUrl": "http://localhost:1420"}}"#);
+    let (code, stderr) = fixture.run(&["build", "--release"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(
+        stderr.starts_with("warning: `build.devUrl` is set")
+            && stderr.contains("pravel build desktop"),
+        "{stderr}"
+    );
+    assert_eq!(fixture.log().last().unwrap(), "build -p app --release");
+    assert_eq!(fixture.run(&["build"]), (0, String::new()));
+    fixture.window(CONFIG);
+    assert_eq!(fixture.run(&["build", "--release"]), (0, String::new()));
 }

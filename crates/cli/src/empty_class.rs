@@ -299,6 +299,20 @@ mod tests {
             .collect()
     }
 
+    /// `#[commands]` declares a class as `#[controller]` does, and a mistake in its name is found.
+    #[test]
+    fn a_commands_block_that_nothing_names() {
+        let block = "use pravel_app::commands;\n\n#[commands(\"a\")]\nimpl UserzCommands {\n    #[command(\"b\")]\n    pub fn b() {}\n}\n";
+        let work = Work::new(
+            "commands",
+            &[("app", app_with(&[("src/users_service.rs", block)]))],
+        );
+        assert_eq!(
+            work.find(None),
+            ["app/src/users_service.rs:4:6 UserzCommands"]
+        );
+    }
+
     /// The files of an application: a library with `pub mod`, as `pravel new` lays it out, and a `main.rs`.
     const APP: [(&str, &str); 4] = [
         (

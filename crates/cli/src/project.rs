@@ -24,6 +24,8 @@ pub struct Target {
 pub struct Package {
     /// The name in `Cargo.toml`.
     pub name: String,
+    /// The version in `Cargo.toml`.
+    pub version: String,
     /// The folder of `Cargo.toml`.
     pub dir: PathBuf,
     /// The names of its binaries.
@@ -42,6 +44,43 @@ pub struct Package {
     pub dependencies: Vec<(String, Option<PathBuf>)>,
     /// The Git source of its `pravel` dependency, as Cargo writes it after `git+`.
     git: Option<String>,
+}
+
+/// The file that configures the window of an application.
+pub const TAURI_CONFIG: &str = "tauri.conf.json";
+
+/// What `start` and the watcher read from [`TAURI_CONFIG`].
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct WindowConfig {
+    /// Whether `build.devUrl` names a server of the page.
+    pub dev_url: bool,
+    /// The folder or address `build.frontendDist` names, taken from the folder of the package.
+    pub frontend: Option<PathBuf>,
+}
+
+impl Package {
+    /// Tells whether the package is an application with a window: it depends on `pravel-app` (rule AP-C1).
+    pub fn is_app(&self) -> bool {
+        self.dependencies
+            .iter()
+            .any(|(name, _)| name == "pravel-app")
+    }
+
+    /// Reads `tauri.conf.json`. Without the file, or when it is not JSON, nothing is set: the build reports what is
+    /// wrong with it.
+    pub fn window_config(&self) -> WindowConfig {
+        let value: Value = fs::read_to_string(self.dir.join(TAURI_CONFIG))
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        let text = |pointer: &str| value.pointer(pointer).and_then(Value::as_str);
+        WindowConfig {
+            dev_url: text("/build/devUrl").is_some_and(|url| !url.is_empty()),
+            frontend: text("/build/frontendDist")
+                .filter(|folder| !folder.is_empty() && !folder.contains("://"))
+                .map(|folder| self.dir.join(folder)),
+        }
+    }
 }
 
 /// Where a package of pravel comes from.
@@ -126,6 +165,8 @@ fn git_origin(source: &str) -> Origin {
 pub struct Project {
     /// The folder of the workspace.
     pub root: PathBuf,
+    /// The folder Cargo builds into.
+    pub target: PathBuf,
     /// Members and dependencies by path.
     packages: Vec<Package>,
     /// The versions in which `pravel` comes from the registry.
@@ -173,6 +214,10 @@ impl Project {
             let bins = targets.into_iter().flatten().filter(is_bin);
             packages.push(Package {
                 name,
+                version: package
+                    .get("version")
+                    .and_then(text)
+                    .unwrap_or_else(|| "0.1.0".to_owned()),
                 dir: dir.ok_or_else(bad)?,
                 bins: bins
                     .filter_map(|target| target.get("name").and_then(text))
@@ -209,7 +254,9 @@ impl Project {
                     .is_some_and(|s| s.starts_with("registry+"))
         };
         let registry = listed.iter().filter(from_registry);
+        let target = metadata.get("target_directory").and_then(text);
         Ok(Self {
+            target: target.map_or_else(|| Path::new(&root).join("target"), PathBuf::from),
             root: PathBuf::from(root),
             packages,
             registry: registry

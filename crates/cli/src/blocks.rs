@@ -1,5 +1,5 @@
-//! Tells which `impl` blocks make the macros of pravel write an empty class, as `#[injectable]`, `#[controller]` and
-//! `#[gateway]` do (rules EC-R1 to EC-R3 of the design notes). It follows `pravel-macros` by its
+//! Tells which `impl` blocks make the macros of pravel write an empty class, as `#[injectable]`, `#[controller]`,
+//! `#[gateway]` and `#[commands]` do (rules EC-R1 to EC-R3 of the design notes). It follows `pravel-macros` by its
 //! description, not by its code: where the two could differ, this errs towards saying that no class is written, because
 //! a block missed is better than a false alarm.
 
@@ -9,14 +9,16 @@ use syn::{Attribute, Ident, ImplItem, ItemImpl, Meta, Path, Type};
 use crate::sources::mentions;
 
 /// The macros that write an empty class for a block that has no constructor.
-const MACROS: [&str; 3] = ["injectable", "controller", "gateway"];
+const MACROS: [&str; 4] = ["injectable", "controller", "gateway", "commands"];
 
 /// The crates that these macros come from, when the attribute has a path.
-const CRATES: [&str; 4] = [
+const CRATES: [&str; 6] = [
     "pravel",
     "pravel_macros",
     "pravel_websockets",
     "pravel_websockets_macros",
+    "pravel_app",
+    "pravel_app_macros",
 ];
 
 /// The traits of the lifecycle hooks. A hook belongs to a class that has another block.
