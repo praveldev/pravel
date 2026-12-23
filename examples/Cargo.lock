@@ -793,7 +793,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1788,7 +1788,6 @@ dependencies = [
  "pravel",
  "pravel-orm",
  "pravel-testing",
- "sea-orm",
  "serde",
  "serde_json",
  "tokio",
@@ -2164,7 +2163,7 @@ dependencies = [
 [[package]]
 name = "pravel-orm"
 version = "0.1.0"
-source = "git+https://github.com/praveldev/orm#6515ba09f0ad6fc32e162d3edd14e6b5b22c6b59"
+source = "git+https://github.com/praveldev/orm#96513ff57f90c3a6c9c3428cadd9cd84c759af54"
 dependencies = [
  "percent-encoding",
  "pravel",
@@ -2703,7 +2702,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

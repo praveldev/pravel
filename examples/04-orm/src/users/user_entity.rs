@@ -1,6 +1,6 @@
 //! The `users` table.
 
-use sea_orm::entity::prelude::*;
+use pravel_orm::prelude::*;
 use serde::Serialize;
 
 /// One user.

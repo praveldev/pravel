@@ -1,8 +1,7 @@
 //! The connection settings (`TypeOrmModule.forRoot`).
 
 use pravel::prelude::*;
-use pravel_orm::OrmOptions;
-use sea_orm::ConnectionTrait;
+use pravel_orm::{OrmOptions, prelude::*};
 
 /// Names the database.
 pub struct MainDb;

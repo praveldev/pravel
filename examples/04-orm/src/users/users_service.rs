@@ -1,8 +1,7 @@
 //! Business logic of the users.
 
 use pravel::prelude::*;
-use pravel_orm::Repository;
-use sea_orm::{IntoActiveModel, Set};
+use pravel_orm::{Repository, prelude::*};
 
 use super::{
     dto::{CreateUserDto, UpdateUserDto},
