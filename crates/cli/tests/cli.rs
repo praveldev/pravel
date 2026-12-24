@@ -744,3 +744,645 @@ fn cp6_b_new_inside_a_workspace() {
     assert_eq!(run.code, 0, "{}", run.stderr);
     assert!(!run.stdout.contains("note:"), "{}", run.stdout);
 }
+
+/// CG7-a: every mistake in the arguments of the new generators exits with 2, says what is wrong and writes nothing.
+#[test]
+fn cg7_a_arguments_of_the_generators() {
+    let sandbox = Sandbox::with_app("cg7-a");
+    let before = sandbox.snapshot();
+    let needs_feature = |kind: &str| {
+        format!(
+            "`generate {kind}` needs the feature to put it into: pravel generate {kind} <name> <feature>"
+        )
+    };
+    let cases: [(&[&str], String); 9] = [
+        (
+            &["generate"],
+            "`generate` needs module, controller, service, provider, guard or resource".to_owned(),
+        ),
+        (&["g", "pr"], "`generate` needs a name".to_owned()),
+        (&["g", "res"], "`generate` needs a name".to_owned()),
+        (&["generate", "provider", "a"], needs_feature("provider")),
+        (&["g", "pr", "a"], needs_feature("provider")),
+        (&["g", "gu", "a"], needs_feature("guard")),
+        (
+            &["g", "pr", "a", "b", "c"],
+            "unexpected argument `c`".to_owned(),
+        ),
+        (
+            &["g", "gu", "a", "b", "c"],
+            "unexpected argument `c`".to_owned(),
+        ),
+        (
+            &["g", "res", "a", "b"],
+            "unexpected argument `b`".to_owned(),
+        ),
+    ];
+    for (args, message) in cases {
+        let run = sandbox.run_in("app", args);
+        assert_eq!(run.code, 2, "{args:?}");
+        assert!(
+            run.stderr
+                .starts_with(&format!("error: {message}\n\nUsage:")),
+            "{args:?}: {}",
+            run.stderr
+        );
+    }
+    let help = sandbox.run(&["--help"]).stdout;
+    for line in [
+        "pravel generate provider <name> <feature>   alias: g pr",
+        "pravel generate guard <name> <feature>      alias: g gu",
+        "pravel generate resource <name>             alias: g res",
+    ] {
+        assert!(help.contains(line), "{help}");
+    }
+    assert_eq!(sandbox.snapshot(), before);
+}
+
+/// CG7-b: the aliases `res`, `pr` and `gu` work, and a feature that is no name is refused without writing (CN1).
+#[test]
+fn cg7_b_aliases_and_bad_features() {
+    let sandbox = Sandbox::with_app("cg7-b");
+    let before = sandbox.snapshot();
+    for kind in ["pr", "gu"] {
+        let run = sandbox.run_in("app", &["g", kind, "roles", "../x"]);
+        assert_eq!(run.code, 1, "{kind}");
+        assert!(
+            run.stderr.contains("`../x` is not a name"),
+            "{}",
+            run.stderr
+        );
+    }
+    assert_eq!(sandbox.snapshot(), before);
+    let cases: [(&[&str], &[&str]); 3] = [
+        (
+            &["g", "res", "cats"],
+            &[
+                "src/cats/mod.rs",
+                "src/cats/cats_module.rs",
+                "src/cats/cats_controller.rs",
+                "src/cats/cats_service.rs",
+            ],
+        ),
+        (&["g", "pr", "store", "cats"], &["src/cats/store.rs"]),
+        (
+            &["g", "gu", "roles", "cats"],
+            &["src/cats/guards/roles_guard.rs", "src/cats/guards/mod.rs"],
+        ),
+    ];
+    for (args, files) in cases {
+        let run = sandbox.run_in("app", args);
+        assert_eq!(run.code, 0, "{args:?}: {}", run.stderr);
+        let created: Vec<&str> = run
+            .stdout
+            .lines()
+            .filter_map(|line| line.strip_prefix("created  "))
+            .collect();
+        assert_eq!(created, files, "{args:?}");
+    }
+}
+
+/// CG8-a, CG9-a: a provider keeps its name, and is exported and listed in the module of the feature.
+#[test]
+fn cg8_a_provider_keeps_its_name_and_is_registered() {
+    let sandbox = Sandbox::with_app("cg8-a");
+    assert_eq!(sandbox.run_in("app", &["g", "mo", "cats"]).code, 0);
+    let run = sandbox.run_in("app", &["generate", "provider", "cats-repository", "cats"]);
+    assert_eq!(run.code, 0, "{}", run.stderr);
+    assert_eq!(
+        run.stdout,
+        "created  src/cats/cats_repository.rs\nupdated  src/cats/mod.rs\nupdated  src/cats/cats_module.rs\n"
+    );
+    assert_eq!(
+        sandbox.read("app/src/cats/cats_repository.rs"),
+        "//! `CatsRepository`, a provider of the cats feature.\n\nuse pravel::prelude::*;\n\n\
+         /// A provider of the cats feature.\n#[injectable]\nimpl CatsRepository {}\n"
+    );
+    let mod_rs = sandbox.read("app/src/cats/mod.rs");
+    assert!(mod_rs.contains("pub mod cats_repository;\n"), "{mod_rs}");
+    assert!(
+        mod_rs.contains("pub use self::cats_repository::CatsRepository;\n"),
+        "{mod_rs}"
+    );
+    let module = sandbox.read("app/src/cats/cats_module.rs");
+    assert!(module.contains("use super::CatsRepository;\n"), "{module}");
+    assert!(module.contains("providers = [CatsRepository]"), "{module}");
+}
+
+/// CG9-b: without the module nothing changes; a module file without `#[module]` is left alone and the note says what to
+/// add.
+#[test]
+fn cg9_b_provider_without_a_usable_module() {
+    let sandbox = Sandbox::with_app("cg9-b");
+    let before = sandbox.snapshot();
+    let run = sandbox.run_in("app", &["g", "pr", "store", "cats"]);
+    assert_eq!(run.code, 1);
+    assert_eq!(
+        run.stderr,
+        "error: there is no module `cats`. Create it first: pravel generate module cats\n"
+    );
+    assert_eq!(sandbox.snapshot(), before);
+
+    assert_eq!(sandbox.run_in("app", &["g", "mo", "cats"]).code, 0);
+    sandbox.write("app/src/cats/cats_module.rs", "pub struct CatsModule;\n");
+    let run = sandbox.run_in("app", &["g", "pr", "store", "cats"]);
+    assert_eq!(run.code, 0, "{}", run.stderr);
+    assert!(run.stdout.contains("created  src/cats/store.rs\n"));
+    assert!(
+        run.stdout.contains(
+            "not changed: src/cats/cats_module.rs has no single `#[module(..)]` struct. Add this yourself:\n    \
+             use super::Store;\n    providers = [Store]\n"
+        ),
+        "{}",
+        run.stdout
+    );
+    assert_eq!(
+        sandbox.read("app/src/cats/cats_module.rs"),
+        "pub struct CatsModule;\n"
+    );
+}
+
+/// CG10-a, CG11-a: the first guard creates `guards/mod.rs`, the second changes it, no module changes, and the note is
+/// the last line.
+#[test]
+fn cg10_a_guards_of_a_feature() {
+    let sandbox = Sandbox::with_app("cg10-a");
+    assert_eq!(sandbox.run_in("app", &["g", "mo", "cats"]).code, 0);
+    let module = sandbox.read("app/src/cats/cats_module.rs");
+    let run = sandbox.run_in("app", &["g", "guard", "roles", "cats"]);
+    assert_eq!(run.code, 0, "{}", run.stderr);
+    assert_eq!(
+        run.stdout,
+        "created  src/cats/guards/roles_guard.rs\ncreated  src/cats/guards/mod.rs\nupdated  src/cats/mod.rs\n\
+         note: it does nothing until it is used: #[use_guards(RolesGuard)] on a controller or a route\n"
+    );
+    assert_eq!(
+        sandbox.read("app/src/cats/guards/mod.rs"),
+        "//! Guards of the cats feature.\n\npub mod roles_guard;\n\npub use self::roles_guard::RolesGuard;\n"
+    );
+    assert_eq!(
+        sandbox.read("app/src/cats/guards/roles_guard.rs"),
+        "//! `RolesGuard`, a guard of the cats feature.\n\nuse pravel::prelude::*;\n\n\
+         /// Decides who may call the routes it is used on. It lets everybody in until `can_activate` is written.\n\
+         #[injectable]\nimpl CanActivate for RolesGuard {\n    /// Allows every request.\n    \
+         async fn can_activate(_ctx: &ExecutionContext) -> Result<bool> {\n        Ok(true)\n    }\n}\n"
+    );
+    let run = sandbox.run_in("app", &["g", "gu", "auth", "cats"]);
+    assert_eq!(run.code, 0, "{}", run.stderr);
+    assert!(
+        run.stdout.contains("updated  src/cats/guards/mod.rs\n")
+            && run.stdout.ends_with(
+                "note: it does nothing until it is used: #[use_guards(AuthGuard)] on a controller or a route\n"
+            ),
+        "{}",
+        run.stdout
+    );
+    let guards = sandbox.read("app/src/cats/guards/mod.rs");
+    assert!(
+        guards.contains("pub mod auth_guard;\npub mod roles_guard;\n")
+            && guards.contains(
+                "pub use self::auth_guard::AuthGuard;\npub use self::roles_guard::RolesGuard;\n"
+            ),
+        "{guards}"
+    );
+    let mod_rs = sandbox.read("app/src/cats/mod.rs");
+    assert_eq!(mod_rs.matches("mod guards;").count(), 1, "{mod_rs}");
+    assert_eq!(sandbox.read("app/src/cats/cats_module.rs"), module);
+}
+
+/// CG10-b: a folder without a module holds a guard, a private `mod guards;` is not declared again, and a folder without
+/// `mod.rs` is refused.
+#[test]
+fn cg10_b_a_folder_without_a_module() {
+    let sandbox = Sandbox::with_app("cg10-b");
+    let before = sandbox.snapshot();
+    let run = sandbox.run_in("app", &["g", "gu", "roles", "common"]);
+    assert_eq!(run.code, 1);
+    assert_eq!(
+        run.stderr,
+        "error: there is no `src/common/mod.rs`. Create the feature first: pravel generate module common\n"
+    );
+    assert_eq!(sandbox.snapshot(), before);
+
+    fs::create_dir_all(sandbox.0.join("app/src/common")).unwrap();
+    sandbox.write("app/src/common/mod.rs", "mod guards;\n");
+    let run = sandbox.run_in("app", &["g", "gu", "roles", "common"]);
+    assert_eq!(run.code, 0, "{}", run.stderr);
+    assert_eq!(sandbox.read("app/src/common/mod.rs"), "mod guards;\n");
+    assert!(
+        sandbox
+            .0
+            .join("app/src/common/guards/roles_guard.rs")
+            .is_file()
+    );
+}
+
+/// CG12-a: a resource is four files with these texts, registered like a module.
+#[test]
+fn cg12_a_resource() {
+    let sandbox = Sandbox::with_app("cg12-a");
+    let run = sandbox.run_in("app", &["generate", "resource", "cats"]);
+    assert_eq!(run.code, 0, "{}", run.stderr);
+    assert_eq!(
+        run.stdout,
+        "created  src/cats/mod.rs\ncreated  src/cats/cats_module.rs\ncreated  src/cats/cats_controller.rs\n\
+         created  src/cats/cats_service.rs\nupdated  src/lib.rs\nupdated  src/app_module.rs\n"
+    );
+    assert_eq!(
+        sandbox.read("app/src/cats/mod.rs"),
+        "//! The cats feature. This file lists the files of the folder and exports their types, like an `index.ts`.\n\n\
+         pub mod cats_controller;\npub mod cats_module;\npub mod cats_service;\n\n\
+         pub use self::cats_controller::CatsController;\npub use self::cats_module::CatsModule;\n\
+         pub use self::cats_service::CatsService;\n"
+    );
+    assert_eq!(
+        sandbox.read("app/src/cats/cats_module.rs"),
+        "//! Module of the cats feature.\n\nuse pravel::prelude::*;\n\nuse super::CatsController;\nuse super::CatsService;\n\n\
+         /// Owns the cats feature.\n#[module(controllers = [CatsController], providers = [CatsService])]\npub struct CatsModule;\n"
+    );
+    assert_eq!(
+        sandbox.read("app/src/cats/cats_controller.rs"),
+        "//! HTTP routes of the cats feature.\n\nuse pravel::prelude::*;\n\nuse super::CatsService;\n\n\
+         /// Serves `/cats`.\n#[controller(\"cats\")]\nimpl CatsController {\n    \
+         fn constructor(cats_service: CatsService);\n\n    /// Answers `GET /cats`.\n    #[get]\n    \
+         pub fn find_all() -> String {\n        self.cats_service.find_all()\n    }\n}\n"
+    );
+    assert_eq!(
+        sandbox.read("app/src/cats/cats_service.rs"),
+        "//! Business logic of the cats feature.\n\nuse pravel::prelude::*;\n\n\
+         /// Business logic of the cats feature.\n#[injectable]\nimpl CatsService {\n    \
+         /// Returns the text of the first route.\n    pub fn find_all(&self) -> String {\n        \
+         \"This action returns all cats\".to_owned()\n    }\n}\n"
+    );
+    assert!(sandbox.read("app/src/lib.rs").contains("pub mod cats;"));
+    let app_module = sandbox.read("app/src/app_module.rs");
+    assert!(
+        app_module.contains("use crate::cats::CatsModule;")
+            && app_module.contains("imports = [CatsModule]"),
+        "{app_module}"
+    );
+}
+
+/// CG12-b: an existing folder, with or without one of the files of a resource, or `src/<name>.rs`, stops everything.
+#[test]
+fn cg12_b_a_resource_completes_nothing() {
+    for (label, file, named) in [
+        ("module", "src/cats/cats_module.rs", "src/cats"),
+        ("mod", "src/cats/mod.rs", "src/cats"),
+        ("other", "src/cats/notes.rs", "src/cats"),
+        ("single", "src/cats.rs", "src/cats.rs"),
+        ("empty", "", "src/cats"),
+    ] {
+        let sandbox = Sandbox::with_app(&format!("cg12-b-{label}"));
+        fs::create_dir_all(sandbox.0.join("app/src/cats")).unwrap();
+        if !file.is_empty() {
+            sandbox.write(&format!("app/{file}"), "// mine\n");
+        }
+        let before = sandbox.snapshot();
+        let run = sandbox.run_in("app", &["g", "res", "cats"]);
+        assert_eq!(run.code, 1, "{label}: {}", run.stdout);
+        assert_eq!(
+            run.stderr,
+            format!("error: `{named}` already exists. Nothing was changed\n")
+        );
+        assert_eq!(sandbox.snapshot(), before, "{label}");
+    }
+}
+
+/// CG13-a: a second file for a module of a provider or a guard is refused, and so is a second run (CG2).
+#[test]
+fn cg13_a_two_files_for_one_module() {
+    let cases = [
+        ("pr", "src/cats/store/mod.rs"),
+        ("gu", "src/cats/guards.rs"),
+        ("gu", "src/cats/guards/store_guard/mod.rs"),
+    ];
+    for (index, (kind, file)) in cases.into_iter().enumerate() {
+        let sandbox = Sandbox::with_app(&format!("cg13-a-{index}"));
+        assert_eq!(sandbox.run_in("app", &["g", "mo", "cats"]).code, 0);
+        let path = sandbox.0.join("app").join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "").unwrap();
+        let before = sandbox.snapshot();
+        let run = sandbox.run_in("app", &["g", kind, "store", "cats"]);
+        assert_eq!(run.code, 1, "{file}");
+        assert_eq!(
+            run.stderr,
+            format!("error: `{file}` already exists. Nothing was changed\n")
+        );
+        assert_eq!(sandbox.snapshot(), before, "{file}");
+    }
+    let sandbox = Sandbox::with_app("cg13-a-twice");
+    assert_eq!(sandbox.run_in("app", &["g", "mo", "cats"]).code, 0);
+    for kind in ["pr", "gu"] {
+        assert_eq!(sandbox.run_in("app", &["g", kind, "store", "cats"]).code, 0);
+        let before = sandbox.snapshot();
+        let run = sandbox.run_in("app", &["g", kind, "store", "cats"]);
+        assert_eq!(run.code, 1, "{kind}: {}", run.stdout);
+        assert!(
+            run.stderr.contains("already exists. Nothing was changed"),
+            "{}",
+            run.stderr
+        );
+        assert_eq!(sandbox.snapshot(), before, "{kind}");
+    }
+}
+
+/// CG14-a: a class that a file of the registration declares or imports from elsewhere is not generated.
+#[test]
+fn cg14_a_clashes_of_the_new_generators() {
+    let sandbox = Sandbox::with_app("cg14-a");
+    assert_eq!(sandbox.run_in("app", &["g", "mo", "cats"]).code, 0);
+    assert_eq!(sandbox.run_in("app", &["g", "gu", "auth", "cats"]).code, 0);
+    let module = sandbox.read("app/src/cats/cats_module.rs");
+    let mod_rs = sandbox.read("app/src/cats/mod.rs");
+    let guards = sandbox.read("app/src/cats/guards/mod.rs");
+    let app_module = sandbox.read("app/src/app_module.rs");
+    sandbox.write(
+        "app/src/cats/cats_module.rs",
+        &format!("{module}\npub struct Store;\n"),
+    );
+    sandbox.write(
+        "app/src/cats/mod.rs",
+        &format!("{mod_rs}\npub use legacy::Old as Cache;\n"),
+    );
+    sandbox.write(
+        "app/src/cats/guards/mod.rs",
+        &format!("{guards}\npub struct RolesGuard;\n"),
+    );
+    sandbox.write(
+        "app/src/app_module.rs",
+        &after_doc(&app_module, "use crate::legacy::DogsModule;"),
+    );
+    let before = sandbox.snapshot();
+    let cases: [(&[&str], &str); 5] = [
+        (
+            &["g", "pr", "store", "cats"],
+            "`src/cats/cats_module.rs` declares `Store` already",
+        ),
+        (
+            &["g", "pr", "cache", "cats"],
+            "`src/cats/mod.rs` imports `Cache` from another path already",
+        ),
+        (
+            &["g", "gu", "roles", "cats"],
+            "`src/cats/guards/mod.rs` declares `RolesGuard` already",
+        ),
+        (
+            &["g", "res", "dogs"],
+            "`src/app_module.rs` imports `DogsModule` from another path already",
+        ),
+        (
+            &["g", "res", "app"],
+            "`src/app_module.rs` declares `AppModule` already",
+        ),
+    ];
+    for (args, message) in cases {
+        let run = sandbox.run_in("app", args);
+        assert_eq!(run.code, 1, "{args:?}: {}", run.stdout);
+        assert!(
+            run.stderr.starts_with(&format!("error: {message}")),
+            "{}",
+            run.stderr
+        );
+        assert_eq!(sandbox.snapshot(), before, "{args:?}");
+    }
+}
+
+/// Runs `args` in the application and checks that the command is refused with `message` and changes nothing.
+fn refused(sandbox: &Sandbox, args: &[&str], message: &str) {
+    let before = sandbox.snapshot();
+    let run = sandbox.run_in("app", args);
+    assert_eq!(run.code, 1, "{args:?}: {}", run.stdout);
+    assert_eq!(run.stderr, format!("error: {message}\n"), "{args:?}");
+    assert_eq!(run.stdout, "", "{args:?}");
+    assert_eq!(sandbox.snapshot(), before, "{args:?}");
+}
+
+/// CG18-a: a provider named like its feature, and a guard of a feature named `guards`, would be a module inside a
+/// module of the same name, which `pravel lint` refuses.
+#[test]
+fn cg18_a_a_name_like_the_folder_is_refused() {
+    let sandbox = Sandbox::with_app("cg18-a");
+    assert_eq!(sandbox.run_in("app", &["g", "mo", "big-cats"]).code, 0);
+    refused(
+        &sandbox,
+        &["g", "pr", "BigCats", "big_cats"],
+        "`BigCats` is the name of the feature itself. Choose another name, such as `big-cats-repository`",
+    );
+    assert_eq!(sandbox.run_in("app", &["g", "mo", "guards"]).code, 0);
+    refused(
+        &sandbox,
+        &["g", "gu", "roles", "guards"],
+        "`src/guards/guards` would be a module inside one of its own name, which clippy refuses. Nothing was changed. \
+         Choose another feature, such as `common`",
+    );
+}
+
+/// CG19-a: an entry of the list that has the name of the new class but is not that class is refused, also when it has
+/// generics.
+#[test]
+fn cg19_a_an_entry_in_the_way_is_refused() {
+    let sandbox = Sandbox::with_app("cg19-a");
+    assert_eq!(sandbox.run_in("app", &["g", "mo", "cats"]).code, 0);
+    let module = sandbox.read("app/src/cats/cats_module.rs");
+    let app_module = sandbox.read("app/src/app_module.rs");
+    let message = |file: &str, entry: &str, key: &str, what: &str| {
+        format!(
+            "`{file}` lists `{entry}` in `{key}` already, so the new {what} would not be the one registered. \
+             Nothing was changed. Choose another name, or remove that entry"
+        )
+    };
+    for (name, entry) in [
+        ("store", "crate::shared::Store"),
+        ("repository", "pravel_orm::Repository<cat::Entity>"),
+        ("repository", "Repository<cat::Entity>"),
+        ("store", "super::other::Store"),
+        ("store", "super::store::Store"),
+        ("store", "crate::cats::store::Store"),
+    ] {
+        sandbox.write(
+            "app/src/cats/cats_module.rs",
+            &module.replace("#[module()]", &format!("#[module(providers = [{entry}])]")),
+        );
+        refused(
+            &sandbox,
+            &["g", "pr", name, "cats"],
+            &message("src/cats/cats_module.rs", entry, "providers", "provider"),
+        );
+    }
+    sandbox.write(
+        "app/src/cats/cats_module.rs",
+        &module.replace(
+            "#[module()]",
+            "#[module(controllers = [other::CatsController], providers = [other::CatsService])]",
+        ),
+    );
+    for (kind, what, key) in [
+        ("co", "controller", "controllers"),
+        ("s", "service", "providers"),
+    ] {
+        let class = if kind == "co" {
+            "CatsController"
+        } else {
+            "CatsService"
+        };
+        refused(
+            &sandbox,
+            &["g", kind, "cats"],
+            &message(
+                "src/cats/cats_module.rs",
+                &format!("other::{class}"),
+                key,
+                what,
+            ),
+        );
+    }
+    sandbox.write(
+        "app/src/app_module.rs",
+        &app_module.replace("imports = [CatsModule]", "imports = [legacy::DogsModule]"),
+    );
+    for (kind, what) in [("mo", "module"), ("res", "resource")] {
+        refused(
+            &sandbox,
+            &["g", kind, "dogs"],
+            &message("src/app_module.rs", "legacy::DogsModule", "imports", what),
+        );
+    }
+}
+
+/// CG19-b: the plain name and the paths that the command could import count as listed, so nothing is listed twice.
+#[test]
+fn cg19_b_the_path_of_the_new_class_counts_as_listed() {
+    for (index, entry) in ["Store", "self::Store", "super::Store", "crate::cats::Store"]
+        .into_iter()
+        .enumerate()
+    {
+        let sandbox = Sandbox::with_app(&format!("cg19-b-{index}"));
+        assert_eq!(sandbox.run_in("app", &["g", "mo", "cats"]).code, 0);
+        let module = sandbox
+            .read("app/src/cats/cats_module.rs")
+            .replace("#[module()]", &format!("#[module(providers = [{entry}])]"));
+        sandbox.write("app/src/cats/cats_module.rs", &module);
+        let run = sandbox.run_in("app", &["g", "pr", "store", "cats"]);
+        assert_eq!(run.code, 0, "{entry}: {}", run.stderr);
+        let after = sandbox.read("app/src/cats/cats_module.rs");
+        assert!(
+            after.contains(&format!("#[module(providers = [{entry}])]")),
+            "{after}"
+        );
+    }
+}
+
+/// CG20-a: a `mod guards` that does not stand for the folder, or another item of that name, is refused.
+#[test]
+fn cg20_a_another_mod_guards_is_refused() {
+    let sandbox = Sandbox::with_app("cg20-a");
+    assert_eq!(sandbox.run_in("app", &["g", "mo", "cats"]).code, 0);
+    let mod_rs = sandbox.read("app/src/cats/mod.rs");
+    let hidden = "so the new guard would not be the module that is compiled. Nothing was changed. \
+                  Write `mod guards;` there instead, or remove that declaration";
+    let clash = "`src/cats/mod.rs` has another item named `guards`, so `mod guards` would clash with it. \
+                 Nothing was changed. Rename or remove that item";
+    for (line, message) in [
+        (
+            "mod guards {}",
+            format!("`src/cats/mod.rs` declares `mod guards` with a body, {hidden}"),
+        ),
+        (
+            "#[path = \"other.rs\"]\nmod guards;",
+            format!("`src/cats/mod.rs` declares `mod guards` with `#[path]`, {hidden}"),
+        ),
+        (
+            "#[cfg(unix)]\npub mod guards;",
+            format!("`src/cats/mod.rs` declares `mod guards` with `#[cfg]`, {hidden}"),
+        ),
+        ("pub use crate::common::guards;", clash.to_owned()),
+        ("use crate::common::roles as guards;", clash.to_owned()),
+        ("use crate::common::guards::{self};", clash.to_owned()),
+        (
+            "#[allow(non_camel_case_types)]\nstruct guards;",
+            clash.to_owned(),
+        ),
+        ("type guards = u8;", clash.to_owned()),
+    ] {
+        sandbox.write("app/src/cats/mod.rs", &format!("{mod_rs}\n{line}\n"));
+        refused(&sandbox, &["g", "gu", "roles", "cats"], &message);
+    }
+}
+
+/// CG20-b: the same for the module of a provider in `mod.rs`, and of a guard in `guards/mod.rs`.
+#[test]
+fn cg20_b_another_mod_of_the_new_file_is_refused() {
+    let sandbox = Sandbox::with_app("cg20-b");
+    assert_eq!(sandbox.run_in("app", &["g", "mo", "cats"]).code, 0);
+    assert_eq!(sandbox.run_in("app", &["g", "gu", "auth", "cats"]).code, 0);
+    let mod_rs = sandbox.read("app/src/cats/mod.rs");
+    let guards = sandbox.read("app/src/cats/guards/mod.rs");
+    sandbox.write(
+        "app/src/cats/mod.rs",
+        &format!("{mod_rs}\nmod store {{}}\n"),
+    );
+    refused(
+        &sandbox,
+        &["g", "pr", "store", "cats"],
+        "`src/cats/mod.rs` declares `mod store` with a body, so the new provider would not be the module that is \
+         compiled. Nothing was changed. Write `mod store;` there instead, or remove that declaration",
+    );
+    sandbox.write(
+        "app/src/cats/guards/mod.rs",
+        &format!("{guards}\nmod roles_guard {{}}\n"),
+    );
+    refused(
+        &sandbox,
+        &["g", "gu", "roles", "cats"],
+        "`src/cats/guards/mod.rs` declares `mod roles_guard` with a body, so the new guard would not be the module \
+         that is compiled. Nothing was changed. Write `mod roles_guard;` there instead, or remove that declaration",
+    );
+}
+
+/// CG19-c: an entry written as a `super::` or `crate::` path needs no `use`, which would be unused. A plain name and a
+/// `self::` path name what is in scope, so they get the `use` that is missing.
+#[test]
+fn cg19_c_no_use_beside_a_path() {
+    for (index, (entry, wants_use)) in [
+        ("Store", true),
+        ("self::Store", true),
+        ("super::Store", false),
+        ("crate::cats::Store", false),
+        ("Store, crate::cats::Store", true),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let sandbox = Sandbox::with_app(&format!("cg19-c-{index}"));
+        assert_eq!(sandbox.run_in("app", &["g", "mo", "cats"]).code, 0);
+        let module = sandbox
+            .read("app/src/cats/cats_module.rs")
+            .replace("#[module()]", &format!("#[module(providers = [{entry}])]"));
+        sandbox.write("app/src/cats/cats_module.rs", &module);
+        let run = sandbox.run_in("app", &["g", "pr", "store", "cats"]);
+        assert_eq!(run.code, 0, "{entry}: {}", run.stderr);
+        let after = sandbox.read("app/src/cats/cats_module.rs");
+        assert_eq!(
+            after.contains("use super::Store;\n"),
+            wants_use,
+            "{entry}: {after}"
+        );
+        assert_eq!(after != module, wants_use, "{entry}: {after}");
+    }
+}
+
+/// CG19-d: the same for `generate module` and the path that it would import.
+#[test]
+fn cg19_d_no_use_beside_the_path_of_a_module() {
+    let sandbox = Sandbox::with_app("cg19-c-module");
+    let app_module = sandbox.read("app/src/app_module.rs").replace(
+        "providers = [AppService]",
+        "providers = [AppService], imports = [crate::cats::CatsModule]",
+    );
+    sandbox.write("app/src/app_module.rs", &app_module);
+    let run = sandbox.run_in("app", &["g", "mo", "cats"]);
+    assert_eq!(run.code, 0, "{}", run.stderr);
+    assert_eq!(sandbox.read("app/src/app_module.rs"), app_module);
+}

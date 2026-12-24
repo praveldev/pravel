@@ -1,6 +1,6 @@
 //! Runs `pravel add app` on new applications, with the real `cargo metadata`. The folders are in the system's temporary
 //! folder, outside every workspace. Cargo does not resolve the dependencies: a stand-in answers that, so that nothing
-//! needs the network. The checks that build what was written are ignored by default.
+//! needs the network. The checks that build what was written, also by `pravel generate`, are ignored by default.
 #![cfg(unix)]
 // Clippy allows `unwrap` in test functions only, not in the helpers they share.
 #![allow(clippy::unwrap_used)]
@@ -352,4 +352,86 @@ fn the_new_application_compiles_without_the_window() {
 #[ignore = "builds Tauri: needs WebKitGTK and pravel-app next to this repository"]
 fn the_new_application_compiles_with_the_window() {
     check_the_application("check-window", &[]);
+}
+
+/// CG15: what `resource`, `provider` and `guard` write in a new application is formatted, passes `lint` and its tests,
+/// answers `GET /cats`, and refuses it with a used guard that answers `Ok(false)`.
+#[test]
+#[ignore = "builds a whole application"]
+fn cg15_a_generated_application_builds_and_answers() {
+    let sandbox = Sandbox::new("generated");
+    let target = Path::new(env!("CARGO_TARGET_TMPDIR")).join("generated");
+    fs::remove_dir_all(&target).ok();
+    let succeeds = |program: &str, args: &[&str]| {
+        let status = Command::new(program)
+            .args(args)
+            .current_dir(sandbox.0.join("cat-toys"))
+            .env("CARGO", env!("CARGO"))
+            .env("CARGO_TARGET_DIR", &target)
+            .env("CARGO_NET_OFFLINE", "true")
+            .status()
+            .unwrap();
+        assert!(status.success(), "{program} {args:?}");
+    };
+    let pravel = env!("CARGO_BIN_EXE_pravel");
+    let checks = || {
+        succeeds(env!("CARGO"), &["fmt", "--check"]);
+        succeeds(pravel, &["lint"]);
+        succeeds(pravel, &["test"]);
+    };
+    let expects = |status: u16, text: &str| {
+        let test = format!(
+            r#"//! Calls the generated route.
+
+use pravel_testing::{{Test, request}};
+
+use cat_toys::app_module::AppModule;
+
+/// `GET /cats` answers as expected.
+#[tokio::test]
+async fn get_cats() {{
+    let module = Test::create_testing_module::<AppModule>()
+        .compile()
+        .await
+        .unwrap();
+    let mut app = module.create_application();
+    app.init().await.unwrap();
+    let response = request(&app).get("/cats").send().await.unwrap();
+    assert_eq!(response.status.as_u16(), {status});
+    let text = response.text();
+    assert!(text.contains("{text}"), "{{text}}");
+    app.close().await.unwrap();
+}}
+"#
+        );
+        sandbox.write("tests/cats.rs", &test);
+        succeeds(pravel, &["test"]);
+    };
+
+    succeeds(pravel, &["generate", "resource", "cats"]);
+    succeeds(pravel, &["generate", "provider", "cats-repository", "cats"]);
+    succeeds(pravel, &["generate", "guard", "roles", "cats"]);
+    checks();
+    expects(200, "This action returns all cats");
+
+    let change = |file: &str, old: &str, new: &str| {
+        let text = sandbox.read(file);
+        assert!(text.contains(old), "{file}: {text}");
+        sandbox.write(file, &text.replace(old, new));
+    };
+    let controller = "src/cats/cats_controller.rs";
+    change(
+        controller,
+        "use super::CatsService;\n",
+        "use super::CatsService;\nuse super::guards::RolesGuard;\n",
+    );
+    change(
+        controller,
+        "#[controller(\"cats\")]\n",
+        "#[controller(\"cats\")]\n#[use_guards(RolesGuard)]\n",
+    );
+    change("src/cats/guards/roles_guard.rs", "Ok(true)", "Ok(false)");
+    expects(403, "Forbidden resource");
+    checks();
+    fs::remove_dir_all(&target).ok();
 }

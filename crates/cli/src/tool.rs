@@ -13,6 +13,7 @@ use crate::{
     cargo::{Cargo, exit_code},
     commands::Failure,
     empty_class::{self, Finding},
+    folder_loops,
     process::{GRACE, Running, describe},
     project::{Origin, Package, Project, TAURI_CONFIG},
     signals,
@@ -127,8 +128,10 @@ pub(crate) fn warn_about_empty_classes(project: &Project, package: &Package, err
 }
 
 /// Runs clippy on the workspace (rule CR4), and looks for blocks that declare an empty class which nothing names (rule
-/// CR10). Without any, this process is replaced by Cargo. With some, Cargo runs first and its output comes before the
-/// findings, which are errors: the exit code is 1 when Cargo succeeded.
+/// CR10) and for feature folders that use each other (rules FL-1 to FL-11). Without any finding, this process is
+/// replaced by Cargo. With some, Cargo runs first and its output comes before them. Folders that use each other are
+/// warnings, which do not change the exit code; an empty class is an error, and the exit code is then 1 when Cargo
+/// succeeded.
 fn lint(task: &Task, cargo: &Cargo, cwd: &Path, err: &mut dyn Write) -> Result<u8, String> {
     let args = task.cargo_args(None, None);
     // A folder in no project, or metadata that does not read, is for Cargo to report.
@@ -136,14 +139,29 @@ fn lint(task: &Task, cargo: &Cargo, cwd: &Path, err: &mut dyn Write) -> Result<u
         .metadata(cwd, false)
         .ok()
         .and_then(|json| Project::parse(&json).ok());
-    let found = project.as_ref().map_or_else(Vec::new, |project| {
-        let members = project.members();
-        empty_class::find(&members, &members)
-    });
-    let (Some(project), false) = (project, found.is_empty()) else {
+    let Some(project) = project else {
         return cargo.replace_by(&args, cwd);
     };
+    let members = project.members();
+    let unusable: Vec<String> = members
+        .iter()
+        .filter_map(|member| folder_loops::unusable_allowed_loops(member))
+        .collect();
+    let loops = folder_loops::find(&members);
+    let found = empty_class::find(&members, &members);
+    if unusable.is_empty() && loops.is_empty() && found.is_empty() {
+        return cargo.replace_by(&args, cwd);
+    }
     let code = cargo.run(&args, cwd)?;
+    for warning in &unusable {
+        write!(err, "{warning}").ok();
+    }
+    for one in &loops {
+        write!(err, "{}", one.report(&project.root)).ok();
+    }
+    if found.is_empty() {
+        return Ok(code);
+    }
     for finding in &found {
         write!(err, "{}", finding.report(&project.root, "error")).ok();
     }

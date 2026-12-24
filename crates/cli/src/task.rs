@@ -132,6 +132,9 @@ Runs clippy on every package and target of the workspace, with warnings as error
 `#[gateway]` or `#[commands]` block that declares an empty class which nothing in the workspace names: a mistyped class name or a missing
 `use`. Write `fn constructor();` in the block when an empty class is meant.
 
+It warns about feature folders whose sources use each other in a loop. A warning does not change the exit code. List a loop
+that is meant in Cargo.toml: `allowed-loops = [[\"jobs\", \"profiles\"]]` in `[package.metadata.pravel]`.
+
 Options:
   -h, --help             print this help
 ";

@@ -1,6 +1,6 @@
-//! `pravel`: the command line tool of pravel. It creates an application, generates modules, controllers and services,
-//! and starts, builds and tests a project through Cargo. It opens no connection and never overwrites a file (see
-//! the design notes).
+//! `pravel`: the command line tool of pravel. It creates an application, generates modules, controllers, services,
+//! providers, guards and resources, and starts, builds and tests a project through Cargo. It opens no connection and
+//! never overwrites a file (see the design notes).
 
 mod app;
 mod app_templates;
@@ -9,6 +9,7 @@ mod cargo;
 mod commands;
 mod edit;
 mod empty_class;
+mod folder_loops;
 mod manifest;
 mod names;
 mod plan;

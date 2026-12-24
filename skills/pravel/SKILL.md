@@ -5,7 +5,7 @@ description: "Write, extend and debug server applications with Pravel, the Rust 
 
 # Pravel
 
-NestJS structure on Axum, wired at compile time. Names are those of NestJS in Rust spelling (`onModuleInit` is `on_module_init`). Needs Rust 1.100 or newer. Every crate is on crates.io, and all crates of pravel in one application have the same version.
+NestJS structure on Axum, wired at compile time. Names are those of NestJS in Rust spelling (`onModuleInit` is `on_module_init`). Needs Rust 1.100 or newer. Version 0.1.0 is on crates.io, and all crates of pravel in one application have the same version.
 
 ## Start and grow a project
 
@@ -13,6 +13,9 @@ NestJS structure on Axum, wired at compile time. Names are those of NestJS in Ru
 cargo install --locked pravel-cli
 pravel new my-app && cd my-app
 pravel generate module cats       # g mo; then: g co cats, g s cats. Registers what it creates
+pravel generate resource dogs     # g res; module, controller, service, one route. Not in 0.1.0
+pravel generate provider cats-repository cats   # g pr; injectable listed in CatsModule. Not in 0.1.0
+pravel generate guard roles cats  # g gu; cats/guards/, lets everybody in, add #[use_guards]. Not in 0.1.0
 pravel start --watch              # port 3000
 pravel test && pravel lint && pravel format
 pravel add pravel-cache           # an extension, in the version of pravel
@@ -35,6 +38,8 @@ tokio = { version = "1", features = ["macros", "rt"] }
 ```
 
 Layout: `src/main.rs`, `src/lib.rs`, `src/app_module.rs`, and a folder for each feature: `src/cats/{mod,cats_module,cats_controller,cats_service}.rs`.
+
+`pravel lint` also warns when feature folders use each other (`crate::a::..` in `b` and back; not in 0.1.0). Move what both need into a third folder with its own module; there is no `forwardRef`. A loop that is meant: `allowed-loops = [["a", "b"]]` in `[package.metadata.pravel]`.
 
 ## A complete feature with its test
 

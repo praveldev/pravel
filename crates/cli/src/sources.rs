@@ -1,5 +1,6 @@
 //! Reads the Rust sources of a package without expanding macros: the modules of a crate, what each one declares, and the
-//! names that its tokens use. This is what rule EC-L of the design notes (section 2.8) works on.
+//! names that its tokens use. This is what rule EC-L of the design notes (section 2.8) works on, and the search for
+//! feature folders that use each other (rules FL-1 to FL-4).
 
 use std::{
     collections::{HashMap, HashSet},
@@ -7,11 +8,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use proc_macro2::{Delimiter, TokenStream, TokenTree};
+use proc_macro2::{Delimiter, Group, Spacing, TokenStream, TokenTree};
 use syn::{
-    Attribute, Item, ItemMod, Meta, UseTree, Visibility,
+    Arm, Attribute, Expr, Field, FieldValue, FnArg, ImplItem, Item, ItemMod, Meta, Stmt, TraitItem,
+    UseTree, Variant, Visibility,
     ext::IdentExt,
-    parse::{ParseStream, Parser},
+    parse::{Parse, ParseStream, Parser},
     spanned::Spanned,
 };
 
@@ -183,6 +185,315 @@ pub struct Block {
     pub is_allowed: bool,
 }
 
+/// Tells whether an attribute marks what it is on as compiled for tests only (rule FL-4): `test`, an attribute whose
+/// last name is `test`, or a `cfg` that contains `test` outside `not(..)`.
+fn is_test_meta(meta: &Meta) -> bool {
+    let path = meta.path();
+    if matches!(meta, Meta::Path(_) | Meta::List(_))
+        && path
+            .segments
+            .last()
+            .is_some_and(|last| last.ident == "test")
+    {
+        return true;
+    }
+    match meta {
+        Meta::List(list) if path.is_ident("cfg") => has_test(list.tokens.clone()),
+        _ => false,
+    }
+}
+
+/// Tells whether the condition of a `cfg` contains `test` outside `not(..)`.
+fn has_test(condition: TokenStream) -> bool {
+    let mut tokens = condition.into_iter();
+    while let Some(token) = tokens.next() {
+        match token {
+            TokenTree::Ident(word) if word == "not" => {
+                tokens.next();
+            }
+            TokenTree::Ident(word) if word == "test" => return true,
+            TokenTree::Group(group) if has_test(group.stream()) => return true,
+            _ => {}
+        }
+    }
+    false
+}
+
+/// Returns the group at `at`, when it has this delimiter.
+fn group(tokens: &[TokenTree], at: usize, delimiter: Delimiter) -> Option<&Group> {
+    match tokens.get(at) {
+        Some(TokenTree::Group(group)) if group.delimiter() == delimiter => Some(group),
+        _ => None,
+    }
+}
+
+/// Tells whether the token at `at` is the punctuation `wanted`.
+fn is_punct(tokens: &[TokenTree], at: usize, wanted: char) -> bool {
+    matches!(tokens.get(at), Some(TokenTree::Punct(found)) if found.as_char() == wanted)
+}
+
+/// Returns the identifier at `at`, without `r#`.
+fn word(tokens: &[TokenTree], at: usize) -> Option<String> {
+    match tokens.get(at) {
+        Some(TokenTree::Ident(word)) => Some(word.unraw().to_string()),
+        _ => None,
+    }
+}
+
+/// Tells whether `::` begins at `at`.
+fn is_separator(tokens: &[TokenTree], at: usize) -> bool {
+    matches!(tokens.get(at), Some(TokenTree::Punct(one)) if one.as_char() == ':' && one.spacing() == Spacing::Joint)
+        && is_punct(tokens, at + 1, ':')
+}
+
+/// An attribute as it was found among tokens.
+struct Found {
+    /// Whether it is an inner one, `#![..]`.
+    is_inner: bool,
+    /// What is written between the brackets, `None` when that is no meta item.
+    meta: Option<Meta>,
+    /// Where it ends.
+    end: usize,
+}
+
+impl Found {
+    /// Tells whether it marks what it is on as compiled for tests only.
+    fn is_test(&self) -> bool {
+        self.meta.as_ref().is_some_and(is_test_meta)
+    }
+
+    /// Tells whether it is a `cfg_attr` whose attributes are there in tests only: its condition contains `test` outside
+    /// `not(..)`. What it is on is compiled also without tests.
+    fn adds_for_tests_only(&self) -> bool {
+        let Some(Meta::List(list)) = &self.meta else {
+            return false;
+        };
+        let is_comma =
+            |token: &TokenTree| matches!(token, TokenTree::Punct(p) if p.as_char() == ',');
+        let condition = list.tokens.clone().into_iter();
+        list.path.is_ident("cfg_attr")
+            && has_test(condition.take_while(|token| !is_comma(token)).collect())
+    }
+}
+
+/// Reads the attribute that begins at `at`, `#[..]` or `#![..]`. `None` when no attribute begins there.
+fn attribute(tokens: &[TokenTree], at: usize) -> Option<Found> {
+    if !is_punct(tokens, at, '#') {
+        return None;
+    }
+    let is_inner = is_punct(tokens, at + 1, '!');
+    let body = at + 1 + usize::from(is_inner);
+    let inside = group(tokens, body, Delimiter::Bracket)?;
+    Some(Found {
+        is_inner,
+        meta: syn::parse2::<Meta>(inside.stream()).ok(),
+        end: body + 1,
+    })
+}
+
+/// Returns the attributes that follow each other from `at` on. All of them say something about the same thing.
+fn attributes(tokens: &[TokenTree], at: usize) -> impl Iterator<Item = Found> {
+    std::iter::successors(attribute(tokens, at), |one| attribute(tokens, one.end))
+}
+
+/// Tells whether one of the attributes in front of an item marks it as compiled for tests only.
+fn is_test_item(tokens: &[TokenTree]) -> bool {
+    attributes(tokens, 0).any(|one| one.is_test())
+}
+
+/// Lets `parser` read one thing from the start of `tokens`, and returns what it left. `None` when it cannot.
+fn rest_after<T>(
+    tokens: &[TokenTree],
+    parser: impl FnOnce(ParseStream) -> syn::Result<T>,
+) -> Option<Vec<TokenTree>> {
+    let read = |input: ParseStream| {
+        parser(input)?;
+        input.parse::<TokenStream>()
+    };
+    let rest = read.parse2(tokens.iter().cloned().collect()).ok()?;
+    Some(rest.into_iter().collect())
+}
+
+/// Returns where what the attributes at `at` are on ends: an item, a statement, an arm of a `match`, a field, a
+/// parameter, a variant or an expression. `syn` reads it. Where it cannot, such as in the input of a macro, the rest of
+/// the group is taken, so that code of a test is never read as code of the application.
+fn skip_annotated(tokens: &[TokenTree], at: usize) -> usize {
+    let start = attributes(tokens, at).last().map_or(at, |one| one.end);
+    let code = tokens.get(start..).unwrap_or_default();
+    // These read their own end.
+    let whole = || {
+        rest_after(code, Arm::parse)
+            .or_else(|| rest_after(code, Stmt::parse))
+            .or_else(|| rest_after(code, ImplItem::parse))
+            .or_else(|| rest_after(code, TraitItem::parse))
+    };
+    // These are one of a list: only `,`, `;` or the end of the group may follow.
+    let listed = |mut rest: Vec<TokenTree>| {
+        if is_punct(&rest, 0, ',') || is_punct(&rest, 0, ';') {
+            rest.remove(0);
+            return Some(rest);
+        }
+        rest.is_empty().then_some(rest)
+    };
+    let one_of_a_list = || {
+        rest_after(code, Field::parse_named)
+            .and_then(listed)
+            .or_else(|| rest_after(code, FieldValue::parse).and_then(listed))
+            .or_else(|| rest_after(code, FnArg::parse).and_then(listed))
+            .or_else(|| rest_after(code, Variant::parse).and_then(listed))
+            .or_else(|| rest_after(code, Field::parse_unnamed).and_then(listed))
+            .or_else(|| rest_after(code, Expr::parse).and_then(listed))
+    };
+    let rest = whole().or_else(one_of_a_list);
+    tokens.len() - rest.map_or(0, |rest| rest.len())
+}
+
+/// A path that names a module below the root of the crate: `crate::name`, or as many `super` as lead to the root.
+pub struct RootPath {
+    /// The first name after the root.
+    pub name: String,
+    /// The line of that name, from 1.
+    pub line: usize,
+    /// The column of that name, from 1.
+    pub column: usize,
+}
+
+/// Collects the paths from the root that the tokens of a module write outside tests (rules FL-2 to FL-4).
+struct Paths<'a> {
+    /// How many `super` lead from the module to the root.
+    depth: usize,
+    /// The paths found so far.
+    found: &'a mut Vec<RootPath>,
+}
+
+impl Paths<'_> {
+    /// Reads one level of token trees and the groups in it. `is_use` says that the level lies inside a `use`, and
+    /// `is_nested` that it lies inside a `mod` which is not a module of its own here, where `super` leads elsewhere.
+    fn scan(&mut self, tokens: &[TokenTree], mut is_use: bool, is_nested: bool) {
+        let mut at = 0;
+        while let Some(token) = tokens.get(at) {
+            if attribute(tokens, at).is_some() {
+                let run: Vec<Found> = attributes(tokens, at).collect();
+                if run.iter().any(|one| one.is_inner && one.is_test()) {
+                    return;
+                }
+                if run.iter().any(Found::is_test) {
+                    at = skip_annotated(tokens, at);
+                    continue;
+                }
+                for one in run {
+                    // The brackets are the last token of an attribute.
+                    if !one.adds_for_tests_only()
+                        && let Some(inside) = group(tokens, one.end - 1, Delimiter::Bracket)
+                    {
+                        let inside: Vec<TokenTree> = inside.stream().into_iter().collect();
+                        self.scan(&inside, is_use, is_nested);
+                    }
+                    at = one.end;
+                }
+                continue;
+            }
+            at += 1;
+            match token {
+                TokenTree::Group(group) => {
+                    let inside: Vec<TokenTree> = group.stream().into_iter().collect();
+                    self.scan(&inside, is_use, is_nested);
+                }
+                TokenTree::Punct(punct) if punct.as_char() == ';' => is_use = false,
+                // `$crate` in a macro is not a path of this crate as it is written.
+                TokenTree::Punct(punct) if punct.as_char() == '$' => {
+                    at += usize::from(word(tokens, at).as_deref() == Some("crate"));
+                }
+                TokenTree::Punct(_) | TokenTree::Literal(_) => {}
+                TokenTree::Ident(ident) => match ident.to_string().as_str() {
+                    // `use<..>` of a returned type is not a `use`.
+                    "use" => is_use = !is_punct(tokens, at, '<'),
+                    "pub" => {
+                        let visibility = group(tokens, at, Delimiter::Parenthesis);
+                        let is_in = visibility.is_some_and(|found| {
+                            let first = found.stream().into_iter().next();
+                            matches!(first, Some(TokenTree::Ident(word)) if word == "in")
+                        });
+                        at += usize::from(is_in);
+                    }
+                    "macro_rules" if is_punct(tokens, at, '!') => at += 3,
+                    "mod" => {
+                        if let Some(body) = group(tokens, at + 1, Delimiter::Brace) {
+                            let inside: Vec<TokenTree> = body.stream().into_iter().collect();
+                            self.scan(&inside, false, true);
+                            at += 2;
+                        }
+                    }
+                    "crate" if is_separator(tokens, at) => {
+                        self.after_root(tokens, at + 2, is_use);
+                        // A group after the root was read entry by entry.
+                        if group(tokens, at + 2, Delimiter::Brace).is_some() {
+                            at += 3;
+                        }
+                    }
+                    "super" => {
+                        let mut count = 1;
+                        let mut end = at;
+                        while is_separator(tokens, end)
+                            && word(tokens, end + 2).as_deref() == Some("super")
+                        {
+                            count += 1;
+                            end += 3;
+                        }
+                        at = end;
+                        if !is_separator(tokens, end) {
+                            continue;
+                        }
+                        if group(tokens, end + 2, Delimiter::Brace).is_some() {
+                            at = end + 3;
+                        } else if count == self.depth && !is_nested {
+                            self.name(tokens, end + 2, is_use);
+                        }
+                    }
+                    _ => {}
+                },
+            }
+        }
+    }
+
+    /// Reads what follows `crate::`, which begins at `at`: a name, or a group with a name at the start of each entry.
+    fn after_root(&mut self, tokens: &[TokenTree], at: usize, is_use: bool) {
+        let Some(entries) = group(tokens, at, Delimiter::Brace) else {
+            self.name(tokens, at, is_use);
+            return;
+        };
+        let inside: Vec<TokenTree> = entries.stream().into_iter().collect();
+        for entry in
+            inside.split(|token| matches!(token, TokenTree::Punct(p) if p.as_char() == ','))
+        {
+            self.after_root(entry, 0, is_use);
+        }
+    }
+
+    /// Records the name at `at`, the first after the root, when it is written as a module is: before `::`, or in a
+    /// `use` before `;`, `,`, `as` or the end. A macro or a function of the name is neither.
+    fn name(&mut self, tokens: &[TokenTree], at: usize, is_use: bool) {
+        let Some(TokenTree::Ident(ident)) = tokens.get(at) else {
+            return;
+        };
+        let next = at + 1;
+        let is_path = is_separator(tokens, next) && !is_punct(tokens, next + 2, '<');
+        let is_used = is_use
+            && (tokens.get(next).is_none()
+                || is_punct(tokens, next, ';')
+                || is_punct(tokens, next, ',')
+                || word(tokens, next).as_deref() == Some("as"));
+        if is_path || is_used {
+            let start = ident.span().start();
+            self.found.push(RootPath {
+                name: ident.unraw().to_string(),
+                line: start.line,
+                column: start.column + 1,
+            });
+        }
+    }
+}
+
 /// A module of a crate, as far as its own tokens go: the body of an inline `mod` is a module of its own.
 pub struct Module {
     /// The name in the `mod` item, or the name of the crate for its root.
@@ -195,6 +506,14 @@ pub struct Module {
     pub is_public: bool,
     /// Whether it or a module around it silences `dead_code`.
     pub is_allowed: bool,
+    /// Whether it is compiled for tests only: it or a module around it has `#[cfg(test)]`.
+    pub is_test: bool,
+    /// Whether it has a file of its own, so that it is not the body of an inline `mod`.
+    pub is_file: bool,
+    /// Whether it declares a pravel module: an item with `#[module]`, or an `impl Module for`.
+    pub has_module: bool,
+    /// The paths from the root that it writes outside tests.
+    pub root_paths: Vec<RootPath>,
     /// The names it declares itself (`struct`, `enum`, `union`, `type`, `trait`, `mod`) or imports (`use`, also `as`).
     pub declared: HashSet<String>,
     /// The classes that one of its blocks declares with `constructor`: the block writes their `struct`.
@@ -251,7 +570,7 @@ pub fn read_crate(
         crate_name: name,
     };
     let dir = root.parent()?;
-    walk.file(root, None, dir, true, false)?;
+    walk.file(root, None, dir, true, false, false)?;
     Some(Crate {
         is_bin,
         modules: walk.modules,
@@ -278,15 +597,19 @@ impl Walk<'_> {
         dir: &Path,
         is_public: bool,
         is_allowed: bool,
+        is_test: bool,
     ) -> Option<()> {
         let text = fs::read_to_string(path).ok()?;
         let stream: TokenStream = text.parse().ok()?;
         let (attributes, items) = read_items(stream).ok()?;
         self.files.insert(path.to_owned());
         let is_allowed = is_allowed || allows_dead_code(&attributes);
+        let is_test = is_test || attributes.iter().any(|one| is_test_meta(&one.meta));
         let name = mod_name.map_or(self.crate_name, |(name, _)| name);
         let parent = mod_name.map(|(_, parent)| parent);
-        self.module(name, parent, path, dir, items, is_public, is_allowed)
+        self.module(
+            name, parent, path, dir, items, is_public, is_allowed, is_test,
+        )
     }
 
     /// Adds the module with these items and the modules inside it.
@@ -300,14 +623,22 @@ impl Walk<'_> {
         items: Vec<Read>,
         is_public: bool,
         is_allowed: bool,
+        is_test: bool,
     ) -> Option<()> {
         let index = self.modules.len();
+        let around = parent.and_then(|at| self.modules.get(at));
+        // The body of an inline `mod` is in the file of the module around it.
+        let is_file = around.is_none_or(|around| around.file != file);
         self.modules.push(Module {
             name: name.to_owned(),
             parent,
             file: file.to_owned(),
             is_public,
             is_allowed,
+            is_test,
+            is_file,
+            has_module: false,
+            root_paths: Vec::new(),
             declared: HashSet::new(),
             constructed: HashSet::new(),
             tokens: Tokens::default(),
@@ -347,6 +678,7 @@ impl Walk<'_> {
         module.tokens.add(&trees);
         let is_public = module.is_public && matches!(item.vis, Visibility::Public(_));
         let is_allowed = module.is_allowed || allows_dead_code(&item.attrs);
+        let is_test = module.is_test || item.attrs.iter().any(|one| is_test_meta(&one.meta));
         let inside = dir.join(&name);
         if let Some(body) = body {
             // Inner attributes are among `item.attrs`.
@@ -359,6 +691,7 @@ impl Walk<'_> {
                 items,
                 is_public,
                 is_allowed,
+                is_test,
             );
         }
         let (path, below) = match explicit_path(&item.attrs) {
@@ -379,14 +712,22 @@ impl Walk<'_> {
                 (path, inside)
             }
         };
-        self.file(&path, Some((&name, parent)), &below, is_public, is_allowed)
+        let mod_name = Some((name.as_str(), parent));
+        self.file(&path, mod_name, &below, is_public, is_allowed, is_test)
     }
 
     /// Reads an item that is not a `mod` into the module `index`. `trees` are the tokens of the item.
     fn item(&mut self, index: usize, item: &Item, trees: &[TokenTree]) {
+        let parents = |at: &usize| self.modules.get(*at).and_then(|found| found.parent);
+        let depth = std::iter::successors(parents(&index), parents).count();
         let Some(module) = self.modules.get_mut(index) else {
             return;
         };
+        if !module.is_test {
+            let found = &mut module.root_paths;
+            Paths { depth, found }.scan(trees, false, false);
+            module.has_module |= declares_module(item) && !is_test_item(trees);
+        }
         match item {
             Item::Struct(item) => declare(module, &item.ident),
             Item::Enum(item) => declare(module, &item.ident),
@@ -417,6 +758,29 @@ impl Walk<'_> {
             _ => {}
         }
         module.tokens.add(trees);
+    }
+}
+
+/// Tells whether an item declares a pravel module: it has `#[module]`, or it is an `impl Module for`.
+fn declares_module(item: &Item) -> bool {
+    let is_attribute = |attribute: &Attribute| {
+        let last = attribute.path().segments.last();
+        last.is_some_and(|last| last.ident == "module")
+    };
+    match item {
+        Item::Struct(item) => item.attrs.iter().any(is_attribute),
+        Item::Impl(block) => {
+            let implemented = block.trait_.as_ref();
+            let last = implemented.and_then(|(_, path, _)| path.segments.last());
+            // Other crates have traits of this name. Only the one of pravel has `Imports`.
+            let has_imports = block
+                .items
+                .iter()
+                .any(|item| matches!(item, ImplItem::Type(one) if one.ident == "Imports"));
+            block.attrs.iter().any(is_attribute)
+                || (has_imports && last.is_some_and(|last| last.ident == "Module"))
+        }
+        _ => false,
     }
 }
 

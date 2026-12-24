@@ -299,6 +299,69 @@ fn cr10_a_an_empty_class_that_nothing_names() {
     assert_eq!((code, stderr.as_str()), (0, ""));
 }
 
+/// FL-10, FL-11: folders that use each other are a warning of `lint`, after the output of Cargo, which keeps the exit
+/// code of Cargo; with an empty class it is 1. Without a finding nothing is written and Cargo gets the same arguments.
+#[test]
+fn fl10_fl11_folders_that_use_each_other() {
+    let fixture = Fixture::new("folder-loops");
+    let write = |path: &str, text: &str| {
+        let file = fixture.dir.join("app/src").join(path);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+    };
+    write("main.rs", "mod jobs;\nmod profiles;\nfn main() {}\n");
+    for (name, other) in [("jobs", "profiles"), ("profiles", "jobs")] {
+        write(
+            &format!("{name}/mod.rs"),
+            &format!("mod {name}_module;\nuse crate::{other}::X;\n"),
+        );
+        write(&format!("{name}/{name}_module.rs"), "");
+    }
+    let program = fixture.dir.join("cargo");
+    let noisy = STAND_IN.replace("*) exit", "*) echo from-cargo >&2; exit");
+    fs::write(&program, noisy).unwrap();
+    let expected = "from-cargo\nwarning: the folders `jobs` and `profiles` use each other. Move what both need into a folder of its own, or allow it with `allowed-loops = [[\"jobs\", \"profiles\"]]` in `[package.metadata.pravel]`\n  --> app/src/jobs/mod.rs:2:12\n  --> app/src/profiles/mod.rs:2:12\n";
+    let lint = "clippy --workspace --all-targets -- -D warnings";
+    for code in [0, 101] {
+        fs::write(fixture.dir.join("code"), code.to_string()).unwrap();
+        assert_eq!(fixture.run(&["lint"]), (code, expected.to_owned()));
+        assert_eq!(fixture.log().last().unwrap(), lint);
+    }
+    // FL-12: the other commands do not look for loops.
+    fs::write(fixture.dir.join("code"), "0").unwrap();
+    assert_eq!(fixture.run(&["build"]), (0, String::new()));
+
+    write(
+        "profiles/profiles_module.rs",
+        "#[injectable]\nimpl Userz {\n    pub fn all(&self) {}\n}\n",
+    );
+    let text = fs::read_to_string(fixture.dir.join("metadata.json")).unwrap();
+    let mut metadata: serde_json::Value = serde_json::from_str(&text).unwrap();
+    metadata["packages"][0]["metadata"] = json!({"pravel": {"allowed-loops": "jobs"}});
+    fs::write(fixture.dir.join("metadata.json"), metadata.to_string()).unwrap();
+    let (code, stderr) = fixture.run(&["lint"]);
+    assert_eq!(code, 1, "{stderr}");
+    let order = [
+        "from-cargo\n",
+        "warning: `allowed-loops` in `[package.metadata.pravel]` of `app` is not",
+        "warning: the folders `jobs` and `profiles`",
+        "error: nothing names the class `Userz`",
+        "error: could not lint the workspace",
+    ];
+    let places: Vec<usize> = order
+        .iter()
+        .map(|part| stderr.find(part).unwrap())
+        .collect();
+    assert!(places.is_sorted(), "{stderr}");
+
+    write("profiles/profiles_module.rs", "");
+    metadata["packages"][0]["metadata"] =
+        json!({"pravel": {"allowed-loops": [["profiles", "jobs"]]}});
+    fs::write(fixture.dir.join("metadata.json"), metadata.to_string()).unwrap();
+    assert_eq!(fixture.run(&["lint"]), (0, "from-cargo\n".to_owned()));
+    assert_eq!(fixture.log().last().unwrap(), lint);
+}
+
 /// CR-b: the exit code is Cargo's, and `CARGO_TARGET_DIR` and the folder reach it unchanged.
 #[test]
 fn cr5_a_the_environment_and_the_exit_code() {

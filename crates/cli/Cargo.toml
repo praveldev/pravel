@@ -1,6 +1,6 @@
 [package]
 name = "pravel-cli"
-description = "Command line tool of pravel: creates an application, generates modules, controllers and services, and starts, builds and tests a project"
+description = "Command line tool of pravel: creates an application, generates modules, controllers, services, providers, guards and resources, and starts, builds and tests a project"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -197,3 +197,124 @@ impl {pascal}Service {{}}
 "#
     )
 }
+
+/// The `src/<feature>/<snake>.rs` of a new provider.
+pub fn provider_rs(feature: &str, pascal: &str) -> String {
+    format!(
+        r#"//! `{pascal}`, a provider of the {feature} feature.
+
+use pravel::prelude::*;
+
+/// A provider of the {feature} feature.
+#[injectable]
+impl {pascal} {{}}
+"#
+    )
+}
+
+/// The `src/<feature>/guards/mod.rs` of a feature that gets its first guard.
+pub fn guards_mod_rs(feature: &str, snake: &str, pascal: &str) -> String {
+    format!(
+        r#"//! Guards of the {feature} feature.
+
+pub mod {snake}_guard;
+
+pub use self::{snake}_guard::{pascal}Guard;
+"#
+    )
+}
+
+/// The `src/<feature>/guards/<snake>_guard.rs` of a new guard.
+pub fn guard_rs(feature: &str, pascal: &str) -> String {
+    format!(
+        r#"//! `{pascal}Guard`, a guard of the {feature} feature.
+
+use pravel::prelude::*;
+
+/// Decides who may call the routes it is used on. It lets everybody in until `can_activate` is written.
+#[injectable]
+impl CanActivate for {pascal}Guard {{
+    /// Allows every request.
+    async fn can_activate(_ctx: &ExecutionContext) -> Result<bool> {{
+        Ok(true)
+    }}
+}}
+"#
+    )
+}
+
+/// The `src/<snake>/mod.rs` of a new resource.
+pub fn resource_mod_rs(snake: &str, pascal: &str) -> String {
+    format!(
+        r#"//! The {snake} feature. This file lists the files of the folder and exports their types, like an `index.ts`.
+
+pub mod {snake}_controller;
+pub mod {snake}_module;
+pub mod {snake}_service;
+
+pub use self::{snake}_controller::{pascal}Controller;
+pub use self::{snake}_module::{pascal}Module;
+pub use self::{snake}_service::{pascal}Service;
+"#
+    )
+}
+
+/// The `src/<snake>/<snake>_module.rs` of a new resource, which lists its controller and service.
+pub fn resource_module_rs(snake: &str, pascal: &str) -> String {
+    format!(
+        r#"//! Module of the {snake} feature.
+
+use pravel::prelude::*;
+
+use super::{pascal}Controller;
+use super::{pascal}Service;
+
+/// Owns the {snake} feature.
+#[module(controllers = [{pascal}Controller], providers = [{pascal}Service])]
+pub struct {pascal}Module;
+"#
+    )
+}
+
+/// The `src/<snake>/<snake>_controller.rs` of a new resource, with one route that asks the service.
+pub fn resource_controller_rs(snake: &str, pascal: &str, kebab: &str) -> String {
+    format!(
+        r#"//! HTTP routes of the {snake} feature.
+
+use pravel::prelude::*;
+
+use super::{pascal}Service;
+
+/// Serves `/{kebab}`.
+#[controller("{kebab}")]
+impl {pascal}Controller {{
+    fn constructor({snake}_service: {pascal}Service);
+
+    /// Answers `GET /{kebab}`.
+    #[get]
+    pub fn find_all() -> String {{
+        self.{snake}_service.find_all()
+    }}
+}}
+"#
+    )
+}
+
+/// The `src/<snake>/<snake>_service.rs` of a new resource, with the method behind that route.
+pub fn resource_service_rs(snake: &str, pascal: &str, kebab: &str) -> String {
+    format!(
+        r#"//! Business logic of the {snake} feature.
+
+use pravel::prelude::*;
+
+/// Business logic of the {snake} feature.
+#[injectable]
+impl {pascal}Service {{
+    /// Returns the text of the first route.
+    pub fn find_all(&self) -> String {{
+        "This action returns all {kebab}".to_owned()
+    }}
+}}
+"#
+    )
+}

@@ -23,6 +23,9 @@ Usage:
   pravel generate module <name>         alias: g mo
   pravel generate controller <name>     alias: g co
   pravel generate service <name>        alias: g s
+  pravel generate provider <name> <feature>   alias: g pr
+  pravel generate guard <name> <feature>      alias: g gu
+  pravel generate resource <name>             alias: g res
   pravel start [app]                    build and run (cargo run); --watch restarts on changes
   pravel build [app]                    build (cargo build)
   pravel build desktop [app]            installers of an application with a window (cargo tauri build)
@@ -63,6 +66,44 @@ enum Kind {
     Controller,
     /// A service in an existing module.
     Service,
+    /// A provider with a name of its own in an existing module.
+    Provider,
+    /// A guard in the folder of an existing feature.
+    Guard,
+    /// A module with its folder, a controller and a service.
+    Resource,
+}
+
+impl Kind {
+    /// Reads the name or the alias of a generator.
+    fn parse(word: &str) -> Option<Self> {
+        match word {
+            "module" | "mo" => Some(Self::Module),
+            "controller" | "co" => Some(Self::Controller),
+            "service" | "s" => Some(Self::Service),
+            "provider" | "pr" => Some(Self::Provider),
+            "guard" | "gu" => Some(Self::Guard),
+            "resource" | "res" => Some(Self::Resource),
+            _ => None,
+        }
+    }
+
+    /// The name of the generator, written out.
+    fn word(self) -> &'static str {
+        match self {
+            Self::Module => "module",
+            Self::Controller => "controller",
+            Self::Service => "service",
+            Self::Provider => "provider",
+            Self::Guard => "guard",
+            Self::Resource => "resource",
+        }
+    }
+
+    /// Whether the command takes the feature folder to put the file into, after the name (rule CG7).
+    fn takes_feature(self) -> bool {
+        matches!(self, Self::Provider | Self::Guard)
+    }
 }
 
 /// Runs the command in `args` (without the program name) with `cwd` as the current folder. Results go to `out`,
@@ -137,31 +178,30 @@ fn new_command(args: &[&str], cwd: &Path, out: &mut dyn Write) -> Result<(), Fai
     new_application(name, pravel, cwd, out)
 }
 
-/// Reads the arguments of `generate`: a kind and a name.
+/// Reads the arguments of `generate`: a kind, a name and, for a provider and a guard, a feature (rule CG7).
 fn generate_command(args: &[&str], cwd: &Path, out: &mut dyn Write) -> Result<(), Failure> {
-    let (kind, name) = match args {
-        [] => {
-            return Err(Failure::Usage(
-                "`generate` needs module, controller or service".to_owned(),
-            ));
-        }
-        [kind, rest @ ..] => {
-            let kind = match *kind {
-                "module" | "mo" => Kind::Module,
-                "controller" | "co" => Kind::Controller,
-                "service" | "s" => Kind::Service,
-                other => return Err(Failure::Usage(format!("unknown generator `{other}`"))),
-            };
-            match rest {
-                [] => return Err(Failure::Usage("`generate` needs a name".to_owned())),
-                [name] => (kind, *name),
-                [_, extra, ..] => {
-                    return Err(Failure::Usage(format!("unexpected argument `{extra}`")));
-                }
-            }
-        }
+    let Some((&word, names)) = args.split_first() else {
+        return Err(Failure::Usage(
+            "`generate` needs module, controller, service, provider, guard or resource".to_owned(),
+        ));
     };
-    generate(kind, name, cwd, out)
+    let kind =
+        Kind::parse(word).ok_or_else(|| Failure::Usage(format!("unknown generator `{word}`")))?;
+    let (name, feature, extra) = match names {
+        [] => return Err(Failure::Usage("`generate` needs a name".to_owned())),
+        [name, rest @ ..] if !kind.takes_feature() => (*name, None, rest.first()),
+        [_] => {
+            let word = kind.word();
+            return Err(Failure::Usage(format!(
+                "`generate {word}` needs the feature to put it into: pravel generate {word} <name> <feature>"
+            )));
+        }
+        [name, feature, rest @ ..] => (*name, Some(*feature), rest.first()),
+    };
+    if let Some(extra) = extra {
+        return Err(Failure::Usage(format!("unexpected argument `{extra}`")));
+    }
+    generate(kind, name, feature, cwd, out)
 }
 
 /// Where the dependencies on pravel come from (rule CP1).
@@ -459,88 +499,32 @@ pub(crate) fn refuse_clash(
     Ok(())
 }
 
-/// Generates a module, controller or service in the package at `cwd` (`nest generate`).
-fn generate(kind: Kind, text: &str, cwd: &Path, out: &mut dyn Write) -> Result<(), Failure> {
+/// Generates `kind` in the package at `cwd` (`nest generate`). `feature` is the folder that a provider or a guard is
+/// put into, and `None` for the other kinds. Fails, without changing anything, when a name is invalid, the feature is
+/// missing, or a file or a class of the name exists.
+fn generate(
+    kind: Kind,
+    text: &str,
+    feature: Option<&str>,
+    cwd: &Path,
+    out: &mut dyn Write,
+) -> Result<(), Failure> {
     let name = Name::parse(text)?;
+    // The other kinds live in the folder of their own name.
+    let home = feature.map(Name::parse).transpose()?;
     if !cwd.join("Cargo.toml").is_file() {
         return Err(Failure::Error("no `Cargo.toml` here".to_owned()));
     }
-    let (snake, pascal, kebab) = (name.snake(), name.pascal(), name.kebab());
-    let folder = format!("src/{snake}");
-    let module_file = format!("{folder}/{snake}_module.rs");
-    let mod_file = format!("{folder}/mod.rs");
+    let home = home.as_ref().unwrap_or(&name);
+    refuse_inception(kind, text, &name, home)?;
+    let typed = feature.unwrap_or(text);
     let mut plan = Plan::default();
     match kind {
-        Kind::Module => {
-            if cwd.join(format!("src/{snake}.rs")).exists() {
-                return Err(Failure::Error(format!(
-                    "`src/{snake}.rs` already exists. Nothing was changed"
-                )));
-            }
-            let class = format!("{pascal}Module");
-            let import = format!("crate::{snake}::{class}");
-            refuse_clash(cwd, "src/app_module.rs", &class, &import, "module")?;
-            plan.create(&mod_file, templates::feature_mod_rs(&snake, &pascal));
-            plan.create(&module_file, templates::feature_module_rs(&snake, &pascal));
-            let root_file = crate_root(cwd)?;
-            plan_edit(
-                &mut plan,
-                cwd,
-                &root_file,
-                &[Step::Item(format!("pub mod {snake};"))],
-            );
-            let steps = [
-                Step::Item(format!("use crate::{snake}::{pascal}Module;")),
-                Step::Entry {
-                    key: "imports",
-                    class: format!("{pascal}Module"),
-                },
-            ];
-            plan_edit(&mut plan, cwd, "src/app_module.rs", &steps);
+        Kind::Module | Kind::Resource => plan_feature(&mut plan, cwd, kind, &name)?,
+        Kind::Controller | Kind::Service | Kind::Provider => {
+            plan_class(&mut plan, cwd, kind, &name, home, typed)?;
         }
-        Kind::Controller | Kind::Service => {
-            if !cwd.join(&module_file).is_file() {
-                return Err(Failure::Error(format!(
-                    "there is no module `{snake}`. Create it first: pravel generate module {text}"
-                )));
-            }
-            let (what, class, key, file, template) = match kind {
-                Kind::Controller => (
-                    "controller",
-                    format!("{pascal}Controller"),
-                    "controllers",
-                    format!("{folder}/{snake}_controller.rs"),
-                    templates::feature_controller_rs(&snake, &pascal, &kebab),
-                ),
-                _ => (
-                    "service",
-                    format!("{pascal}Service"),
-                    "providers",
-                    format!("{folder}/{snake}_service.rs"),
-                    templates::feature_service_rs(&snake, &pascal),
-                ),
-            };
-            let exported = format!("self::{snake}_{what}::{class}");
-            refuse_clash(cwd, &module_file, &class, &format!("super::{class}"), what)?;
-            refuse_clash(cwd, &mod_file, &class, &exported, what)?;
-            plan.create(&file, template);
-            let exports = [
-                Step::Item(format!("pub mod {snake}_{what};")),
-                Step::Item(format!("pub use self::{snake}_{what}::{class};")),
-            ];
-            let exported = plan_edit(&mut plan, cwd, &mod_file, &exports);
-            let register = [
-                Step::Item(format!("use super::{class};")),
-                Step::Entry { key, class },
-            ];
-            plan_dependent_edit(
-                &mut plan,
-                cwd,
-                &module_file,
-                &register,
-                (&mod_file, exported),
-            );
-        }
+        Kind::Guard => plan_guard(&mut plan, cwd, &name, home, typed)?,
     }
     plan.apply(cwd)?;
     for (path, _) in plan.creates() {
@@ -552,7 +536,285 @@ fn generate(kind: Kind, text: &str, cwd: &Path, out: &mut dyn Write) -> Result<(
     for note in plan.notes() {
         writeln!(out, "{note}").ok();
     }
+    // The last line (rule CG11): nothing registers a guard, so the user has to name it.
+    if kind == Kind::Guard {
+        writeln!(
+            out,
+            "note: it does nothing until it is used: #[use_guards({}Guard)] on a controller or a route",
+            name.pascal()
+        )
+        .ok();
+    }
     Ok(())
+}
+
+/// Refuses a file that would be a module inside a module of the same name, which clippy and so `pravel lint` refuse: a
+/// provider named like its feature, and a guard of a feature named `guards` (rule CG18).
+fn refuse_inception(kind: Kind, text: &str, name: &Name, home: &Name) -> Result<(), Failure> {
+    if kind == Kind::Provider && name.snake() == home.snake() {
+        return Err(Failure::Error(format!(
+            "`{text}` is the name of the feature itself. Choose another name, such as `{}-repository`",
+            home.kebab()
+        )));
+    }
+    if kind == Kind::Guard && home.snake() == "guards" {
+        return Err(Failure::Error(
+            "`src/guards/guards` would be a module inside one of its own name, which clippy refuses. Nothing was changed. \
+             Choose another feature, such as `common`"
+                .to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+/// Plans the folder of a new module or resource and its registration in the crate root and the root module. Fails when
+/// `src/<name>.rs` exists, for a resource also when the folder `src/<name>` exists, or when the root module has a class
+/// of that name already.
+fn plan_feature(plan: &mut Plan, cwd: &Path, kind: Kind, name: &Name) -> Result<(), Failure> {
+    let (snake, pascal, kebab) = (name.snake(), name.pascal(), name.kebab());
+    if cwd.join(format!("src/{snake}.rs")).exists() {
+        return Err(Failure::Error(format!(
+            "`src/{snake}.rs` already exists. Nothing was changed"
+        )));
+    }
+    let folder = format!("src/{snake}");
+    // A resource writes a whole folder, so it completes none that is there (rule CG12).
+    if kind == Kind::Resource {
+        refuse_existing(cwd, &folder)?;
+    }
+    let class = format!("{pascal}Module");
+    let import = format!("crate::{snake}::{class}");
+    refuse_clash(cwd, "src/app_module.rs", &class, &import, kind.word())?;
+    let spellings = [
+        class.clone(),
+        format!("self::{class}"),
+        format!("super::{class}"),
+        import,
+    ];
+    let listed = ("src/app_module.rs", "imports");
+    refuse_listed(cwd, listed, &class, &spellings, kind.word())?;
+    let mod_file = format!("{folder}/mod.rs");
+    let module_file = format!("{folder}/{snake}_module.rs");
+    if kind == Kind::Resource {
+        plan.create(mod_file, templates::resource_mod_rs(&snake, &pascal));
+        plan.create(module_file, templates::resource_module_rs(&snake, &pascal));
+        plan.create(
+            format!("{folder}/{snake}_controller.rs"),
+            templates::resource_controller_rs(&snake, &pascal, &kebab),
+        );
+        plan.create(
+            format!("{folder}/{snake}_service.rs"),
+            templates::resource_service_rs(&snake, &pascal, &kebab),
+        );
+    } else {
+        plan.create(mod_file, templates::feature_mod_rs(&snake, &pascal));
+        plan.create(module_file, templates::feature_module_rs(&snake, &pascal));
+    }
+    let root_file = crate_root(cwd)?;
+    plan_edit(
+        plan,
+        cwd,
+        &root_file,
+        &[Step::Item(format!("pub mod {snake};"))],
+    );
+    let import = format!("use crate::{snake}::{class};");
+    let steps = registration(cwd, "src/app_module.rs", import, "imports", class);
+    plan_edit(plan, cwd, "src/app_module.rs", &steps);
+    Ok(())
+}
+
+/// Plans a controller, service or provider in the module `home`, which the user typed as `typed`, and its registration
+/// there. A controller and a service are named after the module; a provider keeps its own name (rule CG8). Fails when
+/// there is no such module or a class of the name exists.
+fn plan_class(
+    plan: &mut Plan,
+    cwd: &Path,
+    kind: Kind,
+    name: &Name,
+    home: &Name,
+    typed: &str,
+) -> Result<(), Failure> {
+    let feature = home.snake();
+    let folder = format!("src/{feature}");
+    let module_file = format!("{folder}/{feature}_module.rs");
+    let mod_file = format!("{folder}/mod.rs");
+    if !cwd.join(&module_file).is_file() {
+        return Err(Failure::Error(format!(
+            "there is no module `{feature}`. Create it first: pravel generate module {typed}"
+        )));
+    }
+    let pascal = home.pascal();
+    let (stem, class, key, template) = match kind {
+        Kind::Controller => (
+            format!("{feature}_controller"),
+            format!("{pascal}Controller"),
+            "controllers",
+            templates::feature_controller_rs(&feature, &pascal, &home.kebab()),
+        ),
+        Kind::Provider => (
+            name.snake(),
+            name.pascal(),
+            "providers",
+            templates::provider_rs(&feature, &name.pascal()),
+        ),
+        _ => (
+            format!("{feature}_service"),
+            format!("{pascal}Service"),
+            "providers",
+            templates::feature_service_rs(&feature, &pascal),
+        ),
+    };
+    if kind == Kind::Provider {
+        refuse_existing(cwd, &format!("{folder}/{stem}/mod.rs"))?;
+        refuse_unusual_mod(cwd, &mod_file, &stem, "provider")?;
+    }
+    let exported = format!("self::{stem}::{class}");
+    let what = kind.word();
+    refuse_clash(cwd, &module_file, &class, &format!("super::{class}"), what)?;
+    refuse_clash(cwd, &mod_file, &class, &exported, what)?;
+    let spellings = [
+        class.clone(),
+        format!("self::{class}"),
+        format!("super::{class}"),
+        format!("crate::{feature}::{class}"),
+    ];
+    refuse_listed(cwd, (&module_file, key), &class, &spellings, what)?;
+    plan.create(format!("{folder}/{stem}.rs"), template);
+    let exports = [
+        Step::Item(format!("pub mod {stem};")),
+        Step::Item(format!("pub use self::{stem}::{class};")),
+    ];
+    let exported = plan_edit(plan, cwd, &mod_file, &exports);
+    let import = format!("use super::{class};");
+    let register = registration(cwd, &module_file, import, key, class);
+    plan_dependent_edit(plan, cwd, &module_file, &register, (&mod_file, exported));
+    Ok(())
+}
+
+/// The steps that register `class` in the list `key` of `file`: the `use` line `import` and the entry. The `use` is left
+/// out when the list names the class by a path already, because nothing would use it.
+fn registration(
+    cwd: &Path,
+    file: &str,
+    import: String,
+    key: &'static str,
+    class: String,
+) -> Vec<Step> {
+    let by_path = fs::read_to_string(cwd.join(file))
+        .is_ok_and(|text| edit::listed_by_path(&text, key, &class));
+    let import = (!by_path).then_some(Step::Item(import));
+    import
+        .into_iter()
+        .chain([Step::Entry { key, class }])
+        .collect()
+}
+
+/// Plans a guard in `guards/` of the feature `home`, which the user typed as `typed` (rule CG10). No module changes.
+/// Fails when the feature has no `mod.rs`, a file of one of the modules exists in another place, a `mod` or `use` line
+/// would keep one of the new files from being compiled, or `guards/mod.rs` has a class of the name already.
+fn plan_guard(
+    plan: &mut Plan,
+    cwd: &Path,
+    name: &Name,
+    home: &Name,
+    typed: &str,
+) -> Result<(), Failure> {
+    let (feature, snake, pascal) = (home.snake(), name.snake(), name.pascal());
+    let folder = format!("src/{feature}");
+    let mod_file = format!("{folder}/mod.rs");
+    if !cwd.join(&mod_file).is_file() {
+        return Err(Failure::Error(format!(
+            "there is no `{mod_file}`. Create the feature first: pravel generate module {typed}"
+        )));
+    }
+    let guards_file = format!("{folder}/guards/mod.rs");
+    let (stem, class) = (format!("{snake}_guard"), format!("{pascal}Guard"));
+    refuse_existing(cwd, &format!("{folder}/guards.rs"))?;
+    refuse_existing(cwd, &format!("{folder}/guards/{stem}/mod.rs"))?;
+    refuse_unusual_mod(cwd, &mod_file, "guards", "guard")?;
+    refuse_unusual_mod(cwd, &guards_file, &stem, "guard")?;
+    let exported = format!("self::{stem}::{class}");
+    refuse_clash(cwd, &guards_file, &class, &exported, "guard")?;
+    plan.create(
+        format!("{folder}/guards/{stem}.rs"),
+        templates::guard_rs(&feature, &pascal),
+    );
+    // A `mod guards` of any visibility counts as there already.
+    plan_edit(
+        plan,
+        cwd,
+        &mod_file,
+        &[Step::Item("pub mod guards;".to_owned())],
+    );
+    if cwd.join(&guards_file).symlink_metadata().is_ok() {
+        let exports = [
+            Step::Item(format!("pub mod {stem};")),
+            Step::Item(format!("pub use self::{stem}::{class};")),
+        ];
+        plan_edit(plan, cwd, &guards_file, &exports);
+    } else {
+        plan.create(
+            guards_file,
+            templates::guards_mod_rs(&feature, &snake, &pascal),
+        );
+    }
+    Ok(())
+}
+
+/// Refuses to generate `class` when the list `key` of the `#[module]` in `file` has another entry of that name, which
+/// would be taken for the new class (rule CG19). `spellings` are the ways to write the new class itself. A file that is
+/// missing or cannot be edited is left to [`plan_edit`].
+fn refuse_listed(
+    cwd: &Path,
+    (file, key): (&str, &str),
+    class: &str,
+    spellings: &[String],
+    what: &str,
+) -> Result<(), Failure> {
+    let Ok(text) = fs::read_to_string(cwd.join(file)) else {
+        return Ok(());
+    };
+    let Some(entry) = edit::entry_in_the_way(&text, key, class, spellings) else {
+        return Ok(());
+    };
+    Err(Failure::Error(format!(
+        "`{file}` lists `{entry}` in `{key}` already, so the new {what} would not be the one registered. \
+         Nothing was changed. Choose another name, or remove that entry"
+    )))
+}
+
+/// Refuses to add `mod name` for a new `what` when `file` has a `mod` of that name that does not stand for the new file
+/// or folder, or another item of that name (rule CG20). A file that is missing or unreadable is left to [`plan_edit`].
+fn refuse_unusual_mod(cwd: &Path, file: &str, name: &str, what: &str) -> Result<(), Failure> {
+    let Ok(text) = fs::read_to_string(cwd.join(file)) else {
+        return Ok(());
+    };
+    if let Some(form) = edit::unusual_mod(&text, name) {
+        return Err(Failure::Error(format!(
+            "`{file}` declares `mod {name}` {form}, so the new {what} would not be the module that is compiled. \
+             Nothing was changed. Write `mod {name};` there instead, or remove that declaration"
+        )));
+    }
+    if edit::declares_type(&text, name)
+        || edit::imports_elsewhere(&text, name, &format!("self::{name}"))
+    {
+        return Err(Failure::Error(format!(
+            "`{file}` has another item named `{name}`, so `mod {name}` would clash with it. Nothing was changed. \
+             Rename or remove that item"
+        )));
+    }
+    Ok(())
+}
+
+/// Refuses to go on when `file`, a file or a folder, is there already: a command never adds to it or makes a second
+/// file for one module (rules CG12 and CG13).
+fn refuse_existing(cwd: &Path, file: &str) -> Result<(), Failure> {
+    if cwd.join(file).symlink_metadata().is_err() {
+        return Ok(());
+    }
+    Err(Failure::Error(format!(
+        "`{file}` already exists. Nothing was changed"
+    )))
 }
 
 /// The crate root of the package at `cwd`: `src/lib.rs`, or `src/main.rs` without one.

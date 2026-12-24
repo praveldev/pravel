@@ -4,12 +4,21 @@ Pravel follows [Semantic Versioning](https://semver.org). Before 1.0, a new mino
 
 ## Unreleased
 
+`pravel-cli` generates more of an application.
+
+- `pravel generate provider <name> <feature>` (`g pr`) writes an injectable with a name of its own, such as a repository, and lists it in the module of the feature.
+- `pravel generate guard <name> <feature>` (`g gu`) writes a guard into `<feature>/guards/`. It lets everybody in until it is written and does nothing until `#[use_guards]` names it.
+- `pravel generate resource <name>` (`g res`) writes a module, a controller and a service with one route, without CRUD.
+- These three refuse, and change nothing, when they cannot do the whole job: for example a provider named like its feature, a `mod` line that would keep the new file from being compiled, or a resource whose folder exists.
+- `pravel generate` now refuses, for `module`, `controller` and `service` too, when the list of the `#[module]` has another entry with the name of the new class, such as `crate::shared::CatsService` or a generic one. Before, it added only the `use` and reported success. Choose another name, or remove that entry.
+
 `pravel-cli` knows applications in a desktop window, with the extension `pravel-app` (not yet on crates.io).
 
 - `pravel add app` adds `pravel-app` and writes the files of a Tauri window. It overwrites no file of yours.
 - `pravel build desktop` makes installers with `cargo tauri build`, which needs `cargo install tauri-cli --version "^2" --locked`.
 - `pravel start` runs `cargo tauri dev` when `tauri.conf.json` sets `build.devUrl`, and `--watch` also watches the page and the configuration of the window.
 - `pravel lint` finds a `#[commands]` block whose class nothing names, as it does for controllers.
+- `pravel lint` warns about feature folders of one crate whose sources use each other in a loop, which `#[module]` cannot see. A warning does not change the exit code. List a loop that is meant in `Cargo.toml`: `allowed-loops = [["jobs", "profiles"]]` in `[package.metadata.pravel]`.
 
 ## 0.1.0
 

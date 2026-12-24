@@ -28,6 +28,74 @@ pub fn add_to_module(source: &str, key: &str, class: &str) -> Result<String, Str
     Ok(result)
 }
 
+/// The first entry of the list `key` of the only `#[module]` in `source` that has the name `class` and is written in none
+/// of the ways of `spellings`, for example `crate::shared::Store` or `Store<Item>` for `Store`: the new class would be
+/// taken for listed, or listed beside another of its name. `None` when there is none, also for a file that
+/// [`add_to_module`] does not edit, which says so itself.
+pub fn entry_in_the_way(
+    source: &str,
+    key: &str,
+    class: &str,
+    spellings: &[String],
+) -> Option<String> {
+    check_text(source).ok()?;
+    let (_, list) = locate(&parse(source).ok()?, key).ok()?;
+    let tokens = list?.tokens;
+    let entry = entries(&tokens).into_iter().find(|entry| {
+        let written: String = entry.iter().map(ToString::to_string).collect();
+        entry_name(entry).as_deref() == Some(class) && !spellings.contains(&written)
+    })?;
+    let range = start_of(entry.first()?)..end_of(entry.last()?);
+    source.get(range).map(str::to_owned)
+}
+
+/// Whether the list `key` of the only `#[module]` in `source` names `class`, and only by `super::` or `crate::` paths.
+/// Such an entry needs no `use`. A plain name and a `self::` path need one, because they name what is in scope.
+pub fn listed_by_path(source: &str, key: &str, class: &str) -> bool {
+    let list = check_text(source)
+        .and_then(|()| parse(source))
+        .and_then(|file| locate(&file, key));
+    let Ok((_, Some(list))) = list else {
+        return false;
+    };
+    let mut named = entries(&list.tokens)
+        .into_iter()
+        .filter(|entry| entry_name(entry).as_deref() == Some(class))
+        .peekable();
+    named.peek().is_some()
+        && named.all(|entry| {
+            let written: String = entry.iter().map(ToString::to_string).collect();
+            written.starts_with("super::") || written.starts_with("crate::")
+        })
+}
+
+/// How a top-level `mod name` of `source` is written when it does not stand for the file or folder of that name next to
+/// it: "with a body", "with `#[path]`" or "with `#[cfg]`". `None` without such a `mod`, and for a text that does not
+/// parse.
+pub fn unusual_mod(source: &str, name: &str) -> Option<&'static str> {
+    let file = syn::parse_file(source).ok()?;
+    file.items.iter().find_map(|item| {
+        let Item::Mod(item) = item else { return None };
+        if item.ident != name {
+            return None;
+        }
+        if item.content.is_some() {
+            return Some("with a body");
+        }
+        item.attrs.iter().find_map(|attr| {
+            let has_path = || {
+                matches!(&attr.meta, syn::Meta::List(list) if list.tokens.clone().into_iter()
+                    .any(|token| matches!(token, TokenTree::Ident(ident) if ident == "path")))
+            };
+            if attr.path().is_ident("path") || (attr.path().is_ident("cfg_attr") && has_path()) {
+                Some("with `#[path]`")
+            } else {
+                attr.path().is_ident("cfg").then_some("with `#[cfg]`")
+            }
+        })
+    })
+}
+
 /// Adds a top-level `use` or `mod` line unless it is there already, in the place `rustfmt` keeps it in: sorted among
 /// the neighbouring lines of the same kind. `use` lines are never merged. Fails when `source` does not parse or `line`
 /// is neither a `use` nor a `mod` declaration.
@@ -81,6 +149,27 @@ pub fn declares(source: &str, name: &str) -> bool {
     })
 }
 
+/// Whether the top level of `source` declares a type or a trait named `name`, or a crate under that name: items that a
+/// `mod name` would clash with. Functions, constants and statics do not. A text that does not parse declares nothing.
+pub fn declares_type(source: &str, name: &str) -> bool {
+    let Ok(file) = syn::parse_file(source) else {
+        return false;
+    };
+    file.items.iter().any(|item| {
+        let ident = match item {
+            Item::Struct(item) => Some(&item.ident),
+            Item::Enum(item) => Some(&item.ident),
+            Item::Union(item) => Some(&item.ident),
+            Item::Trait(item) => Some(&item.ident),
+            Item::TraitAlias(item) => Some(&item.ident),
+            Item::Type(item) => Some(&item.ident),
+            Item::ExternCrate(item) => Some(item.rename.as_ref().map_or(&item.ident, |new| &new.1)),
+            _ => None,
+        };
+        ident.is_some_and(|ident| ident == name)
+    })
+}
+
 /// Whether a top-level `use` of `source` brings in `name` from another path than `path`, as in `use crate::old::Name;`
 /// or `use old::Other as Name;` when `path` is `crate::cats::Name` (rule CG6). The same path is no clash, so that the
 /// line that a command adds can be there already. A text that does not parse imports nothing.
@@ -91,37 +180,12 @@ pub fn imports_elsewhere(source: &str, name: &str, path: &str) -> bool {
     let mut found = Vec::new();
     for item in &file.items {
         if let Item::Use(item) = item {
-            bindings(&item.tree, &mut Vec::new(), &mut found);
+            leaves(&item.tree, &[], &mut found);
         }
     }
     found
         .iter()
-        .any(|(bound, from)| bound == name && from != path)
-}
-
-/// Collects the names that a `use` tree binds, each with the path it comes from, as `(name, "a::b::Name")`. A glob binds
-/// none.
-fn bindings(tree: &UseTree, prefix: &mut Vec<String>, found: &mut Vec<(String, String)>) {
-    let mut add = |from: &syn::Ident, bound: &syn::Ident| {
-        let mut path = prefix.clone();
-        path.push(from.to_string());
-        found.push((bound.to_string(), path.join("::")));
-    };
-    match tree {
-        UseTree::Name(name) => add(&name.ident, &name.ident),
-        UseTree::Rename(rename) => add(&rename.ident, &rename.rename),
-        UseTree::Path(path) => {
-            prefix.push(path.ident.to_string());
-            bindings(&path.tree, prefix, found);
-            prefix.pop();
-        }
-        UseTree::Group(group) => {
-            for tree in &group.items {
-                bindings(tree, prefix, found);
-            }
-        }
-        UseTree::Glob(_) => {}
-    }
+        .any(|leaf| leaf.binding.as_deref() == Some(name) && leaf.path.join("::") != path)
 }
 
 /// Refuses text that this module does not edit: a byte order mark or a `#!` line at the start.
@@ -261,9 +325,32 @@ fn find_list(tokens: &[TokenTree], key: &str) -> Result<Option<Delimited>, Strin
 
 /// Whether the entries of a list contain `class`, compared by the last name of the path before any generics.
 fn lists(tokens: &[TokenTree], class: &str) -> bool {
-    tokens
-        .split(is_comma)
+    entries(tokens)
+        .into_iter()
         .any(|entry| entry_name(entry).as_deref() == Some(class))
+}
+
+/// Splits a list at its commas, except those between `<` and `>`, which separate generic arguments.
+fn entries(tokens: &[TokenTree]) -> Vec<&[TokenTree]> {
+    let mut depth = 0_usize;
+    let mut arrow = false;
+    tokens
+        .split(|token| {
+            if let TokenTree::Punct(punct) = token {
+                match punct.as_char() {
+                    '<' => depth += 1,
+                    // The `>` of `->` closes nothing.
+                    '>' if !arrow => depth = depth.saturating_sub(1),
+                    _ => {}
+                }
+                arrow = punct.as_char() == '-';
+            } else {
+                arrow = false;
+            }
+            depth == 0 && is_comma(token)
+        })
+        .filter(|entry| !entry.is_empty())
+        .collect()
 }
 
 /// Whether a token is a comma.

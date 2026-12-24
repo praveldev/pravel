@@ -34,6 +34,8 @@ pub struct Package {
     pub targets: Vec<Target>,
     /// The `default-run` of the package.
     pub default_run: Option<String>,
+    /// The value of `allowed-loops` in `[package.metadata.pravel]`, `None` without one.
+    pub allowed_loops: Option<Value>,
     /// Whether the workspace has it as a member.
     pub member: bool,
     /// The identifier Cargo gives it.
@@ -224,6 +226,7 @@ impl Project {
                     .collect(),
                 targets: read_targets(package),
                 default_run: package.get("default_run").and_then(text),
+                allowed_loops: package.pointer("/metadata/pravel/allowed-loops").cloned(),
                 member: members.contains(&id),
                 id,
                 deps: Vec::new(),
