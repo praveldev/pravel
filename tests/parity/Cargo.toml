@@ -1,0 +1,115 @@
+# A workspace of its own, like the examples: it takes the extensions from their repositories and the framework from
+# this checkout. Run it here: `cargo test`.
+[workspace]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/praveldev/pravel"
+
+[workspace.dependencies]
+pravel = { git = "https://github.com/praveldev/pravel" }
+pravel-testing = { git = "https://github.com/praveldev/pravel" }
+pravel-auth = { git = "https://github.com/praveldev/auth" }
+pravel-cache = { git = "https://github.com/praveldev/cache" }
+pravel-config = { git = "https://github.com/praveldev/config" }
+pravel-cqrs = { git = "https://github.com/praveldev/cqrs" }
+pravel-event-emitter = { git = "https://github.com/praveldev/event-emitter" }
+pravel-openapi = { git = "https://github.com/praveldev/openapi" }
+pravel-schedule = { git = "https://github.com/praveldev/schedule" }
+pravel-terminus = { git = "https://github.com/praveldev/terminus" }
+pravel-throttler = { git = "https://github.com/praveldev/throttler" }
+pravel-validation = { git = "https://github.com/praveldev/validation" }
+pravel-websockets = { git = "https://github.com/praveldev/websockets" }
+
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+futures-core = { version = "0.3", default-features = false }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+http-body-util = "0.1.5"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = "1"
+serde_json = "1"
+tokio = "1.55"
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+tokio-tungstenite = "0.29"
+tower = "0.5.3"
+tracing = "0.1.45"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+indexing_slicing = "deny"
+
+# The framework of this checkout, also for the extensions, which take it from Git.
+[patch."https://github.com/praveldev/pravel"]
+pravel = { path = "../../crates/pravel" }
+pravel-testing = { path = "../../crates/testing" }
+
+[package]
+name = "pravel-parity"
+description = "Behaviour tests comparing pravel with NestJS"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+pravel = { workspace = true, features = ["microservices"] }
+axum.workspace = true
+http-body-util = { workspace = true, features = ["channel"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tower = { workspace = true, features = ["util"] }
+tracing.workspace = true
+
+[dev-dependencies]
+# Gateways of 0.6 (WS and WM): the crate, and a browser-like client over a real socket.
+pravel-websockets.workspace = true
+tokio-tungstenite.workspace = true
+futures-util.workspace = true
+# HTTPS of 0.6 (SM4): the feature, and a client that trusts the fixture certificate.
+pravel = { workspace = true, features = ["tls"] }
+rustls.workspace = true
+tokio-rustls.workspace = true
+# The `Stream` trait of the streams that the SSE tests hand to `Reply::sse`.
+futures-core.workspace = true
+# The testing module of 0.4, with the in-memory microservice.
+pravel-testing = { workspace = true, features = ["microservices"] }
+# The extension crates of 0.7 to 0.9, one test file each and one application with all of them together.
+pravel-auth.workspace = true
+pravel-cache.workspace = true
+pravel-config.workspace = true
+pravel-cqrs.workspace = true
+pravel-event-emitter.workspace = true
+pravel-openapi.workspace = true
+pravel-schedule.workspace = true
+pravel-terminus.workspace = true
+pravel-throttler.workspace = true
+pravel-validation.workspace = true
+# The derive of `pravel-openapi` writes `schemars::` paths, so an application depends on it too.
+schemars = "1.2"
+# Paused time, for the limits of the throttler.
+tokio = { workspace = true, features = ["test-util"] }
+# The sample application, written with macros. Q1-a compares it with its hand-written copy.
+cats-app = { path = "../../examples/01-cats-app" }
+
+[[bench]]
+name = "overhead"
+harness = false

@@ -27,6 +27,12 @@ The messages of the compiler for wrong programs are recorded in `crates/macros/t
 TRYBUILD=overwrite PRAVEL_REQUIRE_UI=1 cargo test -p pravel-macros --test ui
 ```
 
+The tests that compare Pravel with NestJS are a workspace of their own in `tests/parity`, because they use the extensions as well. Run them after a change to routing, the pipeline, the lifecycle or messages:
+
+```bash
+(cd tests/parity && cargo test)
+```
+
 ## Rules for the code
 
 1. **The core works without macros.** A macro only writes builder calls that a user could write by hand.

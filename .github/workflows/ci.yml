@@ -68,6 +68,19 @@ jobs:
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
 
+  # The comparison with NestJS: the order of the pipeline, routing, lifecycle and messages. A workspace like `examples`.
+  parity:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tests/parity
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - run: rustup toolchain install "$PINNED" --profile minimal --component clippy,rustfmt && rustup default "$PINNED"
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+
   stable:
     runs-on: ubuntu-latest
     steps:
