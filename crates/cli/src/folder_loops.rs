@@ -840,7 +840,7 @@ mod tests {
             ("c", &["a"]),
             ("d", &["a"]),
         ];
-        assert_eq!(graph("group", group, None), ["a b c"]);
+        assert_eq!(graph("two-of-three", group, None), ["a b c"]);
         // The shortest loop wins over an earlier name.
         let shorter: &[(&str, &[&str])] = &[
             ("a", &["b"]),
