@@ -443,6 +443,29 @@ fn the_application_is_sync() {
     sync::<App<RouteModule<Mixed>, AxumAdapter>>();
 }
 
+/// CL-4: a limit of 0 connections fails `listen` before `init` starts, so before any startup hook, and before the
+/// address is bound: an address that is already taken still reports the limit.
+#[tokio::test]
+async fn a_limit_of_no_connections_fails_listen() {
+    let taken = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = taken.local_addr().unwrap();
+    let mut app = Factory::create_with_adapter::<RouteModule<Mixed>, _>(AxumAdapter::new())
+        .await
+        .unwrap();
+    app.set_max_connections(Some(0));
+    let initialized = Arc::new(Mutex::new(false));
+    let seen = initialized.clone();
+    app.on_routes(move |_| {
+        *seen.lock().unwrap() = true;
+        Ok(())
+    });
+    let error = app.listen(address).await.unwrap_err();
+    assert!(matches!(error, AppError::Listen { .. }), "{error}");
+    let text = error.to_string();
+    assert!(text.contains("limit on connections"), "{text}");
+    assert!(!*initialized.lock().unwrap());
+}
+
 /// SM4-d: without the feature `tls`, `listen` with HTTPS set fails with the text of SM-R10, and nothing is bound.
 #[cfg(not(feature = "tls"))]
 #[tokio::test]

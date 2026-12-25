@@ -61,6 +61,8 @@ pub struct ServeOptions {
     pub header_read_timeout: Option<Duration>,
     /// Serve HTTPS with these keys. `None`, the default, serves plain HTTP.
     pub https: Option<HttpsOptions>,
+    /// How many connections may be open at once (`server.maxConnections` in Node). `None` means no limit.
+    pub max_connections: Option<usize>,
 }
 
 /// A certificate chain and private key for HTTPS (`httpsOptions`), as PEM.
@@ -107,6 +109,7 @@ impl Default for ServeOptions {
         Self {
             header_read_timeout: Some(DEFAULT_HEADER_READ_TIMEOUT),
             https: None,
+            max_connections: None,
         }
     }
 }

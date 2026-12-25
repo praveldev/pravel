@@ -1,0 +1,13 @@
+error[E0308]: mismatched types
+  --> tests/ui/u48_metadata_value_type.rs:12:32
+   |
+12 |     #[set_metadata(BODY_LIMIT, "6mb")]
+   |                    ----------  ^^^^^ expected `usize`, found `&str`
+   |                    |
+   |                    arguments to this method are incorrect
+   |
+note: method defined here
+  --> $WORKSPACE/crates/core/src/route.rs
+   |
+   |     pub fn set_metadata<T: Send + Sync + 'static>(
+   |            ^^^^^^^^^^^^

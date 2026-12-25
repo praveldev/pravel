@@ -4,6 +4,11 @@ Pravel follows [Semantic Versioning](https://semver.org). Before 1.0, a new mino
 
 ## Unreleased
 
+Two limits of the server, both off unless set.
+
+- `App::set_max_connections` and `ServeOptions::max_connections` limit how many HTTP connections are open at once, as `server.maxConnections` does in Node. Further clients wait in the queue of the operating system; Node closes them. An upgraded connection, such as a WebSocket, no longer counts.
+- The metadata key `BODY_LIMIT` gives one route or controller its own maximum body size, higher or lower than `App::set_body_limit`: `#[set_metadata(BODY_LIMIT, 6 * 1024 * 1024)]`. `HttpRequest::set_body_limit` changes it for one request, for middleware and guards.
+
 `pravel-cli` generates more of an application.
 
 - `pravel generate provider <name> <feature>` (`g pr`) writes an injectable with a name of its own, such as a repository, and lists it in the module of the feature.

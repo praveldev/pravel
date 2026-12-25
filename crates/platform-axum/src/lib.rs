@@ -218,8 +218,8 @@ impl HttpAdapter for AxumAdapter {
         Ok(maps.into_iter().fold(router, |router, map| map(router)))
     }
 
-    /// Refuses HTTPS settings the adapter cannot use: without the feature `tls`, or with an unusable certificate or
-    /// key. Fails with `InvalidData` or `Other`.
+    /// Refuses settings the adapter cannot use: a limit of 0 connections, and HTTPS without the feature `tls` or with
+    /// an unusable certificate or key. Fails with `InvalidInput`, `InvalidData` or `Other`.
     fn check_serve_options(options: &ServeOptions) -> io::Result<()> {
         server::check_options(options)
     }

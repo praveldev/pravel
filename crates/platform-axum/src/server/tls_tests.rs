@@ -46,6 +46,14 @@ struct Started {
 
 /// Starts an HTTPS server with the fixture certificate and the given header timeout, serving `/hit`.
 async fn start(header_read_timeout: Option<Duration>) -> Started {
+    start_limited(header_read_timeout, None).await
+}
+
+/// Starts the server like `start`, with a limit on connections.
+async fn start_limited(
+    header_read_timeout: Option<Duration>,
+    max_connections: Option<usize>,
+) -> Started {
     let hits = Arc::new(AtomicUsize::new(0));
     let counted = hits.clone();
     let service = Router::new().route(
@@ -63,6 +71,7 @@ async fn start(header_read_timeout: Option<Duration>) -> Started {
     let (stop, stopped) = oneshot::channel::<()>();
     let mut options = ServeOptions::default();
     options.header_read_timeout = header_read_timeout;
+    options.max_connections = max_connections;
     options.https = Some(HttpsOptions::from_pem(CERT, KEY));
     let shutdown: BoxFuture<'static, ()> = Box::pin(async move {
         let _ = stopped.await;
@@ -171,6 +180,19 @@ async fn sm4_c_a_silent_client_is_closed_at_the_timeout() {
     assert!(ended);
     assert!(begun.elapsed() >= Duration::from_millis(250));
     assert_eq!(started.hits.load(Ordering::SeqCst), 1);
+    stop_and_wait(started).await;
+}
+
+/// CL-3: a silent handshake holds its place until the header timeout ends it.
+#[tokio::test]
+async fn a_silent_handshake_holds_a_place_until_the_timeout() {
+    let started = start_limited(Some(Duration::from_secs(1)), Some(1)).await;
+    let begun = Instant::now();
+    let _silent = TcpStream::connect(started.address).await.unwrap();
+    let answer = timeout(Duration::from_secs(10), get_hit(started.address)).await;
+    let (answer, _) = answer.unwrap();
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    assert!(begun.elapsed() >= Duration::from_millis(950));
     stop_and_wait(started).await;
 }
 

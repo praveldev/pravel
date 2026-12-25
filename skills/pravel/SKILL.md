@@ -186,6 +186,8 @@ async fn main() -> Result<(), AppError> {
 | An explicit source or a pipe on a parameter | `#[param("id", ParseIntPipe)]`, `#[query]`, `#[body]`, `#[header("x")]`, `#[context]` |
 | An error | `Err(ConflictException::new("..").into())`; any `std::error::Error` works with `?` and answers 500 unless a filter catches it |
 | A status or a header | `#[http_code(204)]`; return `Reply::data(value).with_status(..).with_header(..)` |
+| A larger or smaller body for one route or controller | `use pravel::BODY_LIMIT;`, `#[set_metadata(BODY_LIMIT, 6 * 1024 * 1024)]`; the default for all is `app.set_body_limit(..)`, 100 KiB. Not in 0.1.0 |
+| A limit on open connections | `app.set_max_connections(Some(10_000))`; further clients wait, WebSockets do not count. Clients that never read are ended by a reverse proxy, not by pravel. Not in 0.1.0 |
 | CORS, compression, static files | A Tower layer or Axum route through `app.map_router(..)`; `pravel::axum` is the right version of Axum |
 
 Order of a request: middleware, guards, interceptors, pipes, handler, interceptors, and filters for errors. Global before controller before route, and filters the other way round.

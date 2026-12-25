@@ -56,7 +56,7 @@ pub use pipes::{
     ArrayItems, DefaultValuePipe, DeserializePipe, ParseArrayPipe, ParseBoolPipe, ParseIntPipe,
 };
 pub use reply::{IntoReply, Reply};
-pub use request::HttpRequest;
+pub use request::{BODY_LIMIT, HttpRequest};
 pub use sse::MessageEvent;
 #[doc(hidden)]
 pub use urlencoded::urlencoded_to_value;

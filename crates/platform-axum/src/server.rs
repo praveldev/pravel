@@ -14,6 +14,9 @@
 //!   request closes after its response, however slowly the client reads it. Hyper also closes a connection
 //!   that holds half a head of a further request. The shutdown timeout of the application is the only limit.
 //!
+//! The one case this can lose is a request that is still in the socket buffer, unread, at that moment. The
+//! listener is closing as well, so the client sees the same as if it had connected a moment later.
+//!
 //! # TLS
 //!
 //! With the feature `tls` and `ServeOptions::https`, each accepted socket goes through the TLS handshake inside the
@@ -22,10 +25,12 @@
 //! `None`, because a handshake that never ends would hold a socket for ever. Hyper starts its own header timer once
 //! the handshake is done, so a client may take up to twice the limit to deliver its first request head. When the
 //! server is asked to stop, a connection still in its handshake is dropped, like one that has seen no request.
-//! The accept loop has no limit on connections, with TLS or without it.
 //!
-//! The one case this can lose is a request that is still in the socket buffer, unread, at that moment. The
-//! listener is closing as well, so the client sees the same as if it had connected a moment later.
+//! # Limit on connections
+//!
+//! With `ServeOptions::max_connections`, the server does not accept while that many connection tasks are alive, so
+//! further clients wait in the queue of the operating system. A task lives from `accept` until its connection ends
+//! or is upgraded; requests of departed clients do not count.
 
 use std::{
     convert::Infallible,
@@ -111,14 +116,21 @@ pub(crate) async fn serve(
     };
     let tls = tls_for(&options, shared.header_read_timeout)?;
     let mut connections: JoinSet<()> = JoinSet::new();
+    let limit = options.max_connections.unwrap_or(usize::MAX);
+    let mut limit_reached = false;
     loop {
         tokio::select! {
             biased;
             () = &mut shutdown => break,
             Some(ended) = connections.join_next(), if !connections.is_empty() => log_ended(ended),
-            accepted = listener.accept() => match accepted {
+            accepted = listener.accept(), if connections.len() < limit => match accepted {
                 Ok((stream, peer)) => {
                     connections.spawn(accept_connection(stream, peer, shared.clone(), tls.clone()));
+                    // Only the first time: a server at its limit would repeat this for every client.
+                    if !limit_reached && connections.len() >= limit {
+                        limit_reached = true;
+                        tracing::warn!("{limit} connections are open, the limit; further clients wait");
+                    }
                 }
                 Err(error) if concerns_one_peer(&error) => {
                     tracing::debug!("a connection was lost before it was accepted: {error}");
@@ -168,8 +180,13 @@ fn tls_for(
     Ok(None)
 }
 
-/// Checks the settings before the port is bound: HTTPS needs the feature `tls` and a usable certificate and key.
+/// Checks the settings before the port is bound: the limit on connections must not be 0, and HTTPS needs the feature
+/// `tls` and a usable certificate and key.
 pub(crate) fn check_options(options: &ServeOptions) -> io::Result<()> {
+    if options.max_connections == Some(0) {
+        let message = "the limit on connections must not be 0; `None` means no limit";
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, message));
+    }
     #[cfg(feature = "tls")]
     if let Some(https) = &options.https {
         return tls::check(https);

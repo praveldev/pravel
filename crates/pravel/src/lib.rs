@@ -9,13 +9,13 @@
 // a decision.
 
 pub use pravel_common::{
-    ArgumentMetadata, ArgumentsHost, ArrayItems, BadGatewayException, BadRequestException,
-    BeforeApplicationShutdown, Body, BoxFuture, Bytes, CallHandler, CanActivate, Catch, ClassInfo,
-    ConflictException, ContextType, ContextTypeError, DefaultValuePipe, DeserializePipe, Exception,
-    ExceptionBody, ExceptionFilter, ExecutionContext, Extensions, ForbiddenException,
-    GatewayTimeoutException, GoneException, HandlerInfo, Handshake, HeaderMap, HeaderName,
-    HeaderValue, HttpArgumentsHost, HttpException, HttpRequest, HttpResponse,
-    HttpVersionNotSupportedException, ImATeapotException, Interceptor,
+    ArgumentMetadata, ArgumentsHost, ArrayItems, BODY_LIMIT, BadGatewayException,
+    BadRequestException, BeforeApplicationShutdown, Body, BoxFuture, Bytes, CallHandler,
+    CanActivate, Catch, ClassInfo, ConflictException, ContextType, ContextTypeError,
+    DefaultValuePipe, DeserializePipe, Exception, ExceptionBody, ExceptionFilter, ExecutionContext,
+    Extensions, ForbiddenException, GatewayTimeoutException, GoneException, HandlerInfo, Handshake,
+    HeaderMap, HeaderName, HeaderValue, HttpArgumentsHost, HttpException, HttpRequest,
+    HttpResponse, HttpVersionNotSupportedException, ImATeapotException, Interceptor,
     InternalServerErrorException, IntoReply, MessageEvent, Metadata, MetadataKey, Method,
     MethodNotAllowedException, Middleware, MisdirectedException, NAMESPACE, Next, NextHandler,
     NotAcceptableException, NotFoundException, NotImplementedException, OnApplicationBootstrap,

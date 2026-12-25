@@ -1,8 +1,9 @@
 //! Tests of the accept loop over real TCP, with short real timeouts.
 
 use std::{
+    cell::Cell,
     sync::{
-        Arc,
+        Arc, Once,
         atomic::{AtomicUsize, Ordering},
     },
     time::Duration,
@@ -65,7 +66,7 @@ fn counted(counters: &Counters, body: &'static str, delay: Duration) -> MethodRo
     })
 }
 
-/// Builds the router of the tests: `/hit`, `/slow`, `/stream`, `/peer` and `/up`.
+/// Builds the router of the tests: `/hit`, `/slow`, `/stream`, `/peer`, `/up` and `/hold`.
 fn router(counters: &Counters) -> Router {
     let peer = get(|request: Request| async move {
         let peer = request.extensions().get::<SocketAddr>();
@@ -78,6 +79,24 @@ fn router(counters: &Counters) -> Router {
                 let mut io = TokioIo::new(upgraded);
                 let _ = io.write_all(b"pong").await;
                 let _ = io.shutdown().await;
+            }
+        });
+        let mut response = Response::new(Body::empty());
+        *response.status_mut() = hyper::StatusCode::SWITCHING_PROTOCOLS;
+        let headers = response.headers_mut();
+        headers.insert(
+            "connection",
+            hyper::header::HeaderValue::from_static("upgrade"),
+        );
+        headers.insert("upgrade", hyper::header::HeaderValue::from_static("test"));
+        response
+    });
+    let hold = get(|mut request: Request| async move {
+        let on_upgrade = hyper::upgrade::on(&mut request);
+        tokio::spawn(async move {
+            if let Ok(upgraded) = on_upgrade.await {
+                let (mut read, mut write) = tokio::io::split(TokioIo::new(upgraded));
+                let _ = tokio::io::copy(&mut read, &mut write).await;
             }
         });
         let mut response = Response::new(Body::empty());
@@ -109,15 +128,26 @@ fn router(counters: &Counters) -> Router {
         .route("/slow", counted(counters, "slow", SLOW))
         .route("/peer", peer)
         .route("/up", upgrade)
+        .route("/hold", hold)
 }
 
 /// Starts the server on a free port with the given header timeout.
 async fn start(counters: &Counters, header_read_timeout: Option<Duration>) -> Started {
+    start_limited(counters, header_read_timeout, None).await
+}
+
+/// Starts the server like `start`, with a limit on connections.
+async fn start_limited(
+    counters: &Counters,
+    header_read_timeout: Option<Duration>,
+    max_connections: Option<usize>,
+) -> Started {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let (stop, stopped) = oneshot::channel::<()>();
     let mut options = ServeOptions::default();
     options.header_read_timeout = header_read_timeout;
+    options.max_connections = max_connections;
     let shutdown: BoxFuture<'static, ()> = Box::pin(async move {
         let _ = stopped.await;
     });
@@ -424,4 +454,163 @@ async fn a_huge_header_timeout_counts_as_none() {
     assert!(!fits(Duration::MAX));
     assert!(fits(Duration::from_secs(60)));
     stop_and_wait(started).await;
+}
+
+/// How long a test waits for something that must happen; generous, for a loaded machine.
+const PATIENCE: Duration = Duration::from_secs(10);
+
+/// Connects, sends `GET /hit` and leaves the answer unread.
+async fn ask(address: SocketAddr) -> TcpStream {
+    let mut stream = TcpStream::connect(address).await.unwrap();
+    send(&mut stream, "/hit").await;
+    stream
+}
+
+/// Waits for the answer to `GET /hit`.
+async fn answered(stream: &mut TcpStream) {
+    let (text, _) = read_until(stream, "ok", PATIENCE).await;
+    assert!(text.ends_with("ok"), "{text}");
+}
+
+/// Checks that nothing arrives for a while: the server has not accepted the connection.
+async fn waits(stream: &mut TcpStream) {
+    let (text, ended) = read_to_end(stream, Duration::from_millis(200)).await;
+    assert_eq!((text.as_str(), ended), ("", false));
+}
+
+/// CL-2: at the limit a further client waits, and is answered once a connection ends.
+#[tokio::test]
+async fn a_client_over_the_limit_waits_for_a_free_place() {
+    let counters = Counters::default();
+    let started = start_limited(&counters, None, Some(1)).await;
+    let mut first = ask(started.address).await;
+    answered(&mut first).await;
+    let mut second = ask(started.address).await;
+    waits(&mut second).await;
+    assert_eq!(counters.hits.load(Ordering::SeqCst), 1);
+    drop(first);
+    answered(&mut second).await;
+    stop_and_wait(started).await;
+}
+
+/// CL-2: up to the limit, connections are served side by side.
+#[tokio::test]
+async fn connections_up_to_the_limit_are_all_served() {
+    let counters = Counters::default();
+    let started = start_limited(&counters, None, Some(2)).await;
+    let mut first = ask(started.address).await;
+    answered(&mut first).await;
+    let mut second = ask(started.address).await;
+    answered(&mut second).await;
+    send(&mut first, "/hit").await;
+    answered(&mut first).await;
+    stop_and_wait(started).await;
+}
+
+/// CL-3: half a request head holds its place until the header timeout ends it.
+#[tokio::test]
+async fn half_a_head_holds_a_place_until_the_timeout() {
+    let counters = Counters::default();
+    let timeout = Duration::from_millis(500);
+    let started = start_limited(&counters, Some(timeout), Some(1)).await;
+    let begun = Instant::now();
+    let _first = half_head(started.address).await;
+    let mut second = ask(started.address).await;
+    answered(&mut second).await;
+    assert!(begun.elapsed() >= Duration::from_millis(450));
+    stop_and_wait(started).await;
+}
+
+/// CL-3: an upgraded connection no longer counts, although it stays open.
+#[tokio::test]
+async fn an_upgraded_connection_frees_its_place() {
+    let counters = Counters::default();
+    let started = start_limited(&counters, None, Some(1)).await;
+    let mut first = TcpStream::connect(started.address).await.unwrap();
+    let request = "GET /hold HTTP/1.1\r\nhost: x\r\nconnection: upgrade\r\nupgrade: test\r\n\r\n";
+    first.write_all(request.as_bytes()).await.unwrap();
+    let (text, _) = read_until(&mut first, "\r\n\r\n", PATIENCE).await;
+    assert!(text.starts_with("HTTP/1.1 101"), "{text}");
+    let mut second = ask(started.address).await;
+    answered(&mut second).await;
+    first.write_all(b"echo").await.unwrap();
+    let (text, ended) = read_until(&mut first, "echo", PATIENCE).await;
+    assert_eq!((text.as_str(), ended), ("echo", false));
+    stop_and_wait(started).await;
+}
+
+thread_local! {
+    /// How many warnings the current thread has logged since the subscriber was installed.
+    static WARNINGS: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Counts the warnings of each thread. It is the global subscriber, because `tracing` would otherwise keep a call
+/// site disabled that another test reached first without one.
+struct CountWarnings;
+
+impl tracing::Subscriber for CountWarnings {
+    /// Accepts every event.
+    fn enabled(&self, _metadata: &tracing::Metadata<'_>) -> bool {
+        true
+    }
+
+    /// Gives every span the same id: spans are not looked at.
+    fn new_span(&self, _span: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+
+    /// Ignores recorded values of spans.
+    fn record(&self, _span: &tracing::span::Id, _values: &tracing::span::Record<'_>) {}
+
+    /// Ignores the relations between spans.
+    fn record_follows_from(&self, _span: &tracing::span::Id, _follows: &tracing::span::Id) {}
+
+    /// Counts the warnings.
+    fn event(&self, event: &tracing::Event<'_>) {
+        if *event.metadata().level() == tracing::Level::WARN {
+            WARNINGS.set(WARNINGS.get() + 1);
+        }
+    }
+
+    /// Ignores entering a span.
+    fn enter(&self, _span: &tracing::span::Id) {}
+
+    /// Ignores leaving a span.
+    fn exit(&self, _span: &tracing::span::Id) {}
+}
+
+/// CL-5: reaching the limit a second time logs nothing more.
+#[tokio::test]
+async fn the_limit_is_logged_once() {
+    static INSTALLED: Once = Once::new();
+    INSTALLED.call_once(|| {
+        tracing::subscriber::set_global_default(CountWarnings).unwrap();
+    });
+    WARNINGS.set(0);
+    let counters = Counters::default();
+    let started = start_limited(&counters, None, Some(1)).await;
+    let mut first = ask(started.address).await;
+    answered(&mut first).await;
+    let mut second = ask(started.address).await;
+    drop(first);
+    answered(&mut second).await;
+    let mut third = ask(started.address).await;
+    waits(&mut third).await;
+    assert_eq!(WARNINGS.get(), 1);
+    stop_and_wait(started).await;
+}
+
+/// CL-6: a stop request is obeyed at once at the limit, and the waiting client sees its connection end.
+#[tokio::test]
+async fn shutdown_at_the_limit_does_not_wait() {
+    let counters = Counters::default();
+    let started = start_limited(&counters, None, Some(1)).await;
+    let mut first = ask(started.address).await;
+    answered(&mut first).await;
+    let mut second = ask(started.address).await;
+    waits(&mut second).await;
+    stop_and_wait(started).await;
+    let (_, ended) = read_to_end(&mut second, PATIENCE).await;
+    assert!(ended);
+    assert_eq!(counters.hits.load(Ordering::SeqCst), 1);
 }

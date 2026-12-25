@@ -77,6 +77,7 @@ pub struct App<M, A: HttpAdapter> {
     settings: RouteSettings,
     shutdown_timeout: Option<Duration>,
     header_read_timeout: Option<Duration>,
+    max_connections: Option<usize>,
     https: Option<HttpsOptions>,
     shutdown_on_signals: bool,
     /// Installed by `init` or `listen` when `shutdown_on_signals` is set.
@@ -131,6 +132,7 @@ impl<M: Module, A: HttpAdapter> App<M, A> {
             },
             shutdown_timeout: Some(DEFAULT_SHUTDOWN_TIMEOUT),
             header_read_timeout: ServeOptions::default().header_read_timeout,
+            max_connections: None,
             https: None,
             shutdown_on_signals: false,
             signals: None,
@@ -214,7 +216,7 @@ impl<M: Module, A: HttpAdapter> App<M, A> {
     }
 
     /// Sets the maximum body size in bytes (the `limit` of the Express body parser). The default is 100 KiB.
-    /// Has no effect after `init`.
+    /// Has no effect after `init`. One route can have its own: see [`BODY_LIMIT`](pravel_common::BODY_LIMIT).
     pub fn set_body_limit(&mut self, bytes: usize) -> &mut Self {
         self.warn_if_initialized("set_body_limit");
         self.settings.body_limit = bytes;
@@ -237,6 +239,15 @@ impl<M: Module, A: HttpAdapter> App<M, A> {
     pub fn set_header_read_timeout(&mut self, timeout: Option<Duration>) -> &mut Self {
         self.warn_if_initialized("set_header_read_timeout");
         self.header_read_timeout = timeout;
+        self
+    }
+
+    /// Sets how many HTTP connections may be open at once (`server.maxConnections` in Node). The default, `None`,
+    /// is no limit. Further clients wait in the queue of the operating system until a connection ends; Node closes
+    /// them. An upgraded connection, such as a WebSocket, no longer counts. `listen` reads the value, and fails with
+    /// `AppError::Listen` when it is 0.
+    pub fn set_max_connections(&mut self, limit: Option<usize>) -> &mut Self {
+        self.max_connections = limit;
         self
     }
 
@@ -476,6 +487,7 @@ impl<M: Module, A: HttpAdapter> App<M, A> {
         let options = ServeOptions {
             header_read_timeout: self.header_read_timeout,
             https: self.https.clone(),
+            max_connections: self.max_connections,
         };
         if let Some(described) = &described {
             A::check_serve_options(&options).map_err(|error| AppError::listen(described, error))?;

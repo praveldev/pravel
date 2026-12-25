@@ -3,13 +3,13 @@
 use std::sync::Arc;
 
 use pravel_common::{
-    ArgumentMetadata, ArgumentsHost, BoxFuture, CallHandler, CanActivate, Catch, ClassInfo,
-    ContextType, Exception, ExceptionFilter, ExecutionContext, ForbiddenException, HandlerInfo,
-    HttpResponse, Interceptor, Next as MiddlewareNext, NextHandler, PipeTransform, Reply, Result,
-    RpcException, StatusCode, Value, default_exception_reply,
+    ArgumentMetadata, ArgumentsHost, BODY_LIMIT, BoxFuture, CallHandler, CanActivate, Catch,
+    ClassInfo, ContextType, Exception, ExceptionFilter, ExecutionContext, ForbiddenException,
+    HandlerInfo, HttpResponse, Interceptor, Next as MiddlewareNext, NextHandler, PipeTransform,
+    Reply, Result, RpcException, StatusCode, Value, default_exception_reply,
 };
 
-use crate::middleware::Slot;
+use crate::{Reflector, middleware::Slot};
 
 /// Guard behind a trait object.
 pub(crate) trait ErasedGuard: Send + Sync {
@@ -246,6 +246,8 @@ pub struct Pipeline {
     handler: Arc<HandlerInfo>,
     class: Arc<ClassInfo>,
     default_status: StatusCode,
+    /// `BODY_LIMIT` of the handler, else of its controller.
+    body_limit: Option<usize>,
 }
 
 impl Pipeline {
@@ -261,6 +263,9 @@ impl Pipeline {
         let global_filters = levels
             .first()
             .map_or_else(Default::default, |global| global.filters_to_try());
+        let body_limit = Reflector
+            .get_all_and_override(&BODY_LIMIT, &[&*handler, &*class])
+            .copied();
         Self {
             middleware: Box::new([]),
             global_filters,
@@ -272,6 +277,7 @@ impl Pipeline {
             handler,
             class,
             default_status,
+            body_limit,
         }
     }
 
@@ -304,8 +310,14 @@ impl Pipeline {
     }
 
     /// Runs the chain and always produces an HTTP response, applying the default filter when needed. The middleware
-    /// of the route runs first; an error it returns goes to the global filters only.
+    /// of the route runs first; an error it returns goes to the global filters only. A route with `BODY_LIMIT` sets
+    /// the body limit of the request before that.
     pub async fn dispatch_http(&self, host: ArgumentsHost) -> HttpResponse {
+        if let Some(limit) = self.body_limit
+            && let Ok(http) = host.switch_to_http()
+        {
+            http.get_request().set_body_limit(limit);
+        }
         if self.middleware.is_empty() {
             let ctx = self.context(host);
             let _release = Release(&ctx);

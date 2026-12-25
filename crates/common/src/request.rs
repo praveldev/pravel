@@ -5,7 +5,10 @@ use std::{
     fmt,
     future::{Future, poll_fn},
     pin::Pin,
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{
+        Arc, Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicUsize, Ordering},
+    },
     task::{Context, Poll, Wake, Waker, ready},
 };
 
@@ -15,9 +18,14 @@ use http_body_util::BodyExt;
 use serde_json::Value;
 
 use crate::{
-    BadRequestException, Body, Exception, PayloadTooLargeException, Result,
+    BadRequestException, Body, Exception, MetadataKey, PayloadTooLargeException, Result,
     UnsupportedMediaTypeException, urlencoded_to_value,
 };
+
+/// The maximum body size in bytes of one route or of every route of a controller, for `set_metadata`. The route
+/// wins over its controller, and both win over `App::set_body_limit`, whether they raise or lower it. NestJS has no
+/// such key: there the Express body parser is configured for the paths of the route.
+pub static BODY_LIMIT: MetadataKey<usize> = MetadataKey::new("pravel:body-limit");
 
 /// An HTTP request, independent of the server library (`Request` in NestJS).
 pub struct HttpRequest {
@@ -27,7 +35,7 @@ pub struct HttpRequest {
     params: Vec<(Arc<str>, String)>,
     body: Mutex<BodyState>,
     waiters: Arc<BodyWaiters>,
-    body_limit: usize,
+    body_limit: AtomicUsize,
     pub(crate) extensions: Extensions,
 }
 
@@ -143,7 +151,7 @@ impl HttpRequest {
                 buffer: BytesMut::new(),
             }),
             waiters: Arc::default(),
-            body_limit,
+            body_limit: AtomicUsize::new(body_limit),
             extensions: Extensions::new(),
         }
     }
@@ -152,6 +160,13 @@ impl HttpRequest {
     /// `ArgumentsHost::http` makes them available through `extension`. Meant for adapters.
     pub fn with_extensions(self, extensions: Extensions) -> Self {
         Self { extensions, ..self }
+    }
+
+    /// Changes the maximum body size in bytes for what is read from now on. A body that was read, or that failed,
+    /// stays as it is. The pipeline calls it for a route with [`BODY_LIMIT`]; middleware and guards may call it too.
+    /// It corresponds to the `limit` of the Express body parser, set for one request.
+    pub fn set_body_limit(&self, bytes: usize) {
+        self.body_limit.store(bytes, Ordering::Relaxed);
     }
 
     /// Returns the HTTP method.
@@ -196,7 +211,8 @@ impl HttpRequest {
                 self.waiters.register(cx.waker());
                 let waker = Waker::from(self.waiters.clone());
                 let mut cx = Context::from_waker(&waker);
-                ready!(poll_body(stream, buffer, self.body_limit, &mut cx))
+                let limit = self.body_limit.load(Ordering::Relaxed);
+                ready!(poll_body(stream, buffer, limit, &mut cx))
             }
         };
         let finished = match &result {
@@ -320,7 +336,8 @@ fn poll_body(
         };
         // Trailers are ignored.
         if let Ok(data) = frame.map_err(|_| BodyError::Broken)?.into_data() {
-            if data.len() > limit - buffer.len() {
+            // The limit may have been lowered below what is buffered already.
+            if data.len() > limit.saturating_sub(buffer.len()) {
                 return Poll::Ready(Err(BodyError::TooLarge));
             }
             buffer.extend_from_slice(&data);
@@ -343,10 +360,7 @@ fn parse_json(bytes: &[u8]) -> Result<Value> {
 
 #[cfg(test)]
 mod tests {
-    use std::{
-        pin::pin,
-        sync::atomic::{AtomicUsize, Ordering},
-    };
+    use std::pin::pin;
 
     use http::HeaderValue;
     use http_body_util::channel::{Channel, Sender};
@@ -403,6 +417,42 @@ mod tests {
         let over = request("application/json", body(&"1".repeat(17)));
         assert_eq!(status(run(over.bytes())), 413);
         assert_eq!(status(run(over.bytes())), 413);
+    }
+
+    /// BL-5: a limit changed before the first read applies, whether it is higher or lower.
+    #[test]
+    fn a_changed_limit_applies_to_the_first_read() {
+        let raised = request("application/json", body(&"1".repeat(32)));
+        raised.set_body_limit(32);
+        assert_eq!(run(raised.bytes()).unwrap().len(), 32);
+        let lowered = request("application/json", body("12345"));
+        lowered.set_body_limit(4);
+        assert_eq!(status(run(lowered.bytes())), 413);
+    }
+
+    /// BL-5: a limit lowered below what is buffered fails the next data, without an underflow.
+    #[test]
+    fn a_limit_below_the_buffered_data_fails_the_next_data() {
+        let (request, mut sender) = streamed();
+        send(&mut sender, "[1,2,3,");
+        assert!(poll(pin!(request.bytes())).0.is_pending());
+        request.set_body_limit(2);
+        send(&mut sender, "4]");
+        drop(sender);
+        assert_eq!(status(run(request.bytes())), 413);
+    }
+
+    /// BL-5: a change of the limit leaves a body that was read, or that failed, as it is.
+    #[test]
+    fn a_finished_body_ignores_a_changed_limit() {
+        let failed = request("application/json", body(&"1".repeat(17)));
+        assert_eq!(status(run(failed.bytes())), 413);
+        failed.set_body_limit(32);
+        assert_eq!(status(run(failed.bytes())), 413);
+        let read = request("application/json", body("[1]"));
+        assert_eq!(run(read.bytes()).unwrap(), "[1]");
+        read.set_body_limit(0);
+        assert_eq!(run(read.bytes()).unwrap(), "[1]");
     }
 
     /// A broken client stream is a bad request.
