@@ -9,6 +9,7 @@ use std::{
 pub use axum;
 use axum::{
     Router,
+    body::HttpBody,
     extract::{FromRequestParts, RawPathParams, Request},
     http::Method,
     response::Response,
@@ -201,7 +202,9 @@ impl HttpAdapter for AxumAdapter {
                     entry.insert(any(fallback.clone()))
                 }
             };
-            *methods = std::mem::take(methods).on_service(filter, extra.route);
+            // Now as well: the `with_state` below does not reach the handlers behind `on_service`.
+            let route = extra.route.with_state::<()>(());
+            *methods = std::mem::take(methods).on_service(filter, route);
         }
 
         let mut router = Router::new();
@@ -215,7 +218,9 @@ impl HttpAdapter for AxumAdapter {
             .router_maps
             .into_inner()
             .unwrap_or_else(PoisonError::into_inner);
-        Ok(maps.into_iter().fold(router, |router, map| map(router)))
+        let router = maps.into_iter().fold(router, |router, map| map(router));
+        // Turns every handler into its route now. Without this Axum does so again for each request.
+        Ok(router.with_state(()))
     }
 
     /// Refuses settings the adapter cannot use: a limit of 0 connections, and HTTPS without the feature `tls` or with
@@ -319,7 +324,11 @@ async fn convert(
             }
         }
     }
-    let body = Body::new(body);
+    // A request without a body, as most `GET` requests are, needs no box for one.
+    let body = match body.is_end_stream() {
+        true => Body::empty(),
+        false => Body::new(body),
+    };
     let request = HttpRequest::new(
         parts.method,
         parts.uri,

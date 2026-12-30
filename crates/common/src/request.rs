@@ -6,7 +6,7 @@ use std::{
     future::{Future, poll_fn},
     pin::Pin,
     sync::{
-        Arc, Mutex, MutexGuard, PoisonError,
+        Arc, Mutex, MutexGuard, OnceLock, PoisonError,
         atomic::{AtomicUsize, Ordering},
     },
     task::{Context, Poll, Wake, Waker, ready},
@@ -19,7 +19,7 @@ use serde_json::Value;
 
 use crate::{
     BadRequestException, Body, Exception, MetadataKey, PayloadTooLargeException, Result,
-    UnsupportedMediaTypeException, urlencoded_to_value,
+    UnsupportedMediaTypeException, urlencoded::urlencoded_pairs, urlencoded_to_value,
 };
 
 /// The maximum body size in bytes of one route or of every route of a controller, for `set_metadata`. The route
@@ -34,8 +34,11 @@ pub struct HttpRequest {
     headers: HeaderMap,
     params: Vec<(Arc<str>, String)>,
     body: Mutex<BodyState>,
-    waiters: Arc<BodyWaiters>,
+    /// Made by the first reader of the body.
+    waiters: OnceLock<Arc<BodyWaiters>>,
     body_limit: AtomicUsize,
+    /// The pairs of the query, filled by the first `query_field`.
+    query: OnceLock<Vec<(String, String)>>,
     pub(crate) extensions: Extensions,
 }
 
@@ -150,8 +153,9 @@ impl HttpRequest {
                 stream: body,
                 buffer: BytesMut::new(),
             }),
-            waiters: Arc::default(),
+            waiters: OnceLock::new(),
             body_limit: AtomicUsize::new(body_limit),
+            query: OnceLock::new(),
             extensions: Extensions::new(),
         }
     }
@@ -192,6 +196,26 @@ impl HttpRequest {
             .map(|(_, value)| value.as_str())
     }
 
+    /// Reads one query key (`req.query[name]`); `Null` when it is missing, an array when it is repeated. The query
+    /// is parsed once for all calls. Fails with `BadRequestException` when it cannot be decoded.
+    #[doc(hidden)]
+    pub fn query_field(&self, name: &str) -> Result<Value> {
+        let pairs = match self.query.get() {
+            Some(pairs) => pairs,
+            None => {
+                let pairs = urlencoded_pairs(self.uri.query().unwrap_or_default().as_bytes())?;
+                self.query.get_or_init(|| pairs)
+            }
+        };
+        let found = pairs.iter().filter(|(key, _)| key == name);
+        let mut values = found.map(|(_, value)| Value::String(value.clone()));
+        Ok(match (values.next(), values.next()) {
+            (None, _) => Value::Null,
+            (Some(value), None) => value,
+            (Some(a), Some(b)) => Value::Array([a, b].into_iter().chain(values).collect()),
+        })
+    }
+
     /// Reads the whole body once and caches it. Fails with `PayloadTooLargeException` over the limit,
     /// `BadRequestException` when the client stream breaks, and a non-HTTP error (a 500) when the stream was taken.
     /// Safe to cancel, repeat and call concurrently.
@@ -208,8 +232,9 @@ impl HttpRequest {
             BodyState::Taken => return Poll::Ready(Err(BodyTaken.into())),
             BodyState::Reading { stream, buffer } => {
                 // Before polling the stream, which may wake at once.
-                self.waiters.register(cx.waker());
-                let waker = Waker::from(self.waiters.clone());
+                let waiters = self.waiters.get_or_init(Arc::default);
+                waiters.register(cx.waker());
+                let waker = Waker::from(waiters.clone());
                 let mut cx = Context::from_waker(&waker);
                 let limit = self.body_limit.load(Ordering::Relaxed);
                 ready!(poll_body(stream, buffer, limit, &mut cx))
@@ -244,7 +269,7 @@ impl HttpRequest {
     #[doc(hidden)]
     pub async fn unparsed_json(&self) -> Result<Option<Bytes>> {
         let bytes = self.bytes().await?;
-        let json = self.media_type().as_deref() == Some("application/json");
+        let json = self.is_media_type("application/json");
         Ok((json && self.parsed().is_none()).then_some(bytes))
     }
 
@@ -289,19 +314,14 @@ impl HttpRequest {
 
     /// Parses a complete body by content type. Fails like [`HttpRequest::body_value`].
     fn parse(&self, bytes: &[u8]) -> Result<Value> {
-        let media_type = self.media_type();
-        if bytes.is_empty() {
+        let json = self.is_media_type("application/json");
+        let form = self.is_media_type("application/x-www-form-urlencoded");
+        match (json, form) {
             // body-parser leaves `{}` for an empty JSON or urlencoded body.
-            return Ok(match media_type.as_deref() {
-                Some("application/json" | "application/x-www-form-urlencoded") => {
-                    Value::Object(serde_json::Map::new())
-                }
-                _ => Value::Null,
-            });
-        }
-        match media_type.as_deref() {
-            Some("application/json") => parse_json(bytes),
-            Some("application/x-www-form-urlencoded") => urlencoded_to_value(bytes),
+            (true, _) | (_, true) if bytes.is_empty() => Ok(Value::Object(Default::default())),
+            (true, _) => parse_json(bytes),
+            (_, true) => urlencoded_to_value(bytes),
+            _ if bytes.is_empty() => Ok(Value::Null),
             _ => Err(UnsupportedMediaTypeException::new(
                 "expected application/json or application/x-www-form-urlencoded",
             )
@@ -309,11 +329,11 @@ impl HttpRequest {
         }
     }
 
-    /// Returns the lowercase content type without its parameters.
-    fn media_type(&self) -> Option<String> {
-        let value = self.headers.get(CONTENT_TYPE)?.to_str().ok()?;
-        let essence = value.split(';').next()?;
-        Some(essence.trim().to_ascii_lowercase())
+    /// Tells whether the content type, without its parameters and in any case, is `expected`.
+    fn is_media_type(&self, expected: &str) -> bool {
+        let value = self.headers.get(CONTENT_TYPE);
+        let essence = value.and_then(|value| value.to_str().ok()?.split(';').next());
+        essence.is_some_and(|essence| essence.trim().eq_ignore_ascii_case(expected))
     }
 
     /// Locks the body state, recovering from a poisoned lock.
@@ -325,7 +345,10 @@ impl HttpRequest {
     fn replace_body(&self, mut state: MutexGuard<'_, BodyState>, new: BodyState) -> BodyState {
         let old = std::mem::replace(&mut *state, new);
         drop(state);
-        self.waiters.wake_all();
+        // A reader registers under the lock of the state, so this sees every one that has to be woken.
+        if let Some(waiters) = self.waiters.get() {
+            waiters.wake_all();
+        }
         old
     }
 }
@@ -419,6 +442,7 @@ mod tests {
         let request = request("application/json", body("[1]"));
         assert!(request.take_body().is_some());
         assert!(request.take_body().is_none());
+        assert!(request.waiters.get().is_none());
         let error = run(request.bytes()).unwrap_err();
         assert!(error.as_http().is_none(), "{error}");
     }
@@ -506,6 +530,22 @@ mod tests {
             run(request("application/x-www-form-urlencoded", body("")).body_value()).unwrap(),
             json!({})
         );
+    }
+
+    /// Upper case and parameters do not change which parser reads a body, also an empty one.
+    #[test]
+    fn content_types_ignore_case_and_parameters() {
+        let form = "APPLICATION/X-WWW-FORM-URLENCODED ; charset=UTF-8";
+        for (content_type, text, expected) in [
+            (form, "a=1", json!({ "a": "1" })),
+            (form, "", json!({})),
+            ("APPLICATION/JSON ; charset=UTF-8", "[1]", json!([1])),
+            ("APPLICATION/JSON ; charset=UTF-8", "", json!({})),
+            ("application/jsonx", "", Value::Null),
+        ] {
+            let value = run(request(content_type, body(text)).body_value());
+            assert_eq!(value.unwrap(), expected, "{content_type} {text}");
+        }
     }
 
     /// Waker that counts its calls.
@@ -597,7 +637,8 @@ mod tests {
         for _ in 0..3 {
             assert!(read.as_mut().poll(&mut cx).is_pending());
         }
-        assert_eq!(request.waiters.wakers.lock().unwrap().len(), 1);
+        let waiters = request.waiters.get().unwrap();
+        assert_eq!(waiters.wakers.lock().unwrap().len(), 1);
     }
 
     /// Fields are copies of one cached tree; `body_value` alone does not cache.

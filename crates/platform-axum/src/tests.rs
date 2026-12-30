@@ -1,6 +1,12 @@
 //! Tests of the adapter through a real application, in process and over TCP.
 
-use std::{sync::Mutex, time::Duration};
+use std::{
+    sync::{
+        Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
 
 use axum::body::Body;
 use http_body_util::BodyExt;
@@ -342,6 +348,98 @@ async fn layers() {
     let router = app.get_http_service().unwrap();
     let (_, _, body) = send(&router, "GET", "/a/me").await;
     assert_eq!(body, "a/me None Some(7)");
+}
+
+/// The router of `build` takes further routes and layers of the caller.
+#[tokio::test]
+async fn the_router_can_be_extended() {
+    let router = app::<Mixed>().await.unwrap().get_http_service().unwrap();
+    let router = router
+        .route("/more", axum::routing::get(|| async { "more" }))
+        .layer(axum::middleware::map_request(
+            |mut request: Request| async move {
+                request.extensions_mut().insert(7_u8);
+                request
+            },
+        ));
+    let (status, _, body) = send(&router, "GET", "/more").await;
+    assert_eq!((status, body.as_str()), (200, "more"));
+    let (_, _, body) = send(&router, "GET", "/a/me").await;
+    assert_eq!(body, "a/me None Some(7)");
+    let (status, _, _) = send(&router, "GET", "/missing").await;
+    assert_eq!(status, 404);
+}
+
+/// Layer that counts how often it is applied to a service.
+#[derive(Clone, Default)]
+struct Applied(Arc<AtomicUsize>);
+
+impl<S> tower::Layer<S> for Applied {
+    type Service = S;
+
+    /// Counts the call and returns the service as it is.
+    fn layer(&self, service: S) -> S {
+        self.0.fetch_add(1, Ordering::Relaxed);
+        service
+    }
+}
+
+impl Applied {
+    /// Sends two requests to each path, and asserts that the layer was applied at startup and not again.
+    async fn assert_only_at_startup(&self, router: &Router, paths: &[&str]) {
+        let at_startup = self.0.load(Ordering::Relaxed);
+        assert!(at_startup > 0);
+        for path in paths.iter().chain(paths) {
+            send(router, "GET", path).await;
+        }
+        assert_eq!(self.0.load(Ordering::Relaxed), at_startup);
+    }
+}
+
+/// A layer added with `map_router` is applied when the application starts, not for each request.
+#[tokio::test]
+async fn a_router_layer_is_applied_once() {
+    let applied = Applied::default();
+    let layer = applied.clone();
+    let app = app_with::<Mixed>(|adapter| {
+        adapter.map_router(|router| router.layer(layer));
+    });
+    let router = app.await.unwrap().get_http_service().unwrap();
+    applied
+        .assert_only_at_startup(&router, &["/a/me", "/missing"])
+        .await;
+}
+
+/// A layer of a route given to `add_route` is applied when the application starts, not for each request.
+#[tokio::test]
+async fn a_layer_of_an_added_route_is_applied_once() {
+    let applied = Applied::default();
+    let route = gateway().layer(applied.clone());
+    let app = app_with::<Mixed>(|adapter| {
+        adapter.add_route("/ws", Method::GET, route);
+    });
+    let router = app.await.unwrap().get_http_service().unwrap();
+    applied.assert_only_at_startup(&router, &["/ws"]).await;
+}
+
+/// A request without a body reads as empty, and its stream is still handed out once; a body is kept.
+#[tokio::test]
+async fn requests_with_and_without_a_body() {
+    for text in ["", "abc"] {
+        let converted = async || {
+            let request = Request::new(Body::from(text));
+            convert(request, &[], 16).await.0
+        };
+        let host = converted().await;
+        let request = host.switch_to_http().unwrap().get_request();
+        assert_eq!(request.bytes().await.unwrap(), text);
+        assert!(request.take_body().is_none());
+        let host = converted().await;
+        let request = host.switch_to_http().unwrap().get_request();
+        let stream = request.take_body().unwrap();
+        assert!(request.take_body().is_none());
+        assert_eq!(stream.collect().await.unwrap().to_bytes(), text);
+    }
 }
 
 /// Sends a raw GET request over TCP and returns the whole answer.

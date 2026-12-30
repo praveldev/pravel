@@ -301,13 +301,9 @@ async fn extract(request: &HttpRequest, metadata: &ArgumentMetadata) -> Result<V
         (ParamType::Header, Some(name)) => Ok(header_value(request.headers(), name)),
         (ParamType::Body, Some(name)) => request.body_field(name).await,
         (ParamType::Body, None) => request.body_value().await,
-        (ParamType::Query, name) => {
-            let query = request.uri().query().unwrap_or_default();
-            let mut query = urlencoded_to_value(query.as_bytes())?;
-            Ok(match name {
-                Some(name) => query.get_mut(name).map(Value::take).unwrap_or_default(),
-                None => query,
-            })
+        (ParamType::Query, Some(name)) => request.query_field(name),
+        (ParamType::Query, None) => {
+            urlencoded_to_value(request.uri().query().unwrap_or_default().as_bytes())
         }
         _ => Ok(Value::Null),
     }
@@ -343,13 +339,10 @@ fn header_value(headers: &HeaderMap, name: &str) -> Value {
         false => usize::MAX,
     };
     let values = headers.get_all(name).iter().take(count);
-    let texts: Vec<_> = values
-        .map(|value| String::from_utf8_lossy(value.as_bytes()))
-        .collect();
-    if texts.is_empty() {
-        return Value::Null;
-    }
-    texts.join(if is("cookie") { "; " } else { ", " }).into()
+    let texts = values.map(|value| String::from_utf8_lossy(value.as_bytes()));
+    let separator = if is("cookie") { "; " } else { ", " };
+    let joined = texts.reduce(|all, next| (all.into_owned() + separator + &next).into());
+    joined.into()
 }
 
 /// Pipe that returns its input. Start of every argument's pipe chain.
@@ -669,6 +662,44 @@ mod tests {
         assert_eq!(header_value(&headers, "Cookie"), json!("a; b"));
         assert_eq!(header_value(&headers, "x-tag"), json!("a, b"));
         assert_eq!(header_value(&headers, "x-none"), Value::Null);
+        for name in ["x-one", "host"] {
+            let mut one = HeaderMap::new();
+            one.insert(name, HeaderValue::from_static("a"));
+            assert_eq!(header_value(&one, name), json!("a"), "{name}");
+        }
+    }
+
+    /// Several query arguments of one request read the same query, and `query_all` beside them.
+    #[tokio::test]
+    async fn several_query_arguments() {
+        let uri = "/?one=a+b&many=1&m%61ny=%C3%A9&many=3&empty=";
+        let request = HttpRequest::new(
+            Method::GET,
+            Uri::from_static(uri),
+            HeaderMap::new(),
+            Vec::new(),
+            Body::default(),
+            0,
+        );
+        let ctx = ExecutionContext::new(
+            ArgumentsHost::http(request),
+            Arc::new(HandlerInfo::new("run", Metadata::new())),
+            Arc::new(ClassInfo::new("Probe", Metadata::new())),
+        );
+        let sources = (
+            query("one"),
+            query("many"),
+            query("none"),
+            query("empty"),
+            query_all(),
+        );
+        let pipes = RoutePipes { pipes: &[] };
+        let (one, many, none, empty, all) = sources.resolve(&ctx, pipes).await.unwrap();
+        assert_eq!(one, json!("a b"));
+        assert_eq!(many, json!(["1", "\u{e9}", "3"]));
+        assert_eq!((none, empty), (Value::Null, json!("")));
+        let expected = json!({ "one": "a b", "many": ["1", "\u{e9}", "3"], "empty": "" });
+        assert_eq!(all, expected);
     }
 
     /// The other response-like headers also keep only the first value.

@@ -4,13 +4,17 @@ use serde_json::{Map, Value};
 
 use crate::{BadRequestException, Result};
 
+/// Decodes urlencoded text into its pairs. Fails like [`urlencoded_to_value`].
+pub(crate) fn urlencoded_pairs(text: &[u8]) -> Result<Vec<(String, String)>> {
+    Ok(serde_urlencoded::from_bytes(text)
+        .map_err(|error| BadRequestException::new(error.to_string()))?)
+}
+
 /// Parses urlencoded text into an object of strings. Repeated keys become an array of strings.
 /// Fails with `BadRequestException` when the text cannot be decoded.
 pub fn urlencoded_to_value(text: &[u8]) -> Result<Value> {
-    let pairs: Vec<(String, String)> = serde_urlencoded::from_bytes(text)
-        .map_err(|error| BadRequestException::new(error.to_string()))?;
     let mut object = Map::new();
-    for (key, value) in pairs {
+    for (key, value) in urlencoded_pairs(text)? {
         let value = Value::String(value);
         match object.get_mut(&key) {
             None => {
