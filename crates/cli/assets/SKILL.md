@@ -223,7 +223,8 @@ Fix the first error and build again: one mistake is often reported twice. The li
 - Start an application with `#[pravel::main]` only. Under `#[tokio::main]` it stops with `AppError::NotStartedByMain` (not in 0.1.0). Tests keep `#[tokio::test]`, with `pravel-testing` as a dev-dependency.
 - An application that calls `tokio::spawn` or `tokio::time` itself adds `tokio`; `#[pravel::main]` does not need it.
 - In tests, replace what touches the outside: `.override_provider::<dyn Clock>().use_value(Arc::new(FixedClock))` before `.compile()`. A concrete class can only be replaced by a value of the same class.
-- Do not look for `@Global`, `forwardRef`, string tokens, `@Optional`, `ModuleRef` or transient scope: they do not exist on purpose.
+- There is no `@Global`. When most features need the same imports, write `#[module(imports = [ConfigModule, DatabaseModule], exports = [Config, DatabaseService])] pub struct SharedModule;` and give a feature `imports = [SharedModule]`, not those modules as well: two sources of a type it needs are E0283, "multiple `impl`s satisfying". `exports` lists types, not modules. The modules inside never import `SharedModule` (a cycle). No controllers in it; the root still imports every feature.
+- Do not look for `forwardRef`, string tokens, `@Optional`, `ModuleRef` or transient scope: they do not exist on purpose.
 
 ## Extensions
 
