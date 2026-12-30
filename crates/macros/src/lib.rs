@@ -385,7 +385,7 @@ pub fn controller(arguments: TokenStream, item: TokenStream) -> TokenStream {
     controller::expand(arguments.into(), item.into(), has_microservices).into()
 }
 
-/// Runs `async fn main` on a multi-thread runtime, so that an application does not need `tokio` for it.
+/// Starts an application: runs `async fn main` on a multi-thread Tokio runtime. Every application needs it.
 ///
 /// ```no_run
 /// # use pravel::prelude::*;
@@ -398,7 +398,10 @@ pub fn controller(arguments: TokenStream, item: TokenStream) -> TokenStream {
 /// }
 /// ```
 ///
-/// It takes no arguments. For another runtime, such as one with a single thread, use `#[tokio::main(..)]` instead.
+/// It is required: in a program that starts with `#[tokio::main]`, `Factory::create` fails with
+/// `AppError::NotStartedByMain`. The form without the macro is `pravel::run(future)`, called from an ordinary `fn main`.
+///
+/// It takes no arguments. The environment variable `TOKIO_WORKER_THREADS` sets the number of threads.
 /// It is not in the prelude, where a name such as `main` would be a surprise.
 #[proc_macro_attribute]
 pub fn main(arguments: TokenStream, item: TokenStream) -> TokenStream {

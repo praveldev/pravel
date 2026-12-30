@@ -58,6 +58,7 @@ impl Controller for CatsController {
 /// Creates the application with versioning in the header `X-API-Version`, lets `adapt` change the router, and
 /// returns the router.
 async fn router(adapt: impl FnOnce(Router) -> Router + Send + 'static) -> Router {
+    pravel_core::__private::mark_started();
     let mut app = Factory::create_with_adapter::<Cats, _>(AxumAdapter::new())
         .await
         .unwrap();

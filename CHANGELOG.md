@@ -4,6 +4,13 @@ Pravel follows [Semantic Versioning](https://semver.org). Before 1.0, a new mino
 
 ## Unreleased
 
+**Breaking: an application must be started by `#[pravel::main]`.** With `#[tokio::main]` or a runtime you build, `Factory::create`, `create_with_adapter`, `create_application_context` and `create_microservice` now fail with `AppError::NotStartedByMain` before any provider is created.
+
+- Write `#[pravel::main]` on `async fn main()` in place of `#[tokio::main]`.
+- Without macros, call `pravel::run(future)` (`pravel_core::run`) from a plain `fn main()`.
+- For the number of worker threads, set the environment variable `TOKIO_WORKER_THREADS` in place of `worker_threads = ..`.
+- In tests, add `pravel-testing` to the dev-dependencies; `#[tokio::test]` then works as before.
+
 Two limits of the server, both off unless set.
 
 - `App::set_max_connections` and `ServeOptions::max_connections` limit how many HTTP connections are open at once, as `server.maxConnections` does in Node. Further clients wait in the queue of the operating system; Node closes them. An upgraded connection, such as a WebSocket, no longer counts.
@@ -16,6 +23,11 @@ Two limits of the server, both off unless set.
 - `pravel generate resource <name>` (`g res`) writes a module, a controller and a service with one route, without CRUD.
 - These three refuse, and change nothing, when they cannot do the whole job: for example a provider named like its feature, a `mod` line that would keep the new file from being compiled, or a resource whose folder exists.
 - `pravel generate` now refuses, for `module`, `controller` and `service` too, when the list of the `#[module]` has another entry with the name of the new class, such as `crate::shared::CatsService` or a generic one. Before, it added only the `use` and reported success. Choose another name, or remove that entry.
+
+`pravel-cli` works on Windows.
+
+- `pravel start --watch` restarts the application after a change. Before, the build could not replace the running program and failed with `Access is denied`. It now runs `cargo check` while the application still runs, stops it, and then builds.
+- `pravel new --pravel <dir>` and `pravel add app --path <dir>` write `C:\..` and not `\\?\C:\..` into `Cargo.toml`.
 
 `pravel-cli` knows applications in a desktop window, with the extension `pravel-app` (not yet on crates.io).
 

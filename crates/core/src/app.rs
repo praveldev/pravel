@@ -347,7 +347,7 @@ impl<M: Module, A: HttpAdapter> App<M, A> {
     ///
     /// Shutdown does not wait for upgraded connections, such as WebSockets. They may outlive the shutdown hooks.
     ///
-    /// Needs a Tokio runtime with I/O and time enabled, as `#[pravel::main]` (or `#[tokio::main]`) provides; Tokio panics otherwise.
+    /// Needs a Tokio runtime with I/O and time enabled, as `#[pravel::main]` and [`run`](crate::run) provide; Tokio panics otherwise.
     /// Do not drop the future to stop the application, because the shutdown hooks would not run.
     pub async fn listen(self, address: impl Into<ListenAddress>) -> Result<(), AppError> {
         self.run(Some(address.into())).await

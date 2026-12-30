@@ -392,7 +392,7 @@ Some types of other crates are part of the API, and a new major version of them 
 
 ```bash
 cd examples
-cargo run -p cats-app
+pravel start cats-app
 ```
 
 ## For AI assistants

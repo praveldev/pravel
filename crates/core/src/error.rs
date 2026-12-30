@@ -7,6 +7,8 @@ use pravel_common::{Exception, Method};
 /// Failure to create, initialize, serve or shut down an application.
 #[non_exhaustive]
 pub enum AppError {
+    /// The application was created in a program that `#[pravel::main]` or `pravel::run` did not start.
+    NotStartedByMain,
     /// A module's `create` failed.
     #[non_exhaustive]
     Module {
@@ -127,6 +129,11 @@ impl fmt::Display for AppError {
     /// Describes the failure, including the message of its source.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::NotStartedByMain => f.write_str(
+                "the application was not started by `#[pravel::main]`. Put `#[pravel::main]` on \
+                 `async fn main()` in place of `#[tokio::main]`, or call `pravel::run`. In a test, \
+                 add `pravel-testing` to the dev-dependencies",
+            ),
             Self::Module { module, source } => {
                 write!(f, "module `{module}` could not be created: {source}")
             }

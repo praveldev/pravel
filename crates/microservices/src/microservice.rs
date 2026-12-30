@@ -226,7 +226,8 @@ impl<M: Module> Microservice<M> {
 }
 
 /// Creates every module and an application that serves messages of `transport` (`NestFactory.createMicroservice`).
-/// Runs no lifecycle hook. Fails when a module fails to build.
+/// Runs no lifecycle hook. Fails when a module fails to build, or with `AppError::NotStartedByMain` outside
+/// `pravel::run` and `#[pravel::main]`.
 pub async fn create_microservice<M: Module>(
     transport: impl Transport,
 ) -> Result<Microservice<M>, AppError> {
@@ -322,6 +323,7 @@ mod tests {
 
     /// Creates the application of `Bad<KIND>` with a transport that never starts, and initializes it.
     async fn init_bad<const KIND: u8>() -> Result<(), AppError> {
+        pravel_core::__private::mark_started();
         let (transport, _router) = Capture::new();
         let mut service = create_microservice::<Bad<KIND>>(transport).await.unwrap();
         service.init().await
@@ -414,6 +416,7 @@ mod tests {
     /// HY7-a: a transport outside the crate works with public items, and `patterns` lists what it should subscribe to.
     #[tokio::test]
     async fn hy7_a_a_transport_of_public_items() {
+        pravel_core::__private::mark_started();
         let (request_sender, requests) = tokio::sync::mpsc::channel(4);
         let (event_sender, events) = tokio::sync::mpsc::channel(4);
         let service = create_microservice::<Service>(Channels { requests, events })
@@ -459,6 +462,7 @@ mod tests {
     async fn order_of_guards(
         configure: impl FnOnce(&mut App<Hooked, NoHttp>) + Send,
     ) -> Vec<String> {
+        pravel_core::__private::mark_started();
         let (transport, router) = Capture::new();
         let mut app = Factory::create_with_adapter::<Hooked, NoHttp>(NoHttp)
             .await
@@ -494,6 +498,7 @@ mod tests {
     /// HY3-d: a standalone microservice runs `app_guard` before `use_global_guards`.
     #[tokio::test]
     async fn hy3_d_a_microservice_inherits_the_application() {
+        pravel_core::__private::mark_started();
         let (transport, router) = Capture::new();
         let mut service = create_microservice::<Hooked>(transport).await.unwrap();
         service.use_global_guards(Named("global"));
@@ -514,6 +519,7 @@ mod tests {
     /// `on_application_shutdown` run, once.
     #[tokio::test]
     async fn hy4_a_shutdown_waits_for_running_messages() {
+        pravel_core::__private::mark_started();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let service = create_microservice::<Hooked>(TcpServer::from_listener(listener))
@@ -582,6 +588,7 @@ mod tests {
             }
         }
 
+        pravel_core::__private::mark_started();
         let service = create_microservice::<Hooked>(Failing).await.unwrap();
         let error = service.listen().await.unwrap_err();
         assert!(matches!(error, AppError::Io(_)), "{error}");
@@ -591,6 +598,7 @@ mod tests {
     /// HY6-b: a stop request while the transport is still starting ends `listen` with `Ok`, and the hooks run.
     #[tokio::test]
     async fn hy6_b_a_stop_request_while_starting() {
+        pravel_core::__private::mark_started();
         /// Never becomes ready.
         struct Never;
 
@@ -629,6 +637,7 @@ mod tests {
     /// HY1-b: a port in use is a `Listen` error that names the address, and the hooks ran once.
     #[tokio::test]
     async fn hy1_b_a_port_in_use() {
+        pravel_core::__private::mark_started();
         let taken = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = taken.local_addr().unwrap().port();
         let service = create_microservice::<Hooked>(TcpServer::new("127.0.0.1", port))
@@ -649,6 +658,7 @@ mod tests {
     /// `RouteBuilder` of HTTP and message handlers share a controller: only the messages are served here (MP8-b).
     #[tokio::test]
     async fn mp8_b_http_routes_are_ignored() {
+        pravel_core::__private::mark_started();
         /// One controller with a message handler and an HTTP route.
         struct Mixed;
 

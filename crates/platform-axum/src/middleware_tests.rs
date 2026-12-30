@@ -80,6 +80,7 @@ async fn marked(router: &Router, target: &str) -> (u16, bool) {
 
 /// Starts the application with the binding `bind`.
 async fn router(bind: Bind) -> Router {
+    pravel_core::__private::mark_started();
     BIND.set(bind);
     let mut app = Factory::create_with_adapter::<Bound, _>(AxumAdapter::new())
         .await

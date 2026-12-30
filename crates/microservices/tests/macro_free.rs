@@ -162,117 +162,123 @@ impl Export<ClientProxy<Math>> for GatewayModule {
 }
 
 /// A service with handlers, a client, and the messages between them.
-#[tokio::test]
-async fn section_4_runs() {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let port = listener.local_addr().unwrap().port();
-    let service = create_microservice::<MathModule>(TcpServer::from_listener(listener))
-        .await
-        .unwrap();
-    let controller = service.get::<MathController>();
-    let guard = service.get::<RolesGuard>();
-    let handle = service.shutdown_handle();
-    let serving = tokio::spawn(service.listen());
+#[test]
+fn section_4_runs() {
+    pravel_core::run(async {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let service = create_microservice::<MathModule>(TcpServer::from_listener(listener))
+            .await
+            .unwrap();
+        let controller = service.get::<MathController>();
+        let guard = service.get::<RolesGuard>();
+        let handle = service.shutdown_handle();
+        let serving = tokio::spawn(service.listen());
 
-    let proxy = ClientProxy::<Math>::new(TcpClient::new("127.0.0.1", port));
-    let sum: i64 = proxy
-        .send(json!({ "cmd": "sum" }), [1, 2, 3])
-        .await
-        .unwrap();
-    assert_eq!(sum, 6);
+        let proxy = ClientProxy::<Math>::new(TcpClient::new("127.0.0.1", port));
+        let sum: i64 = proxy
+            .send(json!({ "cmd": "sum" }), [1, 2, 3])
+            .await
+            .unwrap();
+        assert_eq!(sum, 6);
 
-    proxy
-        .emit(json!({ "cmd": "x" }), json!({ "id": "1" }))
+        proxy
+            .emit(json!({ "cmd": "x" }), json!({ "id": "1" }))
+            .await
+            .unwrap();
+        proxy
+            .emit("user_created", json!({ "id": "42" }))
+            .await
+            .unwrap();
+        // A request after the events is answered after they were read, because one connection is in order.
+        let _: i64 = proxy.send(json!({ "cmd": "sum" }), [0]).await.unwrap();
+        timeout(Duration::from_secs(5), async {
+            while controller
+                .users
+                .lock()
+                .map(|users| users.len())
+                .unwrap_or(0)
+                == 0
+            {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
         .await
         .unwrap();
-    proxy
-        .emit("user_created", json!({ "id": "42" }))
-        .await
-        .unwrap();
-    // A request after the events is answered after they were read, because one connection is in order.
-    let _: i64 = proxy.send(json!({ "cmd": "sum" }), [0]).await.unwrap();
-    timeout(Duration::from_secs(5), async {
-        while controller
-            .users
-            .lock()
-            .map(|users| users.len())
-            .unwrap_or(0)
-            == 0
-        {
-            tokio::time::sleep(Duration::from_millis(5)).await;
+        assert_eq!(
+            *controller.users.lock().unwrap(),
+            [(42, "user_created".to_owned())]
+        );
+
+        // A pattern without a handler: the text of NestJS, and no guard ran for it.
+        let guarded = *guard.seen.lock().unwrap();
+        let missing = proxy.send::<i64>("nothing", 1).await;
+        match missing {
+            Err(ClientError::Remote(error)) => {
+                assert!(
+                    error
+                        .to_string()
+                        .contains("There is no matching message handler")
+                );
+            }
+            other => panic!("{other:?}"),
         }
-    })
-    .await
-    .unwrap();
-    assert_eq!(
-        *controller.users.lock().unwrap(),
-        [(42, "user_created".to_owned())]
-    );
+        assert_eq!(*guard.seen.lock().unwrap(), guarded);
 
-    // A pattern without a handler: the text of NestJS, and no guard ran for it.
-    let guarded = *guard.seen.lock().unwrap();
-    let missing = proxy.send::<i64>("nothing", 1).await;
-    match missing {
-        Err(ClientError::Remote(error)) => {
-            assert!(
-                error
-                    .to_string()
-                    .contains("There is no matching message handler")
-            );
-        }
-        other => panic!("{other:?}"),
-    }
-    assert_eq!(*guard.seen.lock().unwrap(), guarded);
-
-    proxy.close().await;
-    handle.shutdown();
-    timeout(Duration::from_secs(5), serving)
-        .await
-        .unwrap()
-        .unwrap()
-        .unwrap();
+        proxy.close().await;
+        handle.shutdown();
+        timeout(Duration::from_secs(5), serving)
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+    });
 }
 
 /// The gateway module closes its client after the servers have drained, in `on_application_shutdown` (rule CL7).
-#[tokio::test]
-async fn cl7_a_a_module_closes_its_client_on_shutdown() {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    MATH_PORT.store(listener.local_addr().unwrap().port(), Ordering::SeqCst);
-    let mut app = Factory::create_with_adapter::<GatewayModule, NoHttp>(NoHttp)
-        .await
-        .unwrap();
-    app.init().await.unwrap();
-    app.get::<ClientProxy<Math>>().connect().await.unwrap();
-    let (mut stream, _) = listener.accept().await.unwrap();
-    app.close().await.unwrap();
-    let mut rest = Vec::new();
-    let read = timeout(Duration::from_secs(5), stream.read_to_end(&mut rest))
-        .await
-        .unwrap();
-    assert_eq!(read.unwrap(), 0);
+#[test]
+fn cl7_a_a_module_closes_its_client_on_shutdown() {
+    pravel_core::run(async {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        MATH_PORT.store(listener.local_addr().unwrap().port(), Ordering::SeqCst);
+        let mut app = Factory::create_with_adapter::<GatewayModule, NoHttp>(NoHttp)
+            .await
+            .unwrap();
+        app.init().await.unwrap();
+        app.get::<ClientProxy<Math>>().connect().await.unwrap();
+        let (mut stream, _) = listener.accept().await.unwrap();
+        app.close().await.unwrap();
+        let mut rest = Vec::new();
+        let read = timeout(Duration::from_secs(5), stream.read_to_end(&mut rest))
+            .await
+            .unwrap();
+        assert_eq!(read.unwrap(), 0);
+    });
 }
 
 /// `connect_microservice` serves messages next to an application with another adapter; here `NoHttp` stands in.
-#[tokio::test]
-async fn connect_microservice_serves_beside_an_app() {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let port = listener.local_addr().unwrap().port();
-    let mut app = Factory::create_with_adapter::<MathModule, NoHttp>(NoHttp)
-        .await
-        .unwrap();
-    app.connect_microservice(
-        MicroserviceOptions::new(TcpServer::from_listener(listener)).inherit_app_config(false),
-    );
-    let handle = app.shutdown_handle();
-    let serving = tokio::spawn(app.serve_connected());
-    let proxy = ClientProxy::<Math>::new(TcpClient::new("127.0.0.1", port));
-    let sum: i64 = proxy.send(json!({ "cmd": "sum" }), [4, 5]).await.unwrap();
-    assert_eq!(sum, 9);
-    proxy.close().await;
-    handle.shutdown();
-    timeout(Duration::from_secs(5), serving)
-        .await
-        .unwrap()
-        .unwrap()
-        .unwrap();
+#[test]
+fn connect_microservice_serves_beside_an_app() {
+    pravel_core::run(async {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let mut app = Factory::create_with_adapter::<MathModule, NoHttp>(NoHttp)
+            .await
+            .unwrap();
+        app.connect_microservice(
+            MicroserviceOptions::new(TcpServer::from_listener(listener)).inherit_app_config(false),
+        );
+        let handle = app.shutdown_handle();
+        let serving = tokio::spawn(app.serve_connected());
+        let proxy = ClientProxy::<Math>::new(TcpClient::new("127.0.0.1", port));
+        let sum: i64 = proxy.send(json!({ "cmd": "sum" }), [4, 5]).await.unwrap();
+        assert_eq!(sum, 9);
+        proxy.close().await;
+        handle.shutdown();
+        timeout(Duration::from_secs(5), serving)
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+    });
 }

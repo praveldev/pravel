@@ -1,4 +1,4 @@
-error: `#[pravel::main]` takes no arguments; use `#[tokio::main(..)]` for a runtime of your own
+error: `#[pravel::main]` takes no arguments. Set the number of threads with the environment variable `TOKIO_WORKER_THREADS`
  --> tests/ui/nm_x1_arguments.rs:4:16
   |
 4 | #[pravel::main(flavor = "current_thread")]

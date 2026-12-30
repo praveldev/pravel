@@ -42,6 +42,8 @@ pub use pravel_core::{
     dependency_depth, header, inject, module_depth, param, payload, payload_field, query,
     query_all, request_scoped,
 };
+// Starts the program without the macro. Not in the prelude, where a glob import called `run` would be a surprise.
+pub use pravel_core::run;
 // Generated code names these.
 #[doc(hidden)]
 pub use pravel_core::{__private, ModuleDepth, ModuleLoader};
@@ -128,7 +130,8 @@ pub mod prelude {
 pub struct Factory;
 
 impl Factory {
-    /// Creates an application on Axum (`NestFactory.create`). Fails when a module fails to build.
+    /// Creates an application on Axum (`NestFactory.create`). Fails when a module fails to build, or with
+    /// `AppError::NotStartedByMain` outside [`run`] and `#[pravel::main]`.
     pub async fn create<M: Module>() -> Result<App<M, AxumAdapter>, AppError> {
         Self::create_with_adapter(AxumAdapter::new()).await
     }
@@ -148,7 +151,8 @@ impl Factory {
     }
 
     /// Creates every module and an application that serves messages of `transport`
-    /// (`NestFactory.createMicroservice`). Runs no lifecycle hook. Fails when a module fails to build.
+    /// (`NestFactory.createMicroservice`). Runs no lifecycle hook. Fails when a module fails to build, or with
+    /// `AppError::NotStartedByMain` outside [`run`] and `#[pravel::main]`.
     #[cfg(feature = "microservices")]
     pub async fn create_microservice<M: Module>(
         transport: impl Transport,

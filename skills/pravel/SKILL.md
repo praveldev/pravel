@@ -215,6 +215,7 @@ Fix the first error and build again: one mistake is often reported twice. The li
 - One attribute for each kind: `#[use_guards(A, B)]`, not two `#[use_guards]`.
 - `impl Validate` or `#[derive(Validate)]` of `pravel-validation` is what makes a DTO validated. A type without it is only decoded.
 - A route returns an owned value: `String`, not `&str` of a field.
+- Start an application with `#[pravel::main]` only. Under `#[tokio::main]` it stops with `AppError::NotStartedByMain` (not in 0.1.0). Tests keep `#[tokio::test]`, with `pravel-testing` as a dev-dependency.
 - An application that calls `tokio::spawn` or `tokio::time` itself adds `tokio`; `#[pravel::main]` does not need it.
 - In tests, replace what touches the outside: `.override_provider::<dyn Clock>().use_value(Arc::new(FixedClock))` before `.compile()`. A concrete class can only be replaced by a value of the same class.
 - Do not look for `@Global`, `forwardRef`, string tokens, `@Optional`, `ModuleRef` or transient scope: they do not exist on purpose.

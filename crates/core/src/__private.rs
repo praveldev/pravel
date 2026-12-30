@@ -22,6 +22,9 @@ use crate::{
     ResolveAll, RoutePipes, TypeDescription, Typed, inject,
 };
 
+// For `pravel-app`, and for the tests of the crates that cannot use `pravel::run`. By hand: call `pravel::run`.
+pub use crate::start::{CHECKED as START_IS_CHECKED, mark_started};
+
 /// Creates the enhancers named as classes, one instance per type and module.
 ///
 /// By hand: create the enhancer once and clone its `Arc`.
@@ -273,27 +276,6 @@ where
     source
 }
 
-/// Runs `main` to completion on a multi-thread Tokio runtime with I/O and time enabled, and returns its output.
-/// Fails by printing one line to standard error and exiting with status 1 when the runtime cannot be built.
-///
-/// By hand: `#[tokio::main]`, or `tokio::runtime::Builder::new_multi_thread().enable_all().build()` and `block_on`.
-pub fn run_main<F: Future>(main: F) -> F::Output {
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .enable_io()
-        .enable_time()
-        .build();
-    match runtime {
-        Ok(runtime) => runtime.block_on(main),
-        Err(error) => {
-            eprintln!(
-                "{}: cannot start the Tokio runtime: {error}",
-                pravel_common::NAMESPACE
-            );
-            std::process::exit(1)
-        }
-    }
-}
-
 /// A source that validates what `S` produces (PV-R7). The decode errors are those of `S`.
 ///
 /// By hand: `body().pipe(ValidationPipe::<T>::new())`.
@@ -471,31 +453,5 @@ impl<T> PlainReturnType<T> for ReturnProbe<T> {
     /// Returns the probe of the type itself.
     fn __pravel_value(&self) -> TypeProbe<T> {
         TypeProbe::new()
-    }
-}
-
-#[cfg(test)]
-mod run_main_tests {
-    use std::time::Duration;
-
-    use super::run_main;
-
-    /// The future may use time and spawned tasks, and its output comes back.
-    #[test]
-    fn run_main_runs_a_future_with_time_and_tasks() {
-        let output = run_main(async {
-            let task = tokio::spawn(async { 20 + 1 });
-            let waited = tokio::time::timeout(Duration::from_secs(30), task).await;
-            tokio::time::sleep(Duration::from_millis(1)).await;
-            waited.map(|joined| joined.map(|value| value * 2))
-        });
-        assert!(matches!(output, Ok(Ok(42))));
-    }
-
-    /// The future runs on a runtime that can reach the network driver, as `listen` needs.
-    #[test]
-    fn run_main_enables_io() {
-        let bound = run_main(async { tokio::net::TcpListener::bind("127.0.0.1:0").await.is_ok() });
-        assert!(bound);
     }
 }

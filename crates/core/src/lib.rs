@@ -49,6 +49,7 @@ mod router_module;
 mod routing_tests;
 mod servers;
 mod shutdown;
+mod start;
 #[cfg(test)]
 mod test_log;
 mod versioning;
@@ -92,6 +93,7 @@ pub use request_scope::{RequestProvider, RequestScoped, RequestScopedArg, reques
 pub use route::{HttpTrigger, Route, RouteBuilder, RouteTrigger, TransportTrigger};
 pub use router_module::{RouteTree, RouterModule, Routes};
 pub use shutdown::{ListenAddress, ShutdownHandle};
+pub use start::run;
 pub use versioning::{VERSION_NEUTRAL, Version, VersioningOptions};
 
 /// Returns the name of a type or function without its module path and generic arguments, as `getClass().name` is in

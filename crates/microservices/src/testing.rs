@@ -260,6 +260,7 @@ impl Running {
 
 /// Starts `Service` with a transport that only gives out its router.
 pub(crate) async fn router_of_service() -> (MessageRouter, Running) {
+    pravel_core::__private::mark_started();
     let (transport, router) = Capture::new();
     let service = create_microservice::<Service>(transport).await.unwrap();
     let handle = service.shutdown_handle();
@@ -272,6 +273,7 @@ pub(crate) async fn router_of_service() -> (MessageRouter, Running) {
 pub(crate) async fn tcp_service(
     configure: impl FnOnce(TcpServer) -> TcpServer,
 ) -> (SocketAddr, Running) {
+    pravel_core::__private::mark_started();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = configure(TcpServer::from_listener(listener));

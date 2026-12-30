@@ -107,6 +107,7 @@ impl<R: RouteList> Controller for Echo<R> {
 
 /// Creates and initializes an application with the routes of `R`.
 async fn app<R: RouteList>() -> Result<App<RouteModule<R>, AxumAdapter>, AppError> {
+    pravel_core::__private::mark_started();
     let mut app = Factory::create_with_adapter(AxumAdapter::new()).await?;
     app.init().await?;
     Ok(app)
@@ -200,6 +201,7 @@ async fn conflicting_paths() {
 async fn app_with<R: RouteList>(
     add: impl FnOnce(&mut AxumAdapter),
 ) -> Result<App<RouteModule<R>, AxumAdapter>, AppError> {
+    pravel_core::__private::mark_started();
     let mut app = Factory::create_with_adapter(AxumAdapter::new()).await?;
     if let Some(adapter) = app.get_http_adapter_mut() {
         add(adapter);
@@ -323,6 +325,7 @@ async fn unusual_paths_do_not_panic() {
 /// Layers cover routes and the fallback, and their extensions reach the handler.
 #[tokio::test]
 async fn layers() {
+    pravel_core::__private::mark_started();
     let mut app = Factory::create_with_adapter::<RouteModule<Mixed>, _>(AxumAdapter::new())
         .await
         .unwrap();
@@ -447,6 +450,7 @@ fn the_application_is_sync() {
 /// address is bound: an address that is already taken still reports the limit.
 #[tokio::test]
 async fn a_limit_of_no_connections_fails_listen() {
+    pravel_core::__private::mark_started();
     let taken = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = taken.local_addr().unwrap();
     let mut app = Factory::create_with_adapter::<RouteModule<Mixed>, _>(AxumAdapter::new())

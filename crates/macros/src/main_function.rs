@@ -6,12 +6,13 @@ use syn::{ItemFn, parse_quote};
 
 use crate::support::{Errors, at};
 
-/// Expands `#[main]`: the body moves into an async function, whose future the core runs. In an `async` block, rustc would
-/// not know the return type and would report a wrong value at the whole body.
+/// Expands `#[main]`: the body moves into an async function, whose future `pravel::run` runs. In an `async` block, rustc
+/// would not know the return type and would report a wrong value at the whole body.
 pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
     let mut errors = Errors::default();
     if !arguments.is_empty() {
-        let message = "`#[pravel::main]` takes no arguments; use `#[tokio::main(..)]` for a runtime of your own";
+        let message = "`#[pravel::main]` takes no arguments. Set the number of threads with the environment \
+                       variable `TOKIO_WORKER_THREADS`";
         errors.push(arguments, message);
     }
     let mut function = match syn::parse2::<ItemFn>(item.clone()) {
@@ -36,7 +37,7 @@ pub fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
         let (output, body) = (&signature.output, &function.block);
         let run = quote_spanned!(at(signature.ident.span())=> {
             async fn __pravel_main() #output #body
-            ::pravel::__private::run_main(__pravel_main())
+            ::pravel::run(__pravel_main())
         });
         function.block = parse_quote!(#run);
     } else {
@@ -94,7 +95,7 @@ mod tests {
                 #[allow(unused)]
                 pub fn main() -> Result<(), AppError> {
                     async fn __pravel_main() -> Result<(), AppError> { start().await }
-                    ::pravel::__private::run_main(__pravel_main())
+                    ::pravel::run(__pravel_main())
                 }
             },
         );
@@ -111,7 +112,7 @@ mod tests {
                         async fn main() {}
                     ),
                 ),
-                "`#[pravel::main]` takes no arguments; use `#[tokio::main(..)]`",
+                "`#[pravel::main]` takes no arguments. Set the number of threads with the environment variable `TOKIO_WORKER_THREADS`",
             ),
             (
                 expand(

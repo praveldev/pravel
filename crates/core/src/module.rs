@@ -177,8 +177,10 @@ struct LoadedModule {
 
 impl ModuleLoader {
     /// Creates `M` and everything it imports. Returns the root and the module graph.
-    /// Fails with `AppError::Module` at the first module that cannot be created.
+    /// Fails with `AppError::Module` at the first module that cannot be created, and with
+    /// `AppError::NotStartedByMain`, before any module, when pravel did not start the program.
     pub(crate) async fn load_root<M: Module>() -> Result<(Arc<M>, ModuleGraph), AppError> {
+        crate::start::ensure_started()?;
         let mut loader = Self {
             positions: HashMap::new(),
             modules: Vec::new(),

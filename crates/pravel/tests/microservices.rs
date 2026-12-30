@@ -49,29 +49,32 @@ impl MathModule {
 }
 
 /// `Factory::create_microservice`, `TcpServer`, `ClientProxy` and the errors of the prelude work together.
-#[tokio::test]
-async fn a_microservice_answers_a_client() {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let port = listener.local_addr().unwrap().port();
-    let service = Factory::create_microservice::<MathModule>(TcpServer::from_listener(listener))
-        .await
-        .unwrap();
-    let handle = service.shutdown_handle();
-    let serving = tokio::spawn(service.listen());
-    let client = ClientProxy::<Math>::new(TcpClient::new("127.0.0.1", port));
-    let sum: i64 = client.send("sum", [1, 2, 3]).await.unwrap();
-    assert_eq!(sum, 6);
-    match client.send::<i64>("nothing", json!(null)).await {
-        Err(ClientError::Remote(error)) => assert!(error.to_string().contains("no matching")),
-        other => panic!("{other:?}"),
-    }
-    client.close().await;
-    handle.shutdown();
-    let result: Result<(), AppError> = tokio::time::timeout(Duration::from_secs(5), serving)
-        .await
-        .unwrap()
-        .unwrap();
-    result.unwrap();
+#[test]
+fn a_microservice_answers_a_client() {
+    pravel::run(async {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let service =
+            Factory::create_microservice::<MathModule>(TcpServer::from_listener(listener))
+                .await
+                .unwrap();
+        let handle = service.shutdown_handle();
+        let serving = tokio::spawn(service.listen());
+        let client = ClientProxy::<Math>::new(TcpClient::new("127.0.0.1", port));
+        let sum: i64 = client.send("sum", [1, 2, 3]).await.unwrap();
+        assert_eq!(sum, 6);
+        match client.send::<i64>("nothing", json!(null)).await {
+            Err(ClientError::Remote(error)) => assert!(error.to_string().contains("no matching")),
+            other => panic!("{other:?}"),
+        }
+        client.close().await;
+        handle.shutdown();
+        let result: Result<(), AppError> = tokio::time::timeout(Duration::from_secs(5), serving)
+            .await
+            .unwrap()
+            .unwrap();
+        result.unwrap();
+    });
 }
 
 /// `RpcException` and `ConnectMicroservice` are in the prelude.
