@@ -13,6 +13,7 @@ use crate::{
     edit,
     fields::{self, Field},
     names::Name,
+    orm::{self, OrmCommand},
     plan::{Plan, shown},
     resource::{self, Ground},
     task::Verb,
@@ -31,6 +32,9 @@ Usage:
   pravel generate provider <name> <feature>   alias: g pr
   pravel generate guard <name> <feature>      alias: g gu
   pravel generate resource <name> [field:type..] [--database <marker>]   alias: g res
+  pravel migration:create <name>        write an empty migration and register it
+  pravel migration:run|revert|show      run, take back or list the migrations
+  pravel query <sql>                    run one statement that only reads (SQLite), print the rows
   pravel start [app]                    build and run (cargo run); --watch restarts on changes
   pravel build [app]                    build (cargo build)
   pravel build desktop [app]            installers of an application with a window (cargo tauri build)
@@ -157,6 +161,12 @@ fn dispatch(
         }
         ["new", rest @ ..] => new_command(rest, cwd, out).map(|()| 0),
         ["generate" | "g", rest @ ..] => generate_command(rest, cwd, out).map(|()| 0),
+        [word, rest @ ..] if OrmCommand::parse(word).is_some() => {
+            let command = OrmCommand::parse(word)
+                .ok_or_else(|| Failure::Usage(format!("unknown command `{word}`")))?;
+            orm::run(command, rest, &Cargo::from_env(), cwd, out, err)
+        }
+        ["migration", rest @ ..] => Err(Failure::Usage(migration_hint(rest))),
         [word, rest @ ..] if Verb::parse(word).is_some() => {
             let verb = Verb::parse(word)
                 .ok_or_else(|| Failure::Usage(format!("unknown command `{word}`")))?;
@@ -164,6 +174,16 @@ fn dispatch(
         }
         [other, ..] => Err(Failure::Usage(format!("unknown command `{other}`"))),
     }
+}
+
+/// Says what to write in place of `migration <word>`: the commands have a colon.
+fn migration_hint(rest: &[&str]) -> String {
+    let meant = rest
+        .first()
+        .map(|word| format!("migration:{word}"))
+        .filter(|meant| OrmCommand::parse(meant).is_some());
+    let meant = meant.unwrap_or_else(|| "migration:run".to_owned());
+    format!("unknown command `migration`. Did you mean `{meant}`?")
 }
 
 /// Reads the arguments of `new`: a name and optionally `--pravel <dir>`.
@@ -449,6 +469,13 @@ pub(crate) enum Step {
     Item(String),
     /// An entry at the end of the list of `fn migrations()`.
     Migration(String),
+    /// A call behind `OrmOptions::new(..)` of a database.
+    OrmOption {
+        /// The name of its marker.
+        marker: String,
+        /// The call, such as `.migrations::<crate::migrations::Migrator>()`.
+        call: String,
+    },
     /// An entry in the list `key` of the `#[module]`.
     Entry {
         /// `imports`, `controllers` or `providers`.
@@ -464,6 +491,9 @@ impl Step {
         match self {
             Self::Item(line) => line.clone(),
             Self::Migration(entry) => format!("{entry} in the list of `fn migrations()`"),
+            Self::OrmOption { marker, call } => {
+                format!("{call} behind `OrmOptions::new(..)` of `{marker}`")
+            }
             Self::Entry { key, class } => format!("{key} = [{class}]"),
         }
     }
@@ -473,6 +503,7 @@ impl Step {
         match self {
             Self::Item(line) => edit::add_item(source, line),
             Self::Migration(entry) => edit::add_migration(source, entry),
+            Self::OrmOption { marker, call } => edit::add_orm_option(source, marker, call),
             Self::Entry { key, class } => edit::add_to_module(source, key, class),
         }
     }

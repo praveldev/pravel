@@ -20,6 +20,8 @@ Two limits of the server, both off unless set.
 - `App::set_max_connections` and `ServeOptions::max_connections` limit how many HTTP connections are open at once, as `server.maxConnections` does in Node. Further clients wait in the queue of the operating system; Node closes them. An upgraded connection, such as a WebSocket, no longer counts.
 - The metadata key `BODY_LIMIT` gives one route or controller its own maximum body size, higher or lower than `App::set_body_limit`: `#[set_metadata(BODY_LIMIT, 6 * 1024 * 1024)]`. `HttpRequest::set_body_limit` changes it for one request, for middleware and guards.
 
+`pravel-cli` has commands for the database of `pravel-orm`, as `typeorm` has. `pravel migration:create <name>` writes an empty migration and lists it in your `Migrator`, or writes the `Migrator` and names it in the options of the database. `pravel migration:run`, `migration:revert` and `migration:show`, and `pravel query <sql>`, which runs one statement that only reads and works on SQLite only so far, run `examples/orm.rs` of your application, a tool on `pravel_orm::cli` which is written when it is missing and never changed afterwards. They take `--database <marker>`, `-p`, `--json` and, to build the tool, `--release` and `-F`. They need a library (`src/lib.rs`) and `pravel-orm` with `migrations`, in the version that has `pravel_orm::cli`. Not in 0.1.0.
+
 `pravel-cli` generates more of an application.
 
 - `pravel generate provider <name> <feature>` (`g pr`) writes an injectable with a name of its own, such as a repository, and lists it in the module of the feature.

@@ -32,7 +32,7 @@ pub struct Requirement {
 }
 
 /// A package whose sources are on this machine: a member of the workspace or a dependency by path.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Package {
     /// The name in `Cargo.toml`.
     pub name: String,

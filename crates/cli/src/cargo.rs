@@ -2,7 +2,7 @@
 
 use std::{
     ffi::OsString,
-    io,
+    io::{self, Write},
     path::Path,
     process::{Command, Stdio},
 };
@@ -109,6 +109,34 @@ impl Cargo {
             .status()
             .map_err(|error| self.unavailable(&error))?;
         Ok(exit_code(status.code()))
+    }
+
+    /// Runs `cargo` with `input` as the standard input of the program that it starts. Returns the exit code and, with
+    /// `capture`, the standard output. Fails with a message when Cargo cannot start.
+    pub fn run_with_input(
+        &self,
+        args: &[String],
+        dir: &Path,
+        input: &str,
+        capture: bool,
+    ) -> Result<(u8, String), String> {
+        let mut command = self.command(args, dir);
+        command.stdin(Stdio::piped());
+        if capture {
+            command.stdout(Stdio::piped());
+        }
+        let mut child = command.spawn().map_err(|error| self.unavailable(&error))?;
+        let pipe = child.stdin.take();
+        // Written beside the wait: the program may print much before it reads, or end without reading.
+        let output = std::thread::scope(|scope| {
+            if let Some(mut pipe) = pipe {
+                scope.spawn(move || pipe.write_all(input.as_bytes()).ok());
+            }
+            child.wait_with_output()
+        })
+        .map_err(|error| format!("cannot wait for Cargo: {error}"))?;
+        let printed = String::from_utf8_lossy(&output.stdout).into_owned();
+        Ok((exit_code(output.status.code()), printed))
     }
 
     /// Replaces this process by `cargo` with these arguments, so signals, colours and the exit code are Cargo's own.

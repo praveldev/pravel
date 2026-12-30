@@ -5,11 +5,15 @@
 // Clippy allows `unwrap` in test functions only, not in the helpers they share.
 #![allow(clippy::unwrap_used)]
 
+mod common;
+
 use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
 };
+
+use common::{extensions, patch_pravel};
 
 /// What a run of `pravel` printed and how it ended.
 struct Run {
@@ -681,25 +685,6 @@ fn gr10_a_folder_that_cannot_be_written() {
     fs::set_permissions(&tests, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
-/// The folder of the extensions: `PRAVEL_EXTENSIONS_DIR`, or the one beside this repository.
-fn extensions() -> PathBuf {
-    let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let dir = std::env::var_os("PRAVEL_EXTENSIONS_DIR")
-        .map_or_else(|| repository.join("../extensions"), PathBuf::from);
-    plain(&dir)
-}
-
-/// The absolute path of a folder with `/`, without the `\\?\` that Windows puts before it.
-fn plain(dir: &Path) -> PathBuf {
-    let real = fs::canonicalize(dir).unwrap();
-    let text = real.to_str().unwrap();
-    PathBuf::from(
-        text.strip_prefix(r"\\?\")
-            .unwrap_or(text)
-            .replace('\\', "/"),
-    )
-}
-
 /// Makes an application with `pravel new` and these extensions, generates resources in it, and runs `rustfmt`, `lint`
 /// and the tests. The build folder stays between runs.
 fn build_an_application(test: &str, with_openapi: bool) {
@@ -720,16 +705,7 @@ fn build_an_application(test: &str, with_openapi: bool) {
     };
     let pravel = env!("CARGO_BIN_EXE_pravel");
     succeeds(&project.0, pravel, &["new", "shop"]);
-    // The extensions take `pravel` from Git; the application has it from this copy, and both must be one crate.
-    let crates = plain(&Path::new(env!("CARGO_MANIFEST_DIR")).join(".."));
-    let mut manifest = fs::read_to_string(app.join("Cargo.toml")).unwrap();
-    manifest.push_str(&format!(
-        "\n[patch.\"{}\"]\npravel = {{ path = '{}' }}\npravel-testing = {{ path = '{}' }}\n",
-        env!("CARGO_PKG_REPOSITORY"),
-        crates.join("pravel").display(),
-        crates.join("testing").display(),
-    ));
-    fs::write(app.join("Cargo.toml"), manifest).unwrap();
+    patch_pravel(&app);
     let extensions = extensions();
     let add = |name: &str, features: &str| {
         let folder = extensions.join(name.trim_start_matches("pravel-"));

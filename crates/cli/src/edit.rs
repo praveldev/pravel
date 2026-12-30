@@ -227,6 +227,91 @@ pub fn add_migration(source: &str, entry: &str) -> Result<String, String> {
     Ok(result)
 }
 
+/// Adds `call`, such as `.migrations::<crate::migrations::Migrator>()`, behind the only `OrmOptions::new(..)` in the
+/// `impl ModuleOptions for` `marker`. Fails with the reason when there is none or more than one. The chain is broken
+/// where `rustfmt` would break it.
+pub fn add_orm_option(source: &str, marker: &str, call: &str) -> Result<String, String> {
+    check_text(source)?;
+    let file = parse(source)?;
+    let blocks: Vec<_> = file
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Impl(block) => {
+                let (_, path, _) = block.trait_.as_ref()?;
+                let is_of = matches!(&*block.self_ty, syn::Type::Path(of)
+                    if of.path.segments.last().is_some_and(|last| last.ident == marker));
+                (is_of && path_ends_with(path, "ModuleOptions")).then(|| block.span().byte_range())
+            }
+            _ => None,
+        })
+        .collect();
+    if blocks.is_empty() {
+        return Err(format!("has no `impl ModuleOptions for {marker}`"));
+    }
+    let stream: proc_macro2::TokenStream = source
+        .parse()
+        .map_err(|_| "does not parse as Rust".to_owned())?;
+    let mut found = Vec::new();
+    options_calls(stream, &mut found);
+    found.retain(|(start, _)| blocks.iter().any(|block| block.contains(start)));
+    let [(start, end)] = found.as_slice() else {
+        let many = if found.is_empty() {
+            "no"
+        } else {
+            "more than one"
+        };
+        return Err(format!(
+            "has {many} `OrmOptions::new(..)` in the `impl ModuleOptions for {marker}`"
+        ));
+    };
+    let (Some(written), Some(rest)) = (source.get(*start..*end), source.get(*end..)) else {
+        return Err("could not be edited safely".to_owned());
+    };
+    let space = rest
+        .get(..rest.len() - rest.trim_start().len())
+        .unwrap_or_default();
+    let has_more = rest.trim_start().starts_with('.');
+    let tail = rest.split(['\r', '\n']).next().unwrap_or_default();
+    let line = *start - line_start(source, *start) + written.len() + call.len() + tail.len();
+    let text = if has_more && space.contains('\n') {
+        // The chain has a line for each call already.
+        format!("{space}{call}")
+    } else if line > 100 || has_more && written.len() + call.len() > 60 {
+        // 100 is the `max_width` of `rustfmt`, and 60 its `chain_width` for a chain of several calls.
+        let eol = line_ending(source);
+        format!("{eol}{}    {call}", indentation(source, *start))
+    } else {
+        call.to_owned()
+    };
+    let result = splice(source, vec![(*end, text)])?;
+    if parse(&result).is_err() {
+        return Err("could not be edited safely".to_owned());
+    }
+    Ok(result)
+}
+
+/// Collects the byte ranges of every `OrmOptions::new(..)` among the tokens, however deep.
+fn options_calls(stream: proc_macro2::TokenStream, found: &mut Vec<(usize, usize)>) {
+    let tokens: Vec<TokenTree> = stream.into_iter().collect();
+    for (at, token) in tokens.iter().enumerate() {
+        match token {
+            TokenTree::Group(group) => options_calls(group.stream(), found),
+            TokenTree::Ident(word) if word == "OrmOptions" => {
+                let colon = |token: Option<&TokenTree>| matches!(token, Some(TokenTree::Punct(p)) if p.as_char() == ':');
+                if colon(tokens.get(at + 1))
+                    && colon(tokens.get(at + 2))
+                    && matches!(tokens.get(at + 3), Some(TokenTree::Ident(new)) if new == "new")
+                    && let Some(TokenTree::Group(arguments)) = tokens.get(at + 4)
+                {
+                    found.push((start_of(token), arguments.span().byte_range().end));
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 /// Finds the inside of the `vec![..]` that is the whole body of `fn migrations()` of the only `impl MigratorTrait`.
 fn migrations(file: &syn::File) -> Result<Delimited, String> {
     let mut found = file.items.iter().filter_map(|item| match item {
@@ -837,6 +922,69 @@ mod tests {
             let error = add_migration(source, "x").unwrap_err();
             assert!(error.contains("no single `impl MigratorTrait`"), "{error}");
         }
+    }
+
+    /// `add_orm_option`: the call goes behind the only `OrmOptions::new(..)`, broken where `rustfmt` breaks it.
+    #[test]
+    fn add_orm_option_adds_the_call() {
+        let block = |body: &str| {
+            format!(
+                "impl ModuleOptions for Main {{\n    async fn create() {{\n        {body}\n    }}\n}}\n"
+            )
+        };
+        for (before, after) in [
+            ("Ok(OrmOptions::new(u))", "Ok(OrmOptions::new(u).m())"),
+            (
+                "Ok(pravel_orm::OrmOptions::new(url()))",
+                "Ok(pravel_orm::OrmOptions::new(url()).m())",
+            ),
+            (
+                "Ok(OrmOptions::new(url)\n            .pool(1))",
+                "Ok(OrmOptions::new(url)\n            .m()\n            .pool(1))",
+            ),
+        ] {
+            let edited = add_orm_option(&block(before), "Main", ".m()").unwrap();
+            assert_eq!(edited, block(after), "{before}");
+        }
+        let call = ".migrations::<crate::migrations::Migrator>()";
+        let short = block("Ok(OrmOptions::new(url))");
+        let edited = add_orm_option(&short, "Main", call).unwrap();
+        assert_eq!(edited, block(&format!("Ok(OrmOptions::new(url){call})")));
+        // A line that would be wider than `rustfmt` allows is broken.
+        let url = "\"sqlite:a_file_with_a_long_name.db?mode=rwc\"";
+        let long = format!("Ok(OrmOptions::new({url}))");
+        let edited = add_orm_option(&block(&long), "Main", call).unwrap();
+        let broken = format!("Ok(OrmOptions::new({url})\n            {call})");
+        assert_eq!(edited, block(&broken));
+        // The same with the line ends of Windows.
+        let windows = block(&long).replace('\n', "\r\n");
+        let edited = add_orm_option(&windows, "Main", call).unwrap();
+        assert_eq!(edited, block(&broken).replace('\n', "\r\n"));
+    }
+
+    /// `add_orm_option`: none, two, another marker and a text that does not parse are refused.
+    #[test]
+    fn add_orm_option_refuses() {
+        let block =
+            |body: &str| format!("impl ModuleOptions for Main {{\n    fn f() {{ {body} }}\n}}\n");
+        for (source, reason) in [
+            (block("make()"), "has no `OrmOptions::new(..)`"),
+            (
+                block("(OrmOptions::new(a), OrmOptions::new(b))"),
+                "has more than one `OrmOptions::new(..)`",
+            ),
+            (String::new(), "has no `impl ModuleOptions for Main`"),
+            ("impl {".to_owned(), "does not parse"),
+        ] {
+            let error = add_orm_option(&source, "Main", ".m()").unwrap_err();
+            assert!(error.contains(reason), "{source}: {error}");
+        }
+        // Another block of the file does not count.
+        let other = format!(
+            "{}fn f() {{ OrmOptions::new(a); }}\n",
+            block("OrmOptions::new(a)")
+        );
+        assert!(add_orm_option(&other, "Main", ".m()").is_ok());
     }
 
     /// Adds `class` to the `providers` list and returns the new text, failing the test on an error.

@@ -1,8 +1,8 @@
 //! `pravel`: the command line tool of pravel. It creates an application, generates modules, controllers, services,
-//! providers, guards and resources, and starts, builds and tests a project through Cargo. It opens no connection of
-//! its own. A new file never takes the place of one that exists. What it changes in a file of yours is a line it says it
-//! adds, and `update --skills` replaces a skill only while it is as pravel wrote it, or with `--force`, which keeps a
-//! copy (see the design notes).
+//! providers, guards and resources, and starts, builds and tests a project through Cargo. It also writes migrations, and
+//! runs them and queries through a tool of the application; it opens no connection of its own. A new file never takes
+//! the place of one that exists. What it changes in a file of yours is a line it says it adds, and `update --skills`
+//! replaces a skill only while it is as pravel wrote it, or with `--force`, which keeps a copy (see the design notes).
 
 mod agents;
 mod app;
@@ -11,6 +11,7 @@ mod blocks;
 mod cargo;
 mod check;
 mod commands;
+mod database;
 mod edit;
 mod empty_class;
 mod fields;
@@ -18,6 +19,7 @@ mod folder_loops;
 mod info;
 mod manifest;
 mod names;
+mod orm;
 mod plan;
 mod process;
 mod project;

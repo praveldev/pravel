@@ -641,7 +641,7 @@ fn list(head: &str, items: &[String], tail: &str) -> String {
 /// Writes the statement `<head><root><calls>;` as `rustfmt` does: on one line when the chain has at most 60 characters,
 /// and otherwise with each call on a line of its own. A last call of several lines stays behind the calls before it when
 /// they are short, as `rustfmt` lets it.
-fn chain(indent: &str, head: &str, root: &str, calls: &[String]) -> String {
+pub fn chain(indent: &str, head: &str, root: &str, calls: &[String]) -> String {
     let one = format!("{root}{}", calls.concat());
     if one.len() <= 60 {
         return format!("{indent}{head}{one};");

@@ -508,6 +508,8 @@ pub struct Module {
     pub is_allowed: bool,
     /// Whether it is compiled for tests only: it or a module around it has `#[cfg(test)]`.
     pub is_test: bool,
+    /// Whether it or a module around it has `#[cfg(..)]`, so that it is not in every build.
+    pub is_conditional: bool,
     /// Whether it has a file of its own, so that it is not the body of an inline `mod`.
     pub is_file: bool,
     /// Whether it declares a pravel module: an item with `#[module]`, or an `impl Module for`.
@@ -611,9 +613,21 @@ impl Walk<'_> {
         let is_test = is_test || attributes.iter().any(|one| is_test_meta(&one.meta));
         let name = mod_name.map_or(self.crate_name, |(name, _)| name);
         let parent = mod_name.map(|(_, parent)| parent);
+        let at = self.modules.len();
         self.module(
             name, parent, path, dir, items, is_public, is_allowed, is_test,
-        )
+        )?;
+        self.mark_conditional(at, &attributes);
+        Some(())
+    }
+
+    /// Marks the module `at` and those below it, which were read after it, when `attributes` have a `#[cfg(..)]`.
+    fn mark_conditional(&mut self, at: usize, attributes: &[Attribute]) {
+        if is_conditional(attributes) {
+            for module in self.modules.iter_mut().skip(at) {
+                module.is_conditional = true;
+            }
+        }
     }
 
     /// Adds the module with these items and the modules inside it.
@@ -640,6 +654,7 @@ impl Walk<'_> {
             is_public,
             is_allowed,
             is_test,
+            is_conditional: false,
             is_file,
             has_module: false,
             root_paths: Vec::new(),
@@ -697,10 +712,11 @@ impl Walk<'_> {
         let is_allowed = module.is_allowed || allows_dead_code(&item.attrs);
         let is_test = module.is_test || item.attrs.iter().any(|one| is_test_meta(&one.meta));
         let inside = dir.join(&name);
+        let at = self.modules.len();
         if let Some(body) = body {
             // Inner attributes are among `item.attrs`.
             let (_, items) = read_items(body.stream()).ok()?;
-            return self.module(
+            self.module(
                 &name,
                 Some(parent),
                 file,
@@ -709,7 +725,9 @@ impl Walk<'_> {
                 is_public,
                 is_allowed,
                 is_test,
-            );
+            )?;
+            self.mark_conditional(at, &item.attrs);
+            return Some(());
         }
         let (path, below) = match explicit_path(&item.attrs) {
             Some(relative) => {
@@ -730,7 +748,9 @@ impl Walk<'_> {
             }
         };
         let mod_name = Some((name.as_str(), parent));
-        self.file(&path, mod_name, &below, is_public, is_allowed, is_test)
+        self.file(&path, mod_name, &below, is_public, is_allowed, is_test)?;
+        self.mark_conditional(at, &item.attrs);
+        Some(())
     }
 
     /// Reads an item that is not a `mod` into the module `index`. `trees` are the tokens of the item.
@@ -776,6 +796,11 @@ impl Walk<'_> {
         }
         module.tokens.add(trees);
     }
+}
+
+/// Tells whether the attributes have a `#[cfg(..)]`.
+pub fn is_conditional(attributes: &[Attribute]) -> bool {
+    attributes.iter().any(|one| one.path().is_ident("cfg"))
 }
 
 /// The methods of an application that change every route, or what answers beside them.
