@@ -33,6 +33,7 @@ Usage:
   pravel lint                           clippy on the workspace, warnings are errors
   pravel format [--check]               rustfmt on the workspace
   pravel check [--json]                 format, lint and tests in one run; changes nothing
+  pravel info [app] [--json]            the modules, classes and routes of an application
   pravel add <package>...               add dependencies (cargo add)
   pravel add app                        put the application into a desktop window (pravel-app)
   pravel remove <package>...            remove dependencies (cargo remove)

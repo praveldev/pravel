@@ -331,7 +331,7 @@ fn lists(tokens: &[TokenTree], class: &str) -> bool {
 }
 
 /// Splits a list at its commas, except those between `<` and `>`, which separate generic arguments.
-fn entries(tokens: &[TokenTree]) -> Vec<&[TokenTree]> {
+pub fn entries(tokens: &[TokenTree]) -> Vec<&[TokenTree]> {
     let mut depth = 0_usize;
     let mut arrow = false;
     tokens
@@ -359,7 +359,7 @@ fn is_comma(token: &TokenTree) -> bool {
 }
 
 /// The last name of an entry such as `crate::cats::CatsService` or `ClientProxy<Math>`. `None` for a `{ .. }` entry.
-fn entry_name(entry: &[TokenTree]) -> Option<String> {
+pub fn entry_name(entry: &[TokenTree]) -> Option<String> {
     let mut name = None;
     for token in entry {
         match token {

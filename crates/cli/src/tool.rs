@@ -15,7 +15,7 @@ use crate::{
     check,
     commands::Failure,
     empty_class::{self, Finding},
-    folder_loops,
+    folder_loops, info,
     process::{GRACE, Running, describe},
     project::{Origin, Package, Project, TAURI_CONFIG},
     signals,
@@ -47,6 +47,7 @@ pub fn command(
     let result = match verb {
         Verb::Lint => lint(&task, &cargo, cwd, err),
         Verb::Check => check::run(&task, &cargo, cwd, out, err),
+        Verb::Info => info::run(&task, &cargo, cwd, out),
         Verb::Format => cargo.replace_by(&task.cargo_args(None, None), cwd),
         Verb::Add => match app::requested(&task) {
             Ok(true) => app::add(&task, &cargo, cwd, out),

@@ -8,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use proc_macro2::{Delimiter, Group, Spacing, TokenStream, TokenTree};
+use proc_macro2::{Delimiter, Group, Spacing, Span, TokenStream, TokenTree};
 use syn::{
     Arm, Attribute, Expr, Field, FieldValue, FnArg, ImplItem, Item, ItemMod, Meta, Stmt, TraitItem,
     UseTree, Variant, Visibility,
@@ -524,6 +524,10 @@ pub struct Module {
     pub inside: HashMap<String, usize>,
     /// The blocks for which the macro writes an empty class.
     pub blocks: Vec<Block>,
+    /// The structs and `impl` blocks that are not for tests.
+    pub items: Vec<Item>,
+    /// The calls that change every route of an application, such as `set_global_prefix("api")`, with their place.
+    pub settings: Vec<(String, Span)>,
 }
 
 /// A crate of a package: a library or a binary, with its modules. The first module is the root.
@@ -644,11 +648,24 @@ impl Walk<'_> {
             tokens: Tokens::default(),
             inside: HashMap::new(),
             blocks: Vec::new(),
+            items: Vec::new(),
+            settings: Vec::new(),
         });
         for (item, trees) in items {
             match item {
                 Item::Mod(item) => self.child(index, item, trees, file, dir)?,
-                other => self.item(index, &other, &trees),
+                other => {
+                    self.item(index, &other, &trees);
+                    if let Some(module) = self.modules.get_mut(index)
+                        && !is_test
+                        && !is_test_item(&trees)
+                    {
+                        settings(&trees, &mut module.settings);
+                        if matches!(other, Item::Struct(_) | Item::Impl(_)) {
+                            module.items.push(other);
+                        }
+                    }
+                }
             }
         }
         Some(())
@@ -761,8 +778,41 @@ impl Walk<'_> {
     }
 }
 
+/// The methods of an application that change every route, or what answers beside them.
+const SETTINGS: [&str; 9] = [
+    "set_global_prefix",
+    "set_global_prefix_excluding",
+    "enable_versioning",
+    "enable_cors",
+    "use_global_guards",
+    "use_global_interceptors",
+    "use_global_pipes",
+    "use_global_filters",
+    "connect_microservice",
+];
+
+/// Collects the calls `.name(..)` of [`SETTINGS`], however deep.
+fn settings(tokens: &[TokenTree], found: &mut Vec<(String, Span)>) {
+    for (at, token) in tokens.iter().enumerate() {
+        let TokenTree::Group(group) = token else {
+            continue;
+        };
+        if let Some(TokenTree::Ident(name)) = at.checked_sub(1).and_then(|at| tokens.get(at))
+            && group.delimiter() == Delimiter::Parenthesis
+            && at >= 2
+            && is_punct(tokens, at - 2, '.')
+            && SETTINGS.iter().any(|known| name == known)
+        {
+            let arguments = group.span().source_text().unwrap_or_default();
+            found.push((format!("{name}{arguments}"), name.span()));
+        }
+        let inside: Vec<TokenTree> = group.stream().into_iter().collect();
+        settings(&inside, found);
+    }
+}
+
 /// Tells whether an item declares a pravel module: it has `#[module]`, or it is an `impl Module for`.
-fn declares_module(item: &Item) -> bool {
+pub fn declares_module(item: &Item) -> bool {
     let is_attribute = |attribute: &Attribute| {
         let last = attribute.path().segments.last();
         last.is_some_and(|last| last.ident == "module")

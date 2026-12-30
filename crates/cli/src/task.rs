@@ -15,6 +15,8 @@ pub enum Verb {
     Format,
     /// Checks format, lints and tests, and changes nothing.
     Check,
+    /// Tells what an application is made of.
+    Info,
     /// Adds dependencies (`npm install <package>`).
     Add,
     /// Removes dependencies (`npm uninstall <package>`).
@@ -31,6 +33,7 @@ impl Verb {
             "lint" => Self::Lint,
             "format" => Self::Format,
             "check" => Self::Check,
+            "info" => Self::Info,
             "add" => Self::Add,
             "remove" => Self::Remove,
             _ => return None,
@@ -46,6 +49,7 @@ impl Verb {
             Self::Lint => "lint",
             Self::Format => "format",
             Self::Check => "check",
+            Self::Info => "info",
             Self::Add => "add",
             Self::Remove => "remove",
         }
@@ -58,7 +62,7 @@ impl Verb {
 
     /// Tells whether the command names a package to act on as its first argument (`[app]`).
     fn takes_app(self) -> bool {
-        self.can_watch()
+        self.can_watch() || self == Self::Info
     }
 
     /// Tells whether the command takes dependency names.
@@ -75,6 +79,7 @@ impl Verb {
             Self::Lint => LINT_HELP,
             Self::Format => FORMAT_HELP,
             Self::Check => CHECK_HELP,
+            Self::Info => INFO_HELP,
             Self::Add => ADD_HELP,
             Self::Remove => REMOVE_HELP,
         }
@@ -162,6 +167,21 @@ Usage: pravel check [--json]
 Checks the whole workspace in one run and changes nothing: the format (cargo fmt --check), what `pravel lint` checks, and
 the tests (cargo test --workspace). The tests are skipped when the code does not compile. The exit code is 0 when all of
 it passed. The problems are printed at the end; until then the command tells which step runs.
+
+Options:
+      --json             print the result as JSON on one line, for a program such as an AI assistant
+  -h, --help             print this help
+";
+
+/// The help of `info`.
+const INFO_HELP: &str = "\
+Usage: pravel info [app] [--json]
+
+Tells what an application is made of: its modules with their lists, its controllers, gateways and injectables with what
+they need, and its routes. [app] is a package of the workspace; without it, the package of the current folder.
+
+It reads the sources and builds nothing, so it also works while the code does not compile. What a macro or code by hand
+creates, such as an `impl Module for` or a `RouteBuilder`, is not seen.
 
 Options:
       --json             print the result as JSON on one line, for a program such as an AI assistant
@@ -268,7 +288,7 @@ pub struct Task {
     pub features: Vec<String>,
     /// Whether `format` only checks, or `add` and `remove` act on the dev-dependencies.
     pub flag: bool,
-    /// Whether `check` prints JSON.
+    /// Whether `check` and `info` print JSON.
     pub json: bool,
     /// What follows `--`.
     pub rest: Vec<String>,
@@ -332,7 +352,7 @@ impl Task {
                         .extend(list.split(',').filter(|f| !f.is_empty()).map(str::to_owned));
                 }
                 "--check" if verb == Verb::Format => task.flag = true,
-                "--json" if verb == Verb::Check => task.json = true,
+                "--json" if matches!(verb, Verb::Check | Verb::Info) => task.json = true,
                 "--dev" | "-D" if verb.takes_dependencies() => task.flag = true,
                 "--package" | "-p" if verb.takes_dependencies() => {
                     task.app = Some(value(inline, &mut args, name)?)
@@ -418,8 +438,8 @@ impl Task {
             Verb::Format => words(&["fmt", "--all"])
                 .chain(self.flag.then(|| "--check".to_owned()))
                 .collect(),
-            // It makes several calls, which `check` writes itself.
-            Verb::Check => Vec::new(),
+            // `check` writes its calls itself, and `info` makes none.
+            Verb::Check | Verb::Info => Vec::new(),
             Verb::Add => words(&["add"]).chain(named).collect(),
             Verb::Remove => words(&["remove"]).chain(named).collect(),
         };
@@ -438,7 +458,7 @@ impl Task {
                 }
                 args.extend(self.passed_on.iter().cloned());
             }
-            Verb::Lint | Verb::Format | Verb::Check => {}
+            Verb::Lint | Verb::Format | Verb::Check | Verb::Info => {}
         }
         if matches!(self.verb, Verb::Start | Verb::Test) && !self.rest.is_empty() {
             args.push("--".to_owned());

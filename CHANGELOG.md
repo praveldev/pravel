@@ -31,6 +31,8 @@ Two limits of the server, both off unless set.
 
 - `pravel check` runs the format check, `pravel lint` and the tests of the workspace in one run and changes nothing. `--json` prints the result on one line: each problem with its file, line, message and suggested change.
 
+- `pravel info` tells what an application is made of: modules with their lists, classes with their dependencies and enhancers, and routes with their whole path. It reads the sources and builds nothing. `--json` prints it on one line.
+
 `pravel-cli` works on Windows.
 
 - `pravel start --watch` restarts the application after a change. Before, the build could not replace the running program and failed with `Access is denied`. It now runs `cargo check` while the application still runs, stops it, and then builds.

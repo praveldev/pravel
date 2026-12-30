@@ -12,6 +12,7 @@ mod commands;
 mod edit;
 mod empty_class;
 mod folder_loops;
+mod info;
 mod manifest;
 mod names;
 mod plan;

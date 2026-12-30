@@ -16,6 +16,7 @@ pravel generate module cats       # g mo; then: g co cats, g s cats. Registers w
 pravel generate resource dogs     # g res; module, controller, service, one route. Not in 0.1.0
 pravel generate provider cats-repository cats   # g pr; injectable listed in CatsModule. Not in 0.1.0
 pravel generate guard roles cats  # g gu; cats/guards/, lets everybody in, add #[use_guards]. Not in 0.1.0
+pravel info --json                # modules, classes with what they need, routes; builds nothing. Not in 0.1.0
 pravel start --watch              # port 3000
 pravel format && pravel check --json   # format, lint and tests in one result. Not in 0.1.0: pravel lint && pravel test
 pravel add pravel-cache           # an extension, in the version of pravel
@@ -207,6 +208,8 @@ Order of a request: middleware, guards, interceptors, pipes, handler, intercepto
 | ``route .. is declared twice`` when it starts | One path in two controllers, or one controller in two modules |
 
 `pravel check --json` prints one line: `ok`, the state of `format`, `lint` and `test`, and `problems`, each with `step`, `level`, `message`, and where known `file`, `line`, `code`, `test` and `details`, which hold the fix. `test` is `skipped` until the code compiles.
+
+`pravel info --json` is the way into a project you do not know. A controller whose `listed_in` is empty has no routes until a module lists it. A path or pattern in `<..>` is an expression, not a string.
 
 Fix the first error and build again: one mistake is often reported twice. The line after `note: add` says what to write.
 

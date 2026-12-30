@@ -42,7 +42,7 @@ pub fn class(block: &ItemImpl) -> Option<&Ident> {
 }
 
 /// Returns the macro that an attribute names, when it is one of those that write a class.
-fn macro_of(attribute: &Attribute) -> Option<&'static str> {
+pub fn macro_of(attribute: &Attribute) -> Option<&'static str> {
     let path = attribute.path();
     let last = path.segments.last()?;
     let name = MACROS.iter().find(|name| last.ident == **name)?;
