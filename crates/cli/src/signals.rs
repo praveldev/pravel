@@ -20,6 +20,7 @@ pub fn hurried() -> bool {
 }
 
 /// Records that a signal arrived, with the exit code it stands for.
+#[cfg(unix)]
 fn record(code: u8) {
     FIRST
         .compare_exchange(0, code, Ordering::SeqCst, Ordering::SeqCst)

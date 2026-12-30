@@ -86,7 +86,7 @@ fn literal(path: &Path) -> Result<String, String> {
 fn source(task: &Task, project: &Project, package: &Package, cwd: &Path) -> Result<String, String> {
     let version = task.dependencies.iter().find_map(|d| d.split_once('@'));
     if let Some(folder) = passed(task, "--path") {
-        let folder = fs::canonicalize(cwd.join(folder))
+        let folder = crate::commands::absolute(&cwd.join(folder))
             .ok()
             .filter(|folder| folder.join("Cargo.toml").is_file())
             .ok_or_else(|| format!("there is no package in `{folder}`"))?;

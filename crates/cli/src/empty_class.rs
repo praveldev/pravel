@@ -293,7 +293,8 @@ mod tests {
         find(&checked, &members)
             .iter()
             .map(|found| {
-                let file = found.file.strip_prefix(root).unwrap().display();
+                let file = found.file.strip_prefix(root).unwrap();
+                let file = file.to_str().unwrap().replace('\\', "/");
                 format!("{file}:{}:{} {}", found.line, found.column, found.class)
             })
             .collect()

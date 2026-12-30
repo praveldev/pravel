@@ -84,7 +84,8 @@ impl Running {
         Self::start_with(command, "sh")
     }
 
-    /// Starts `command` as `start` does, with the guard run by the shell `shell`.
+    /// Starts `command` as `start` does, with the guard run by the shell `shell`. There is no guard outside Unix.
+    #[cfg_attr(not(unix), allow(unused_variables))]
     fn start_with(mut command: Command, shell: &str) -> io::Result<Self> {
         command.stdin(Stdio::null());
         #[cfg(unix)]

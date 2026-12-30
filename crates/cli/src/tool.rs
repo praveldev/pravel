@@ -2,10 +2,11 @@
 
 use std::{
     collections::{BTreeMap, HashSet},
+    fs,
     io::Write,
     path::{Path, PathBuf},
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use crate::{
@@ -398,6 +399,21 @@ pub fn add_calls(task: &Task, project: &Project, package: &Package) -> Result<Ad
     Ok(AddCalls { args, notes })
 }
 
+/// Whether the file of a program cannot be replaced while the program runs.
+const RUNNING_IS_LOCKED: bool = cfg!(windows);
+
+/// Waits until `program` can be written: Windows keeps the file for a moment after the process ended. Returns after
+/// `GRACE` in any case; the build then reports the problem.
+fn wait_until_free(program: &Path) {
+    let limit = Instant::now() + GRACE;
+    while Instant::now() < limit {
+        match fs::OpenOptions::new().append(true).open(program) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => thread::sleep(SLICE),
+            _ => return,
+        }
+    }
+}
+
 /// How a step of the watch loop ended.
 enum Outcome {
     /// Cargo ended with this exit code.
@@ -487,6 +503,17 @@ impl Watching<'_> {
         ]
     }
 
+    /// Returns the file that a build of the binary `bin` writes.
+    fn program(&self, bin: &str) -> PathBuf {
+        let profile = if self.task.release {
+            "release"
+        } else {
+            "debug"
+        };
+        let file = format!("{bin}{}", std::env::consts::EXE_SUFFIX);
+        self.project.target.join(profile).join(file)
+    }
+
     /// Runs Cargo with these arguments under a guard and waits for it, or for a signal (rule CR8).
     fn guarded(&self, args: &[String]) -> Result<Outcome, String> {
         let command = self.cargo.command(args, self.cwd);
@@ -544,13 +571,33 @@ impl Watching<'_> {
             match self.task.verb {
                 Verb::Start => {
                     let bin = self.bin.clone().unwrap_or_default();
-                    let built = match self.guarded(&self.task.build_args(&name, &bin))? {
-                        Outcome::Signalled(code) => return Ok(code),
-                        Outcome::Done(code) => code == 0,
-                    };
-                    let alive = running
+                    let mut alive = running
                         .as_mut()
                         .is_some_and(|app| matches!(app.status(), Ok(None)));
+                    let mut sound = true;
+                    if RUNNING_IS_LOCKED && alive {
+                        // The build cannot replace the running program, so the code is checked while it still runs.
+                        sound = match self.guarded(&self.task.check_args(&name, &bin))? {
+                            Outcome::Signalled(code) => return Ok(code),
+                            Outcome::Done(code) => code == 0,
+                        };
+                        if sound && let Some(mut old) = running.take() {
+                            writeln!(err, "pravel: stopping the application").ok();
+                            old.stop_unless(GRACE, signals::hurried);
+                            wait_until_free(&self.program(&bin));
+                            alive = false;
+                        }
+                    }
+                    let built = sound
+                        && match self.guarded(&self.task.build_args(&name, &bin))? {
+                            Outcome::Signalled(code) => return Ok(code),
+                            Outcome::Done(code) => code == 0,
+                        };
+                    // It may have ended by itself during the build.
+                    alive = alive
+                        && running
+                            .as_mut()
+                            .is_some_and(|app| matches!(app.status(), Ok(None)));
                     match (built, alive) {
                         (true, _) => {
                             if let Some(mut old) = running.take() {
@@ -636,8 +683,6 @@ impl Watching<'_> {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-
     use super::*;
     use crate::project::fixture;
 
@@ -709,12 +754,12 @@ mod tests {
         let line = |at: usize| calls.args[at].join(" ");
         assert_eq!(calls.args.len(), 3);
         assert_eq!(line(0), "add -p app serde --dev");
-        let websockets = repository.join("extensions/websockets");
+        let websockets = repository.join("extensions").join("websockets");
         assert_eq!(
             line(1),
             format!("add -p app --dev --path {}", websockets.display())
         );
-        let testing = repository.join("crates/testing");
+        let testing = repository.join("crates").join("testing");
         assert_eq!(
             line(2),
             format!("add -p app --dev --path {}", testing.display())
@@ -792,7 +837,7 @@ mod tests {
                     .collect::<Vec<_>>()
             })
         };
-        let path = repository.join("extensions/websockets");
+        let path = repository.join("extensions").join("websockets");
         let path = path.display();
         let found = args(&[
             "pravel-websockets",

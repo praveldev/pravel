@@ -256,6 +256,17 @@ fn pravel_source(option: Option<&str>, cwd: &Path) -> Result<PravelSource, Strin
     Ok(source)
 }
 
+/// Returns the absolute path of an existing folder, with links resolved, as a manifest can hold it. Windows puts `\\?\`
+/// before such a path; it is taken away before a drive letter. Fails when the folder does not exist.
+pub(crate) fn absolute(dir: &Path) -> std::io::Result<PathBuf> {
+    let real = fs::canonicalize(dir)?;
+    let plain = real
+        .to_str()
+        .and_then(|text| text.strip_prefix(r"\\?\"))
+        .filter(|text| text.as_bytes().get(1) == Some(&b':'));
+    Ok(plain.map(PathBuf::from).unwrap_or(real))
+}
+
 /// Returns the absolute folder of a repository copy when it contains `crates/pravel/Cargo.toml`.
 fn repository(dir: &Path) -> Option<PathBuf> {
     if !dir
@@ -266,7 +277,7 @@ fn repository(dir: &Path) -> Option<PathBuf> {
     {
         return None;
     }
-    fs::canonicalize(dir).ok()
+    absolute(dir).ok()
 }
 
 /// Creates the application `name` in `./<name>` (`nest new`).

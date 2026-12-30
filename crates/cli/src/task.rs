@@ -428,6 +428,13 @@ impl Task {
         args.extend(self.build_options());
         args
     }
+
+    /// Returns the arguments of the check that comes before that build where a running program cannot be replaced.
+    pub fn check_args(&self, package: &str, bin: &str) -> Vec<String> {
+        let mut args = self.build_args(package, bin);
+        args.splice(..1, ["check".to_owned()]);
+        args
+    }
 }
 
 #[cfg(test)]
@@ -501,6 +508,10 @@ mod tests {
         assert_eq!(
             words(start.build_args("p", "b")),
             "build -p p --bin b --release --features a"
+        );
+        assert_eq!(
+            words(start.check_args("p", "b")),
+            "check -p p --bin b --release --features a"
         );
     }
 

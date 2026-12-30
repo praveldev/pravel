@@ -478,7 +478,8 @@ mod tests {
                     .iter()
                     .zip(names.iter().cycle().skip(1))
                     .map(|(step, next)| {
-                        let file = step.file.strip_prefix(root).unwrap().display();
+                        let file = step.file.strip_prefix(root).unwrap();
+                        let file = file.to_str().unwrap().replace('\\', "/");
                         format!(
                             "{}>{next} {file}:{}:{}",
                             step.folder, step.line, step.column
@@ -803,7 +804,7 @@ mod tests {
         let project = work.project(None);
         let found = find(&project.members());
         assert_eq!(
-            found[0].report(&work.0.join("app")),
+            found[0].report(&work.0.join("app")).replace('\\', "/"),
             "warning: the folders `a`, `b` and `c` use each other in a loop. Move what they share into a folder of its own, or allow it with `allowed-loops = [[\"a\", \"b\", \"c\"]]` in `[package.metadata.pravel]`\n  --> src/a/uses.rs:1:12\n  --> src/b/uses.rs:1:12\n  --> src/c/uses.rs:1:12\n"
         );
         let files = library(&[
@@ -814,7 +815,7 @@ mod tests {
         let project = work.project(None);
         let found = find(&project.members());
         assert_eq!(
-            found[0].report(&work.0),
+            found[0].report(&work.0).replace('\\', "/"),
             "warning: the folders `jobs` and `profiles` use each other. Move what both need into a folder of its own, or allow it with `allowed-loops = [[\"jobs\", \"profiles\"]]` in `[package.metadata.pravel]`\n  --> app/src/jobs/uses.rs:1:12\n  --> app/src/profiles/uses.rs:1:12\n"
         );
     }

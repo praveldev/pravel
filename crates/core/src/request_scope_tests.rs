@@ -762,7 +762,7 @@ async fn rs8_b_a_dropped_pipeline_releases_the_instances() {
     let running = routes[0].dispatch_http(ArgumentsHost::http(request));
     tokio::select! {
         biased;
-        _ = running => unreachable!("the guard never ends"),
+        _ = running => panic!("the guard never ends"),
         () = async { for _ in 0..10 { tokio::task::yield_now().await; } } => {}
     }
     assert_eq!(counters.attempts.load(Ordering::SeqCst), 1);

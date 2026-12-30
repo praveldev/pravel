@@ -267,7 +267,7 @@ mod tests {
                     .unwrap()
                     .to_str()
                     .unwrap()
-                    .to_owned()
+                    .replace('\\', "/")
             });
             relative.collect()
         }

@@ -87,6 +87,13 @@ impl Drop for Sandbox {
     }
 }
 
+/// Returns the absolute path of a folder as the CLI writes it: without the `\\?\` that Windows puts before it.
+fn absolute(dir: &Path) -> PathBuf {
+    let real = fs::canonicalize(dir).unwrap();
+    let text = real.to_str().unwrap();
+    PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(text))
+}
+
 /// Adds every file below `dir` to `found` as a path relative to `root` and its content.
 fn collect(root: &Path, dir: &Path, found: &mut Vec<(String, String)>) {
     for entry in fs::read_dir(dir).unwrap() {
@@ -98,7 +105,7 @@ fn collect(root: &Path, dir: &Path, found: &mut Vec<(String, String)>) {
                 .strip_prefix(root)
                 .unwrap()
                 .to_string_lossy()
-                .into_owned();
+                .replace('\\', "/");
             found.push((name, fs::read_to_string(&path).unwrap()));
         }
     }
@@ -189,7 +196,7 @@ fn cp1_a_where_pravel_comes_from() {
     fs::create_dir_all(sandbox.0.join("copy/crates/pravel")).unwrap();
     sandbox.write("copy/crates/pravel/Cargo.toml", "");
     fs::create_dir_all(sandbox.0.join("other")).unwrap();
-    let copy = fs::canonicalize(sandbox.0.join("copy")).unwrap();
+    let copy = absolute(&sandbox.0.join("copy"));
 
     let run = sandbox.run(&["new", "one", "--pravel", "copy"]);
     assert_eq!(run.code, 0, "{}", run.stderr);
@@ -197,13 +204,13 @@ fn cp1_a_where_pravel_comes_from() {
     assert!(
         toml.contains(&format!(
             "pravel = {{ path = '{}' }}",
-            copy.join("crates/pravel").display()
+            copy.join("crates").join("pravel").display()
         )),
         "{toml}"
     );
     assert!(toml.contains(&format!(
         "pravel-testing = {{ path = '{}' }}",
-        copy.join("crates/testing").display()
+        copy.join("crates").join("testing").display()
     )));
     assert!(run.stdout.contains(&format!(
         "uses pravel from `{}`: this path is valid on this machine only",
@@ -220,14 +227,14 @@ fn cp1_a_where_pravel_comes_from() {
     );
     assert!(!sandbox.0.join("two").exists());
 
-    let checkout = fs::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+    let checkout = absolute(&Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(".."));
     let run = sandbox.run(&["new", "three"]);
     assert_eq!(run.code, 0, "{}", run.stderr);
     let toml = sandbox.read("three/Cargo.toml");
     assert!(
         toml.contains(&format!(
             "pravel = {{ path = '{}' }}",
-            checkout.join("crates/pravel").display()
+            checkout.join("crates").join("pravel").display()
         )),
         "{toml}"
     );
