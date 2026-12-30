@@ -773,7 +773,7 @@ fn cg7_a_arguments_of_the_generators() {
             "`generate {kind}` needs the feature to put it into: pravel generate {kind} <name> <feature>"
         )
     };
-    let cases: [(&[&str], String); 9] = [
+    let cases: [(&[&str], String); 8] = [
         (
             &["generate"],
             "`generate` needs module, controller, service, provider, guard or resource".to_owned(),
@@ -791,10 +791,6 @@ fn cg7_a_arguments_of_the_generators() {
             &["g", "gu", "a", "b", "c"],
             "unexpected argument `c`".to_owned(),
         ),
-        (
-            &["g", "res", "a", "b"],
-            "unexpected argument `b`".to_owned(),
-        ),
     ];
     for (args, message) in cases {
         let run = sandbox.run_in("app", args);
@@ -810,7 +806,7 @@ fn cg7_a_arguments_of_the_generators() {
     for line in [
         "pravel generate provider <name> <feature>   alias: g pr",
         "pravel generate guard <name> <feature>      alias: g gu",
-        "pravel generate resource <name>             alias: g res",
+        "pravel generate resource <name> [field:type..] [--database <marker>]   alias: g res",
     ] {
         assert!(help.contains(line), "{help}");
     }

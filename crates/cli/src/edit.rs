@@ -4,7 +4,7 @@
 //! blank lines and formatting stay as the user wrote them. Every edit is parsed again before it is returned.
 
 use proc_macro2::{Group, TokenTree};
-use syn::{Item, UseTree, spanned::Spanned};
+use syn::{Expr, ImplItem, Item, MacroDelimiter, Stmt, UseTree, spanned::Spanned};
 
 /// Adds `class` to the list `key` of the only `#[module]` in `source`, for example `controllers = [CatsController]`.
 /// Returns `source` unchanged when it is listed. Without the key, `key = [class]` becomes the last argument.
@@ -186,6 +186,88 @@ pub fn imports_elsewhere(source: &str, name: &str, path: &str) -> bool {
     found
         .iter()
         .any(|leaf| leaf.binding.as_deref() == Some(name) && leaf.path.join("::") != path)
+}
+
+/// Adds `entry` at the end of the `vec![..]` that `fn migrations()` of the only `impl MigratorTrait` in `source`
+/// returns. Fails with the reason when the function has another body: the reason reads after the name of the file.
+///
+/// A list on one line that grows beyond the width at which `rustfmt` keeps a list together gets a line for each entry.
+pub fn add_migration(source: &str, entry: &str) -> Result<String, String> {
+    check_text(source)?;
+    let list = migrations(&parse(source)?)?;
+    let is_one_line = source
+        .get(list.open_end..list.close_start)
+        .is_some_and(|inside| !inside.contains(['\n', '/']));
+    let mut written: Vec<&str> = entries(&list.tokens)
+        .into_iter()
+        .filter_map(|tokens| source.get(start_of(tokens.first()?)..end_of(tokens.last()?)))
+        .collect();
+    written.push(entry);
+    // 60 is the `array_width` of `rustfmt`.
+    let result = if is_one_line && written.join(", ").chars().count() > 60 {
+        let eol = line_ending(source);
+        let indent = indentation(source, list.open_end);
+        let lines: String = written
+            .iter()
+            .map(|one| format!("{eol}{indent}    {one},"))
+            .collect();
+        let (Some(before), Some(after)) =
+            (source.get(..list.open_end), source.get(list.close_start..))
+        else {
+            return Err("could not be edited safely".to_owned());
+        };
+        format!("{before}{lines}{eol}{indent}{after}")
+    } else {
+        insert_entry(source, &list, entry)?
+    };
+    let count = |list: Delimited| entries(&list.tokens).len();
+    if parse(&result).and_then(|file| migrations(&file)).map(count) != Ok(written.len()) {
+        return Err("could not be edited safely".to_owned());
+    }
+    Ok(result)
+}
+
+/// Finds the inside of the `vec![..]` that is the whole body of `fn migrations()` of the only `impl MigratorTrait`.
+fn migrations(file: &syn::File) -> Result<Delimited, String> {
+    let mut found = file.items.iter().filter_map(|item| match item {
+        Item::Impl(block) => {
+            let (_, path, _) = block.trait_.as_ref()?;
+            path_ends_with(path, "MigratorTrait").then_some(block)
+        }
+        _ => None,
+    });
+    let (Some(block), None) = (found.next(), found.next()) else {
+        return Err("has no single `impl MigratorTrait`".to_owned());
+    };
+    let body = block.items.iter().find_map(|item| match item {
+        ImplItem::Fn(function) if function.sig.ident == "migrations" => Some(&function.block),
+        _ => None,
+    });
+    let list = match body.map(|body| body.stmts.as_slice()) {
+        Some([Stmt::Macro(only)]) if only.semi_token.is_none() => Some(&only.mac),
+        Some([Stmt::Expr(Expr::Macro(only), None)]) => Some(&only.mac),
+        _ => None,
+    };
+    let other = || "has a `fn migrations()` that is more than a `vec![..]`".to_owned();
+    let list = list
+        .filter(|list| list.path.is_ident("vec"))
+        .ok_or_else(other)?;
+    let span = match &list.delimiter {
+        MacroDelimiter::Paren(delimiter) => delimiter.span,
+        MacroDelimiter::Brace(delimiter) => delimiter.span,
+        MacroDelimiter::Bracket(delimiter) => delimiter.span,
+    };
+    let tokens: Vec<TokenTree> = list.tokens.clone().into_iter().collect();
+    // `vec![one; count]` is no list.
+    let is_repeat = |token: &TokenTree| matches!(token, TokenTree::Punct(p) if p.as_char() == ';');
+    if tokens.iter().any(is_repeat) {
+        return Err(other());
+    }
+    Ok(Delimited {
+        open_end: span.open().byte_range().end,
+        close_start: span.close().byte_range().start,
+        tokens,
+    })
 }
 
 /// Refuses text that this module does not edit: a byte order mark or a `#!` line at the start.
@@ -691,6 +773,71 @@ fn top_of_file(file: &syn::File, source: &str, line: &str, eol: &str) -> (usize,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A `Migrator` whose `fn migrations()` has this body.
+    fn migrator(body: &str) -> String {
+        format!(
+            "struct Migrator;\n\nimpl MigratorTrait for Migrator {{\n    /// All.\n    fn migrations() -> \
+             Vec<Box<dyn MigrationTrait>> {{\n        {body}\n    }}\n}}\n"
+        )
+    }
+
+    /// `add_migration`: an empty list, one entry, several lines, a comma at the end and comments.
+    #[test]
+    fn add_migration_appends_to_the_list() {
+        for (before, after) in [
+            ("vec![]", "vec![Box::new(b::Migration)]"),
+            (
+                "vec![Box::new(a::Migration)]",
+                "vec![Box::new(a::Migration), Box::new(b::Migration)]",
+            ),
+            (
+                "vec![\n            Box::new(a::Migration),\n        ]",
+                "vec![\n            Box::new(a::Migration),\n            Box::new(b::Migration),\n        ]",
+            ),
+            (
+                "vec![\n            Box::new(a::Migration)\n        ]",
+                "vec![\n            Box::new(a::Migration),\n            Box::new(b::Migration)\n        ]",
+            ),
+            (
+                "vec![\n            // First.\n            Box::new(a::Migration), // a\n        ]",
+                "vec![\n            // First.\n            Box::new(a::Migration), // a\n            \
+                 Box::new(b::Migration),\n        ]",
+            ),
+        ] {
+            let edited = add_migration(&migrator(before), "Box::new(b::Migration)").unwrap();
+            assert_eq!(edited, migrator(after), "{before}");
+        }
+    }
+
+    /// `add_migration`: a list that gets too long for one line is written with a line for each entry.
+    #[test]
+    fn add_migration_breaks_a_long_list() {
+        let one = "Box::new(m20261230_101500_create_products::Migration)";
+        let two = "Box::new(m20261230_101600_create_orders::Migration)";
+        let edited = add_migration(&migrator(&format!("vec![{one}]")), two).unwrap();
+        let lines = format!("vec![\n            {one},\n            {two},\n        ]");
+        assert_eq!(edited, migrator(&lines));
+    }
+
+    /// `add_migration`: any other body, no `Migrator` or two of them are refused.
+    #[test]
+    fn add_migration_refuses_other_bodies() {
+        for body in [
+            "Vec::new()",
+            "let all = vec![];\n        all",
+            "vec![one(); 2]",
+            "return vec![];",
+        ] {
+            let error = add_migration(&migrator(body), "x").unwrap_err();
+            assert!(error.contains("more than a `vec![..]`"), "{body}: {error}");
+        }
+        let two = migrator("vec![]").repeat(2);
+        for source in ["", two.as_str()] {
+            let error = add_migration(source, "x").unwrap_err();
+            assert!(error.contains("no single `impl MigratorTrait`"), "{error}");
+        }
+    }
 
     /// Adds `class` to the `providers` list and returns the new text, failing the test on an error.
     fn providers(source: &str, class: &str) -> String {

@@ -524,7 +524,7 @@ pub struct Module {
     pub inside: HashMap<String, usize>,
     /// The blocks for which the macro writes an empty class.
     pub blocks: Vec<Block>,
-    /// The structs and `impl` blocks that are not for tests.
+    /// The structs, enums and `impl` blocks that are not for tests.
     pub items: Vec<Item>,
     /// The calls that change every route of an application, such as `set_global_prefix("api")`, with their place.
     pub settings: Vec<(String, Span)>,
@@ -661,7 +661,7 @@ impl Walk<'_> {
                         && !is_test_item(&trees)
                     {
                         settings(&trees, &mut module.settings);
-                        if matches!(other, Item::Struct(_) | Item::Impl(_)) {
+                        if matches!(other, Item::Struct(_) | Item::Enum(_) | Item::Impl(_)) {
                             module.items.push(other);
                         }
                     }

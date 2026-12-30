@@ -190,7 +190,7 @@ cd my-app
 pravel start
 ```
 
-**Not in 0.1.0**, in this repository and with the next release: `pravel generate provider <name> <feature>`, `guard <name> <feature>` and `resource <name>` (a module, a controller and a service with one route), and a warning of `pravel lint` about feature folders that use each other. `pravel add app` below is not in 0.1.0 either.
+**Not in 0.1.0**, in this repository and with the next release: `pravel generate provider <name> <feature>`, `guard <name> <feature>` and `resource <name>` (a module, a controller and a service with one route; with fields, as in `pravel generate resource products name:string:unique price:i64`, a table with its migration, DTOs, CRUD routes and a test, for `pravel-orm` and `pravel-validation`), and a warning of `pravel lint` about feature folders that use each other. `pravel add app` below is not in 0.1.0 either.
 
 `pravel start --watch` restarts the application when a source file changes, `pravel test` runs the tests, `pravel lint` and `pravel format` check the code, `pravel check` does all three checks at once and `pravel info` lists modules, classes and routes (neither is in 0.1.0), and `pravel add` and `pravel remove` change the dependencies. `pravel update --skills` replaces the skills for AI assistants after an upgrade (not in 0.1.0). `pravel add app` puts the application into a desktop window (`pravel-app`), and `pravel build desktop` makes its installers. `pravel <command> --help` lists every option. `pravel new` hides `Cargo.toml`, `Cargo.lock` and `target` in VS Code: `.vscode/settings.json` shows them again.
 

@@ -19,6 +19,18 @@ pub struct Target {
     pub root: PathBuf,
 }
 
+/// A dependency that the manifest of a package names, under its own name and for every platform: not renamed, not
+/// optional, not for one target only and not for the build script.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Requirement {
+    /// The name of the package.
+    pub name: String,
+    /// The features that the manifest turns on, those of the workspace included.
+    pub features: Vec<String>,
+    /// Whether it is in `[dev-dependencies]`.
+    pub is_dev: bool,
+}
+
 /// A package whose sources are on this machine: a member of the workspace or a dependency by path.
 #[derive(Debug)]
 pub struct Package {
@@ -44,6 +56,8 @@ pub struct Package {
     deps: Vec<String>,
     /// Its dependencies as written in its manifest: the name, and the folder for a dependency by path.
     pub dependencies: Vec<(String, Option<PathBuf>)>,
+    /// The dependencies that code of the package can name by their own names.
+    pub requirements: Vec<Requirement>,
     /// The Git source of its `pravel` dependency, as Cargo writes it after `git+`.
     git: Option<String>,
 }
@@ -133,6 +147,31 @@ fn declared(package: &Value) -> Vec<(String, Option<PathBuf>)> {
         .into_iter()
         .flatten()
         .filter_map(|dep| Some((name(dep)?, path(dep))))
+        .collect()
+}
+
+/// Reads the dependencies of a package that are [`Requirement`]s.
+fn requirements(package: &Value) -> Vec<Requirement> {
+    let listed = package.get("dependencies").and_then(Value::as_array);
+    let is_set = |dep: &Value, key: &str| dep.get(key).is_some_and(|value| !value.is_null());
+    listed
+        .into_iter()
+        .flatten()
+        .filter(|dep| !is_set(dep, "rename") && !is_set(dep, "target"))
+        .filter(|dep| dep.get("optional") != Some(&Value::Bool(true)))
+        .filter(|dep| dep.get("kind") != Some(&Value::from("build")))
+        .filter_map(|dep| {
+            let features = dep.get("features").and_then(Value::as_array);
+            Some(Requirement {
+                name: dep.get("name").and_then(Value::as_str)?.to_owned(),
+                features: features
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|feature| feature.as_str().map(str::to_owned))
+                    .collect(),
+                is_dev: dep.get("kind") == Some(&Value::from("dev")),
+            })
+        })
         .collect()
 }
 
@@ -231,6 +270,7 @@ impl Project {
                 id,
                 deps: Vec::new(),
                 dependencies: declared(package),
+                requirements: requirements(package),
                 git: git_source(package),
             });
         }
@@ -554,6 +594,28 @@ mod tests {
         assert_eq!(
             from("git+https://host/x/pravel?rev=1f#1f22"),
             git(&["--rev", "1f"])
+        );
+    }
+
+    /// The requirements are what code can name: not renamed, optional, platform or build dependencies.
+    #[test]
+    fn requirements_are_what_code_can_name() {
+        let listed = serde_json::json!({"dependencies": [
+            {"name": "a", "features": ["x", "y"], "kind": null, "rename": null, "optional": false, "target": null},
+            {"name": "b", "features": [], "kind": "dev"},
+            {"name": "c", "kind": "build"},
+            {"name": "d", "rename": "e"},
+            {"name": "f", "optional": true},
+            {"name": "g", "target": "cfg(unix)"},
+        ]});
+        let found = |name: &str, features: &[&str], is_dev| Requirement {
+            name: name.to_owned(),
+            features: features.iter().map(|&word| word.to_owned()).collect(),
+            is_dev,
+        };
+        assert_eq!(
+            requirements(&listed),
+            [found("a", &["x", "y"], false), found("b", &[], true)]
         );
     }
 

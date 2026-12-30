@@ -4,12 +4,17 @@ use std::{
     fs,
     io::Write,
     path::{Path, PathBuf},
+    time::SystemTime,
 };
 
 use crate::{
-    agents, edit,
+    agents,
+    cargo::Cargo,
+    edit,
+    fields::{self, Field},
     names::Name,
     plan::{Plan, shown},
+    resource::{self, Ground},
     task::Verb,
     templates, tool,
     tool::folder,
@@ -25,7 +30,7 @@ Usage:
   pravel generate service <name>        alias: g s
   pravel generate provider <name> <feature>   alias: g pr
   pravel generate guard <name> <feature>      alias: g gu
-  pravel generate resource <name>             alias: g res
+  pravel generate resource <name> [field:type..] [--database <marker>]   alias: g res
   pravel start [app]                    build and run (cargo run); --watch restarts on changes
   pravel build [app]                    build (cargo build)
   pravel build desktop [app]            installers of an application with a window (cargo tauri build)
@@ -40,6 +45,9 @@ Usage:
   pravel update --skills [name]...      the skills for AI assistants, for the versions in use
   pravel <command> --help               options of a command
   pravel --help | --version
+
+A field of a resource is name:type, with :unique or :optional behind it.
+Types: string, text, i32, i64, f64, bool, date, datetime, uuid, decimal, json
 ";
 
 /// Why a command did not succeed.
@@ -190,6 +198,9 @@ fn generate_command(args: &[&str], cwd: &Path, out: &mut dyn Write) -> Result<()
     };
     let kind =
         Kind::parse(word).ok_or_else(|| Failure::Usage(format!("unknown generator `{word}`")))?;
+    if kind == Kind::Resource {
+        return resource_command(names, cwd, out);
+    }
     let (name, feature, extra) = match names {
         [] => return Err(Failure::Usage("`generate` needs a name".to_owned())),
         [name, rest @ ..] if !kind.takes_feature() => (*name, None, rest.first()),
@@ -204,7 +215,44 @@ fn generate_command(args: &[&str], cwd: &Path, out: &mut dyn Write) -> Result<()
     if let Some(extra) = extra {
         return Err(Failure::Usage(format!("unexpected argument `{extra}`")));
     }
-    generate(kind, name, feature, cwd, out)
+    generate(kind, name, feature, None, cwd, out)
+}
+
+/// The fields of a resource and the marker that `--database` names.
+type With<'a> = (&'a [Field], Option<&'a str>);
+
+/// Reads the arguments of `generate resource`: a name, fields and optionally `--database <marker>`.
+fn resource_command(args: &[&str], cwd: &Path, out: &mut dyn Write) -> Result<(), Failure> {
+    let mut words = Vec::new();
+    let mut database = None;
+    let mut rest = args.iter();
+    while let Some(&argument) = rest.next() {
+        let inline = argument.strip_prefix("--database=");
+        if argument == "--database" || inline.is_some() {
+            let marker = inline.or_else(|| rest.next().copied());
+            let Some(marker) = marker.filter(|marker| !marker.is_empty()) else {
+                return Err(Failure::Usage("`--database` needs a name".to_owned()));
+            };
+            if database.replace(marker).is_some() {
+                return Err(Failure::Usage("`--database` was given twice".to_owned()));
+            }
+        } else if argument.starts_with("--") {
+            return Err(Failure::Usage(format!("unknown option `{argument}`")));
+        } else {
+            words.push(argument);
+        }
+    }
+    let Some((name, fields)) = words.split_first() else {
+        return Err(Failure::Usage("`generate` needs a name".to_owned()));
+    };
+    let fields = fields::parse(fields)?;
+    if fields.is_empty() && database.is_some() {
+        return Err(Failure::Error(
+            "`--database` says where the table of the fields is. Give the resource fields, or leave it out".to_owned(),
+        ));
+    }
+    let with = (!fields.is_empty()).then_some((fields.as_slice(), database));
+    generate(Kind::Resource, name, None, with, cwd, out)
 }
 
 /// Where the dependencies on pravel come from (rule CP1).
@@ -395,9 +443,12 @@ fn check_empty_target(target: &Path, package: &str) -> Result<(), String> {
 }
 
 /// One change to a source file, as it is applied and as it is told to the user when it cannot be applied.
+#[derive(Debug)]
 pub(crate) enum Step {
     /// A `use` or `mod` line.
     Item(String),
+    /// An entry at the end of the list of `fn migrations()`.
+    Migration(String),
     /// An entry in the list `key` of the `#[module]`.
     Entry {
         /// `imports`, `controllers` or `providers`.
@@ -412,14 +463,16 @@ impl Step {
     fn text(&self) -> String {
         match self {
             Self::Item(line) => line.clone(),
+            Self::Migration(entry) => format!("{entry} in the list of `fn migrations()`"),
             Self::Entry { key, class } => format!("{key} = [{class}]"),
         }
     }
 
     /// Applies the step to `source` (rule CG3).
-    fn apply(&self, source: &str) -> Result<String, String> {
+    pub(crate) fn apply(&self, source: &str) -> Result<String, String> {
         match self {
             Self::Item(line) => edit::add_item(source, line),
+            Self::Migration(entry) => edit::add_migration(source, entry),
             Self::Entry { key, class } => edit::add_to_module(source, key, class),
         }
     }
@@ -515,12 +568,14 @@ pub(crate) fn refuse_clash(
 }
 
 /// Generates `kind` in the package at `cwd` (`nest generate`). `feature` is the folder that a provider or a guard is
-/// put into, and `None` for the other kinds. Fails, without changing anything, when a name is invalid, the feature is
-/// missing, or a file or a class of the name exists.
+/// put into, and `None` for the other kinds. `with` has the fields of a resource that gets a table. Fails, without
+/// changing anything, when a name is invalid, the feature is missing, a file or a class of the name exists, or the
+/// project does not have what the fields need.
 fn generate(
     kind: Kind,
     text: &str,
     feature: Option<&str>,
+    with: Option<With>,
     cwd: &Path,
     out: &mut dyn Write,
 ) -> Result<(), Failure> {
@@ -534,8 +589,11 @@ fn generate(
     refuse_inception(kind, text, &name, home)?;
     let typed = feature.unwrap_or(text);
     let mut plan = Plan::default();
+    let mut closing = None;
     match kind {
-        Kind::Module | Kind::Resource => plan_feature(&mut plan, cwd, kind, &name)?,
+        Kind::Module | Kind::Resource => {
+            closing = plan_feature(&mut plan, cwd, kind, &name, with)?;
+        }
         Kind::Controller | Kind::Service | Kind::Provider => {
             plan_class(&mut plan, cwd, kind, &name, home, typed)?;
         }
@@ -559,6 +617,9 @@ fn generate(
             name.pascal()
         )
         .ok();
+    }
+    if let Some(closing) = closing {
+        writeln!(out, "{closing}").ok();
     }
     Ok(())
 }
@@ -584,9 +645,28 @@ fn refuse_inception(kind: Kind, text: &str, name: &Name, home: &Name) -> Result<
 
 /// Plans the folder of a new module or resource and its registration in the crate root and the root module. Fails when
 /// `src/<name>.rs` exists, for a resource also when the folder `src/<name>` exists, or when the root module has a class
-/// of that name already.
-fn plan_feature(plan: &mut Plan, cwd: &Path, kind: Kind, name: &Name) -> Result<(), Failure> {
+/// of that name already. With fields it also fails as [`Ground::read`] and [`resource::plan`] do, and returns what is
+/// printed last.
+fn plan_feature(
+    plan: &mut Plan,
+    cwd: &Path,
+    kind: Kind,
+    name: &Name,
+    with: Option<With>,
+) -> Result<Option<String>, Failure> {
     let (snake, pascal, kebab) = (name.snake(), name.pascal(), name.kebab());
+    let ground = match with {
+        Some((fields, database)) => {
+            if snake == "database" || snake == "migrations" {
+                return Err(Failure::Error(format!(
+                    "`src/{snake}` is where the {snake} of the application are. Nothing was changed. Choose another name"
+                )));
+            }
+            let ground = Ground::read(&Cargo::from_env(), cwd, fields, database)?;
+            Some((fields, ground))
+        }
+        None => None,
+    };
     if cwd.join(format!("src/{snake}.rs")).exists() {
         return Err(Failure::Error(format!(
             "`src/{snake}.rs` already exists. Nothing was changed"
@@ -610,7 +690,14 @@ fn plan_feature(plan: &mut Plan, cwd: &Path, kind: Kind, name: &Name) -> Result<
     refuse_listed(cwd, listed, &class, &spellings, kind.word())?;
     let mod_file = format!("{folder}/mod.rs");
     let module_file = format!("{folder}/{snake}_module.rs");
-    if kind == Kind::Resource {
+    let mut root = vec![Step::Item(format!("pub mod {snake};"))];
+    let mut closing = None;
+    if let Some((fields, ground)) = ground {
+        let now = SystemTime::now();
+        let planned = resource::plan(plan, cwd, name, fields, &ground, now)?;
+        root.extend(planned.root);
+        closing = Some(planned.closing);
+    } else if kind == Kind::Resource {
         plan.create(mod_file, templates::resource_mod_rs(&snake, &pascal));
         plan.create(module_file, templates::resource_module_rs(&snake, &pascal));
         plan.create(
@@ -626,16 +713,11 @@ fn plan_feature(plan: &mut Plan, cwd: &Path, kind: Kind, name: &Name) -> Result<
         plan.create(module_file, templates::feature_module_rs(&snake, &pascal));
     }
     let root_file = crate_root(cwd)?;
-    plan_edit(
-        plan,
-        cwd,
-        &root_file,
-        &[Step::Item(format!("pub mod {snake};"))],
-    );
+    plan_edit(plan, cwd, &root_file, &root);
     let import = format!("use crate::{snake}::{class};");
     let steps = registration(cwd, "src/app_module.rs", import, "imports", class);
     plan_edit(plan, cwd, "src/app_module.rs", &steps);
-    Ok(())
+    Ok(closing)
 }
 
 /// Plans a controller, service or provider in the module `home`, which the user typed as `typed`, and its registration
@@ -800,7 +882,12 @@ fn refuse_listed(
 
 /// Refuses to add `mod name` for a new `what` when `file` has a `mod` of that name that does not stand for the new file
 /// or folder, or another item of that name (rule CG20). A file that is missing or unreadable is left to [`plan_edit`].
-fn refuse_unusual_mod(cwd: &Path, file: &str, name: &str, what: &str) -> Result<(), Failure> {
+pub(crate) fn refuse_unusual_mod(
+    cwd: &Path,
+    file: &str,
+    name: &str,
+    what: &str,
+) -> Result<(), Failure> {
     let Ok(text) = fs::read_to_string(cwd.join(file)) else {
         return Ok(());
     };

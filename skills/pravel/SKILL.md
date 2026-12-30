@@ -12,6 +12,8 @@ NestJS structure on Axum, wired at compile time. Names are those of NestJS in Ru
 ```bash
 cargo install --locked pravel-cli
 pravel new my-app && cd my-app
+# A table with CRUD. Types: string text i32 i64 f64 bool date datetime uuid decimal json; add :unique, :optional. Not in 0.1.0
+pravel generate resource products name:string:unique price:i64 stock:i64
 pravel generate module cats       # g mo; then: g co cats, g s cats. Registers what it creates
 pravel generate resource dogs     # g res; module, controller, service, one route. Not in 0.1.0
 pravel generate provider cats-repository cats   # g pr; injectable listed in CatsModule. Not in 0.1.0
@@ -26,6 +28,8 @@ pravel update --skills            # after an upgrade: the skills in .claude/skil
 pravel build desktop              # its installers; needs cargo install tauri-cli
 ```
 
+For a feature with a table, start with `pravel generate resource <name> <field:type>..` and change what it wrote; do not write the files by hand. When it refuses, run the commands it prints and repeat it.
+
 By hand, in `Cargo.toml`. All crates of pravel in one application must come from the same source, crates.io or Git, and not from both:
 
 ```toml
@@ -39,7 +43,7 @@ serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt"] }
 ```
 
-Layout: `src/main.rs`, `src/lib.rs`, `src/app_module.rs`, and a folder for each feature: `src/cats/{mod,cats_module,cats_controller,cats_service}.rs`.
+Layout: `src/main.rs`, `src/lib.rs`, `src/app_module.rs`, and a folder for each feature: `src/cats/{mod,cats_module,cats_controller,cats_service}.rs`. A feature with a table also has `dto.rs` and `product_entity.rs` (the singular), its migration in `src/migrations` and a test in `tests/products.rs`.
 
 `pravel lint` also warns when feature folders use each other (`crate::a::..` in `b` and back; not in 0.1.0). Move what both need into a third folder with its own module; there is no `forwardRef`. A loop that is meant: `allowed-loops = [["a", "b"]]` in `[package.metadata.pravel]`.
 

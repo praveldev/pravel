@@ -9,6 +9,11 @@ const KEYWORDS: &[&str] = &[
     "unsafe", "unsized", "use", "virtual", "where", "while", "yield",
 ];
 
+/// Tells whether `word` is a Rust keyword or a reserved word.
+pub fn is_keyword(word: &str) -> bool {
+    KEYWORDS.contains(&word)
+}
+
 /// Crate names that would break the build of an application of the same name: the standard crates, pravel and the
 /// dependencies of the generated project.
 const RESERVED_CRATES: &[&str] = &[
@@ -48,7 +53,7 @@ impl Name {
         let words = split_words(text);
         let name = Self { words };
         let snake = name.snake();
-        if KEYWORDS.contains(&snake.as_str()) {
+        if is_keyword(&snake) {
             return Err(format!(
                 "`{text}` is a Rust keyword and cannot name a module. Choose another name"
             ));

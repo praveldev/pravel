@@ -35,7 +35,8 @@ test, which piece to use for what, and the compiler messages with their fixes. B
 | To | Run |
 |---|---|
 | See what is there: modules, classes, routes | `pravel info --json`, which builds nothing |
-| Add a feature | `pravel generate resource cats` |
+| Add a feature with a table | `pravel generate resource products name:string:unique price:i64`: entity, migration, DTOs, CRUD routes and a passing test. Then change the service |
+| Add a feature without one | `pravel generate resource cats` |
 | Add a part of it | `pravel generate module\|controller\|service cats`, `pravel generate provider\|guard <name> cats` |
 | Add or remove a dependency | `pravel add <package>`, `pravel remove <package>` |
 | Update these instructions after an upgrade of pravel, or when `pravel info` says so | `pravel update --skills` |
