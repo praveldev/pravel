@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use crate::{
     ArgumentMetadata, BadRequestException, ParamType, PipeTransform, Result, decode::decode,
+    direct::decode_json,
 };
 
 /// Converts an integer string or number into `i64` (`ParseIntPipe`).
@@ -91,6 +92,11 @@ impl<T: DeserializeOwned + Send + 'static> PipeTransform for DeserializePipe<T> 
         let text = !matches!(metadata.kind, ParamType::Body | ParamType::Custom);
         decode(value, text, metadata.data.as_deref())
             .map_err(|message| BadRequestException::new(message).into())
+    }
+
+    /// Returns the value only when `transform` would give the same one.
+    fn decode_body(&self, body: &[u8]) -> Option<Result<T>> {
+        decode_json(body).map(Ok)
     }
 }
 

@@ -49,7 +49,7 @@ enum Segment {
 
 /// A mistake in the value, with the path to the field that has it.
 #[derive(Debug)]
-struct DecodeError {
+pub(crate) struct DecodeError {
     /// From the outermost value to the field. Built from the end, while the error travels outwards.
     path: Vec<Segment>,
     /// What is wrong.
@@ -111,14 +111,14 @@ fn unexpected(value: &Value) -> Unexpected<'_> {
 }
 
 /// The name under which `serde_json::value::RawValue` asks for its text.
-const RAW_VALUE: &str = "$serde_json::private::RawValue";
+pub(crate) const RAW_VALUE: &str = "$serde_json::private::RawValue";
 
 /// A value on its way into a type.
-struct Decoder {
+pub(crate) struct Decoder {
     /// The value, consumed by decoding.
-    value: Value,
+    pub(crate) value: Value,
     /// Whether strings may be converted to numbers and booleans.
-    text: bool,
+    pub(crate) text: bool,
 }
 
 /// Implements the methods for the types that text mode converts: a string is parsed, anything else is read as is.

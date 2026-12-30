@@ -4,6 +4,8 @@ Pravel follows [Semantic Versioning](https://semver.org). Before 1.0, a new mino
 
 ## Unreleased
 
+A handler that takes a whole JSON body as a type, `#[body] dto: Dto`, is faster: the bytes are decoded straight into `Dto`, unless a pipe of the route or of the argument needs the parsed value first. Maps, flattened types, internally tagged and untagged enums, adjacently tagged enums whose keys do not arrive in alphabetical order, and enum variants with named or several fields gain nothing. A struct visitor written by hand now sees the fields in the order of the body. Responses do not change. A `Deserialize` written by hand may now run twice for one request.
+
 **Breaking: an application must be started by `#[pravel::main]`.** With `#[tokio::main]` or a runtime you build, `Factory::create`, `create_with_adapter`, `create_application_context` and `create_microservice` now fail with `AppError::NotStartedByMain` before any provider is created.
 
 - Write `#[pravel::main]` on `async fn main()` in place of `#[tokio::main]`.

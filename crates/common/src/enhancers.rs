@@ -51,6 +51,19 @@ pub trait PipeTransform<In = Value>: Send + Sync + 'static {
     fn has_default(&self) -> bool {
         false
     }
+
+    /// Makes the output straight from the bytes of a JSON body. `None`, the default, means that the pipe cannot,
+    /// and `transform` must be given the parsed body. An error is the one that `transform` would give.
+    #[doc(hidden)]
+    fn decode_body(&self, _body: &[u8]) -> Option<Result<Self::Output>> {
+        None
+    }
+
+    /// Tells whether `transform` returns its input, so that a pipe after this one may use `decode_body`.
+    #[doc(hidden)]
+    fn keeps_value(&self) -> bool {
+        false
+    }
 }
 
 /// An exception filter (`ExceptionFilter`).

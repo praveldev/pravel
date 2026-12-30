@@ -239,6 +239,15 @@ impl HttpRequest {
         }
     }
 
+    /// Reads the body and returns it when it is JSON by its content type and no tree of it is cached, so that
+    /// `PipeTransform::decode_body` may read it. Fails like [`HttpRequest::bytes`].
+    #[doc(hidden)]
+    pub async fn unparsed_json(&self) -> Result<Option<Bytes>> {
+        let bytes = self.bytes().await?;
+        let json = self.media_type().as_deref() == Some("application/json");
+        Ok((json && self.parsed().is_none()).then_some(bytes))
+    }
+
     /// Reads one top-level field of the body (`req.body[name]`); `Null` when it is missing or the body is not
     /// an object. Parses the body once for all calls. Fails like [`HttpRequest::body_value`].
     pub async fn body_field(&self, name: &str) -> Result<Value> {
@@ -345,12 +354,17 @@ fn poll_body(
     }
 }
 
-/// Parses a JSON object or array, like body-parser with `strict: true`. Fails with `BadRequestException` otherwise.
-fn parse_json(bytes: &[u8]) -> Result<Value> {
+/// Tells whether the first byte that is not blank starts a JSON object or array.
+pub(crate) fn holds_a_container(bytes: &[u8]) -> bool {
     let first = bytes
         .iter()
         .find(|byte| !matches!(byte, b' ' | b'\t' | b'\r' | b'\n'));
-    if !matches!(first, Some(b'{' | b'[')) {
+    matches!(first, Some(b'{' | b'['))
+}
+
+/// Parses a JSON object or array, like body-parser with `strict: true`. Fails with `BadRequestException` otherwise.
+fn parse_json(bytes: &[u8]) -> Result<Value> {
+    if !holds_a_container(bytes) {
         let message = "the JSON body must be an object or an array";
         return Err(BadRequestException::new(message).into());
     }

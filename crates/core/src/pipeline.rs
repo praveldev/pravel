@@ -172,10 +172,15 @@ impl Enhancers {
 /// Route-level pipes (global, controller, method), already ordered.
 #[derive(Clone, Copy)]
 pub struct RoutePipes<'a> {
-    pipes: &'a [Arc<dyn ErasedPipe>],
+    pub(crate) pipes: &'a [Arc<dyn ErasedPipe>],
 }
 
 impl RoutePipes<'_> {
+    /// Tells whether the route has no pipe of its own.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.pipes.is_empty()
+    }
+
     /// Runs the route-level pipes in order. Fails with the first pipe error.
     pub async fn apply(&self, mut value: Value, metadata: &ArgumentMetadata) -> Result<Value> {
         for pipe in self.pipes {

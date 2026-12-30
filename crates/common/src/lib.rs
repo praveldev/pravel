@@ -5,6 +5,7 @@
 mod body;
 mod context;
 mod decode;
+mod direct;
 mod enhancers;
 mod exception;
 mod file;

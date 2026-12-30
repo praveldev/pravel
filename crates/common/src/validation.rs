@@ -11,7 +11,10 @@ use std::{
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::{ArgumentMetadata, BadRequestException, DeserializePipe, PipeTransform, Result};
+use crate::{
+    ArgumentMetadata, BadRequestException, DeserializePipe, PipeTransform, Result,
+    direct::decode_json,
+};
 
 /// Rules that a decoded value must keep. A macro that decodes a parameter by its type calls it when the type has
 /// it (PV-R7); nothing derives it from attributes yet.
@@ -160,6 +163,12 @@ impl<T: DeserializeOwned + Validate + Send + 'static> PipeTransform for Validati
         let decoded: T = DeserializePipe::new().transform(value, metadata).await?;
         ensure_valid(&decoded)?;
         Ok(decoded)
+    }
+
+    /// Decodes and validates, once. `None` when the value cannot be decoded this way; nothing was validated then.
+    fn decode_body(&self, body: &[u8]) -> Option<Result<T>> {
+        let decoded: T = decode_json(body)?;
+        Some(ensure_valid(&decoded).map(|()| decoded))
     }
 }
 

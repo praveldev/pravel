@@ -234,7 +234,19 @@ impl<P: PipeTransform<Value>> ParamSource for Arg<P> {
     type Output = P::Output;
 
     /// Extracts the value, then runs the route-level pipes (except for headers) and the argument's own pipes.
+    /// A whole JSON body that only a decoder reads is decoded from its bytes, without the tree.
     async fn resolve(&self, ctx: &ExecutionContext, pipes: RoutePipes<'_>) -> Result<P::Output> {
+        let whole_body =
+            !self.payload && self.metadata.kind == ParamType::Body && self.metadata.data.is_none();
+        // `body()` alone hands the tree over, so nothing is tried for it.
+        if whole_body && pipes.is_empty() && !self.pipe.keeps_value() {
+            let request = ctx.switch_to_http()?.get_request();
+            if let Some(body) = request.unparsed_json().await?
+                && let Some(decoded) = self.pipe.decode_body(&body)
+            {
+                return decoded;
+            }
+        }
         let mut value = if self.payload {
             extract_payload(ctx, self.metadata.data.as_deref())?
         } else {
@@ -351,6 +363,11 @@ impl PipeTransform for Identity {
     async fn transform(&self, value: Value, _metadata: &ArgumentMetadata) -> Result<Value> {
         Ok(value)
     }
+
+    /// Returns `true`.
+    fn keeps_value(&self) -> bool {
+        true
+    }
 }
 
 /// Two pipes run one after the other.
@@ -367,6 +384,15 @@ impl<P: PipeTransform<Value>, Q: PipeTransform<P::Output>> PipeTransform for Cha
     async fn transform(&self, value: Value, metadata: &ArgumentMetadata) -> Result<Q::Output> {
         let value = self.first.transform(value, metadata).await?;
         self.second.transform(value, metadata).await
+    }
+
+    /// Asks the second pipe when the first changes nothing.
+    fn decode_body(&self, body: &[u8]) -> Option<Result<Q::Output>> {
+        if self.first.keeps_value() {
+            self.second.decode_body(body)
+        } else {
+            None
+        }
     }
 
     /// Asks both pipes.
@@ -495,10 +521,139 @@ where
 
 #[cfg(test)]
 mod tests {
-    use pravel_common::{HeaderName, HeaderValue};
+    use std::sync::Arc;
+
+    use pravel_common::{
+        ArgumentsHost, Body, ClassInfo, HandlerInfo, HeaderName, HeaderValue, Metadata, Method,
+        Uri, Validate, ValidationPipe,
+    };
+    use serde::{Deserialize, Deserializer, de};
     use serde_json::json;
 
     use super::*;
+    use crate::pipeline::ErasedPipe;
+
+    /// Whether an array was read from the bytes: only the parsed tree knows its length.
+    struct Direct(bool);
+
+    impl<'de> Deserialize<'de> for Direct {
+        /// Reads an array. Fails for anything else.
+        fn deserialize<D: Deserializer<'de>>(value: D) -> Result<Self, D::Error> {
+            value.deserialize_seq(Direct(false))
+        }
+    }
+
+    impl<'de> de::Visitor<'de> for Direct {
+        type Value = Direct;
+
+        /// Names what is read.
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("an array")
+        }
+
+        /// Looks whether the length is known. Fails on an element that is not a number.
+        fn visit_seq<A: de::SeqAccess<'de>>(self, mut seq: A) -> Result<Direct, A::Error> {
+            let direct = seq.size_hint().is_none();
+            while seq.next_element::<u8>()?.is_some() {}
+            Ok(Direct(direct))
+        }
+    }
+
+    impl Validate for Direct {
+        /// Breaks the rule when the value was read from the bytes, to show that it was validated.
+        fn validate(&self) -> Vec<String> {
+            self.0.then(|| "direct".to_owned()).into_iter().collect()
+        }
+    }
+
+    /// A pipe after the decoder.
+    struct Keep;
+
+    impl PipeTransform<Direct> for Keep {
+        type Output = Direct;
+
+        /// Returns the value unchanged. Never fails.
+        async fn transform(&self, value: Direct, _: &ArgumentMetadata) -> Result<Direct> {
+            Ok(value)
+        }
+    }
+
+    /// Creates a POST request with a body.
+    fn post(content_type: &'static str, body: &'static str) -> ExecutionContext {
+        let mut headers = HeaderMap::new();
+        headers.insert("content-type", HeaderValue::from_static(content_type));
+        let request = HttpRequest::new(
+            Method::POST,
+            Uri::from_static("/"),
+            headers,
+            Vec::new(),
+            Body::new(body.to_owned()),
+            1024,
+        );
+        ExecutionContext::new(
+            ArgumentsHost::http(request),
+            Arc::new(HandlerInfo::new("run", Metadata::new())),
+            Arc::new(ClassInfo::new("Probe", Metadata::new())),
+        )
+    }
+
+    /// Resolves an argument on a route without pipes.
+    async fn resolve<S: ParamSource>(source: S, ctx: &ExecutionContext) -> Result<S::Output> {
+        source.resolve(ctx, RoutePipes { pipes: &[] }).await
+    }
+
+    /// A whole JSON body that only a decoder reads is decoded from its bytes, and validated.
+    #[tokio::test]
+    async fn a_json_body_is_decoded_from_its_bytes() {
+        let ctx = post("Application/JSON; charset=utf-8", "[1]");
+        assert!(resolve(body().to::<Direct>(), &ctx).await.unwrap().0);
+        // Again, and after it as a tree.
+        assert!(resolve(body().to::<Direct>(), &ctx).await.unwrap().0);
+        assert_eq!(resolve(body(), &ctx).await.unwrap(), json!([1]));
+        let after = body().to::<Direct>().pipe(Keep);
+        assert!(!resolve(after, &ctx).await.unwrap().0);
+        let validated = resolve(body().pipe(ValidationPipe::<Direct>::new()), &ctx).await;
+        let error = validated.err().unwrap();
+        assert_eq!(error.as_http().unwrap().get_status(), 400);
+    }
+
+    /// A pipe of the route or before the decoder, a cached tree and another content type keep the tree.
+    #[tokio::test]
+    async fn the_tree_is_kept_when_something_needs_it() {
+        let ctx = post("application/json", "[1]");
+        let route: [Arc<dyn ErasedPipe>; 1] = [Arc::new(Identity)];
+        let pipes = RoutePipes { pipes: &route };
+        assert!(!body().to::<Direct>().resolve(&ctx, pipes).await.unwrap().0);
+        let before = body().pipe(Identity).to::<Direct>();
+        assert!(!resolve(before, &ctx).await.unwrap().0);
+        let shared = body().pipe(Arc::new(DeserializePipe::<Direct>::new()));
+        assert!(!resolve(shared, &ctx).await.unwrap().0);
+        resolve(body_field("a"), &ctx).await.unwrap();
+        assert!(!resolve(body().to::<Direct>(), &ctx).await.unwrap().0);
+        let form = post("application/x-www-form-urlencoded", "a=1");
+        let fields = resolve(body().to::<Value>(), &form).await.unwrap();
+        assert_eq!(fields, json!({ "a": "1" }));
+    }
+
+    /// A body that cannot be decoded answers as it does through the tree.
+    #[tokio::test]
+    async fn a_refused_body_keeps_its_error() {
+        for (content_type, text) in [
+            ("application/json", "[[1]]"),
+            ("application/json", "[1"),
+            ("application/json", "7"),
+            ("application/json", ""),
+            ("text/plain", "[1]"),
+        ] {
+            let ctx = post(content_type, text);
+            let direct = resolve(body().to::<Vec<u8>>(), &ctx).await.unwrap_err();
+            let tree = body().pipe(Identity).to::<Vec<u8>>();
+            let tree = resolve(tree, &ctx).await.unwrap_err();
+            assert_eq!(direct.to_string(), tree.to_string(), "{text}");
+            let status = |error: &pravel_common::Exception| error.as_http().unwrap().get_status();
+            assert_eq!(status(&direct), status(&tree), "{text}");
+        }
+    }
 
     /// Repeated headers keep the first value or are joined, whatever the case of the requested name.
     #[test]
