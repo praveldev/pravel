@@ -34,6 +34,8 @@ Usage:
   pravel generate resource <name> [field:type..] [--database <marker>]   alias: g res
   pravel migration:create <name>        write an empty migration and register it
   pravel migration:run|revert|show      run, take back or list the migrations
+  pravel migration:generate <name>      write the migration for what the entities have and the tables lack
+  pravel schema:log|sync|drop           print, or make, the changes of the tables without migrations
   pravel query <sql>                    run one statement that only reads (SQLite), print the rows
   pravel start [app]                    build and run (cargo run); --watch restarts on changes
   pravel build [app]                    build (cargo build)
@@ -476,6 +478,13 @@ pub(crate) enum Step {
         /// The call, such as `.migrations::<crate::migrations::Migrator>()`.
         call: String,
     },
+    /// An entity in the list of entities of a database.
+    Entity {
+        /// The name of its marker.
+        marker: String,
+        /// The path of the entity.
+        path: String,
+    },
     /// An entry in the list `key` of the `#[module]`.
     Entry {
         /// `imports`, `controllers` or `providers`.
@@ -494,6 +503,9 @@ impl Step {
             Self::OrmOption { marker, call } => {
                 format!("{call} behind `OrmOptions::new(..)` of `{marker}`")
             }
+            Self::Entity { marker, path } => {
+                format!("`.register({path})` in `.entities(..)` of the `OrmOptions` of `{marker}`")
+            }
             Self::Entry { key, class } => format!("{key} = [{class}]"),
         }
     }
@@ -504,6 +516,7 @@ impl Step {
             Self::Item(line) => edit::add_item(source, line),
             Self::Migration(entry) => edit::add_migration(source, entry),
             Self::OrmOption { marker, call } => edit::add_orm_option(source, marker, call),
+            Self::Entity { marker, path } => edit::add_entity(source, marker, path),
             Self::Entry { key, class } => edit::add_to_module(source, key, class),
         }
     }

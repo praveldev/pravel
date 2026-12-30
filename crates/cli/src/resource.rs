@@ -11,11 +11,11 @@ use proc_macro2::{TokenStream, TokenTree};
 
 use crate::{
     cargo::Cargo,
-    commands::{Step, plan_edit},
+    commands::{Step, plan_dependent_edit, plan_edit},
     database::{
-        DRIVERS, Marker, Need, can_apply, check_packages, databases, implementations, listed,
-        migrator, migrator_call, module_folder, refuse_mod, refuse_private, several, slashed,
-        stamp, tokens_of,
+        DRIVERS, Marker, Need, can_apply, check_packages, databases, implementations, inside,
+        listed, migrator, migrator_call, module_folder, refuse_mod, refuse_private, several,
+        slashed, stamp, tokens_of,
     },
     fields::{self, Field, FieldType},
     names::Name,
@@ -44,6 +44,9 @@ pub struct Ground {
     pub has_openapi: bool,
     /// Whether SQLite is a driver of the application, not only of its tests.
     pub has_sqlite: bool,
+    /// The file of the marker, relative to the package. `None` when the marker has to be written, or is in a file
+    /// outside the package.
+    pub database_file: Option<String>,
 }
 
 impl Ground {
@@ -87,7 +90,15 @@ impl Ground {
         let marker = marker(&library, cwd, database)?;
         let migrator = migrator(&library, cwd, marker.as_ref())?;
         refuse_for_test(&library, marker.as_ref(), migrator.as_ref())?;
+        let database_file = match &marker {
+            Some(one) => databases(&library, cwd, Some(&one.path))?
+                .first()
+                .and_then(|one| inside(cwd, one.file))
+                .map(slashed),
+            None => None,
+        };
         Ok(Self {
+            database_file,
             krate,
             // A marker that is written here runs the migrator.
             runs_migrator: marker.as_ref().is_none_or(|one| one.at_start),
@@ -150,6 +161,7 @@ pub fn plan(
         Ok::<(), String>(())
     };
     let migration = format!("m{}_create_{snake}", stamp(now));
+    let entity = format!("crate::{snake}::{}", resource.entity());
     let migrator = match &ground.migrator {
         Some((_, path)) => path.as_str(),
         None => "crate::migrations::Migrator",
@@ -158,10 +170,40 @@ pub fn plan(
         declare("database", "database")?;
         plan.create(
             "src/database/mod.rs",
-            resource_templates::database_rs(migrator, ground.has_sqlite),
+            resource_templates::database_rs(migrator, &entity, ground.has_sqlite),
         );
         if ground.has_sqlite {
             ignore_database(plan, cwd)?;
+        }
+    }
+    // A database that is there gets the entity in its list, so that `migration:generate` compares its table.
+    let mut listing = None;
+    if ground.database.is_some() {
+        let step = Step::Entity {
+            marker: marker.to_owned(),
+            path: entity.clone(),
+        };
+        // Without the `mod` line of the feature, the entity has no path that compiles.
+        let is_declared = can_apply(
+            cwd,
+            "src/lib.rs",
+            &[Step::Item(format!("pub mod {snake};"))],
+        );
+        match &ground.database_file {
+            Some(file) if !is_declared => {
+                plan_dependent_edit(plan, cwd, file, &[step], ("src/lib.rs", false));
+            }
+            Some(file) if can_apply(cwd, file, std::slice::from_ref(&step)) => {
+                listing = Some((file.as_str(), step));
+            }
+            // It cannot be applied, so this only writes the note.
+            Some(file) => {
+                plan_edit(plan, cwd, file, &[step]);
+            }
+            None => plan.note(format!(
+                "note: `{database}` is in a file outside this package, which pravel does not change. Add \
+                 `.entities(|list| list.register({entity}))` to its `OrmOptions`"
+            )),
         }
     }
     // The file whose list of migrations could not be edited.
@@ -176,12 +218,16 @@ pub fn plan(
             PathBuf::from("src/migrations")
         }
         Some((file, _)) => {
-            let steps = [
+            let mut steps = vec![
                 Step::Item(format!("pub mod {migration};")),
                 Step::Migration(format!("Box::new({migration}::Migration)")),
             ];
             let folder = module_folder(file);
             let file = slashed(file);
+            // One file is edited once: the entity goes with the migration when both belong to it.
+            if listing.as_ref().is_some_and(|(of, _)| *of == file) {
+                steps.extend(listing.take().map(|(_, step)| step));
+            }
             // The crate root is edited once, with the lines of the command, when these steps work on it.
             if file == "src/lib.rs" && can_apply(cwd, &file, &steps) {
                 root.extend(steps);
@@ -191,6 +237,13 @@ pub fn plan(
             folder
         }
     };
+    if let Some((file, step)) = listing {
+        if file == "src/lib.rs" {
+            root.push(step);
+        } else {
+            plan_edit(plan, cwd, file, &[step]);
+        }
+    }
     plan.create(
         format!("{}/{migration}.rs", slashed(&migrations)),
         resource.migration_rs(),

@@ -22,6 +22,8 @@ Two limits of the server, both off unless set.
 
 `pravel-cli` has commands for the database of `pravel-orm`, as `typeorm` has. `pravel migration:create <name>` writes an empty migration and lists it in your `Migrator`, or writes the `Migrator` and names it in the options of the database. `pravel migration:run`, `migration:revert` and `migration:show`, and `pravel query <sql>`, which runs one statement that only reads and works on SQLite only so far, run `examples/orm.rs` of your application, a tool on `pravel_orm::cli` which is written when it is missing and never changed afterwards. They take `--database <marker>`, `-p`, `--json` and, to build the tool, `--release` and `-F`. They need a library (`src/lib.rs`) and `pravel-orm` with `migrations`, in the version that has `pravel_orm::cli`. Not in 0.1.0.
 
+On SQLite and PostgreSQL, `pravel migration:generate <name>` writes the migration for what your entities have and the tables lack: it only adds, names what it left out, and `--check` only compares. `pravel schema:log` prints what it would do, `pravel schema:sync` changes the tables without a migration and `pravel schema:drop --confirm <database>` deletes all tables of a database on this machine. `pravel generate resource` now lists its entity in `.entities(..)` of the options. Not in 0.1.0.
+
 `pravel-cli` generates more of an application.
 
 - `pravel generate provider <name> <feature>` (`g pr`) writes an injectable with a name of its own, such as a repository, and lists it in the module of the feature.

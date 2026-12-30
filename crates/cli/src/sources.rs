@@ -10,8 +10,8 @@ use std::{
 
 use proc_macro2::{Delimiter, Group, Spacing, Span, TokenStream, TokenTree};
 use syn::{
-    Arm, Attribute, Expr, Field, FieldValue, FnArg, ImplItem, Item, ItemMod, Meta, Stmt, TraitItem,
-    UseTree, Variant, Visibility,
+    Arm, Attribute, Expr, Field, FieldValue, FnArg, ImplItem, Item, ItemMod, ItemUse, Meta, Stmt,
+    TraitItem, UseTree, Variant, Visibility,
     ext::IdentExt,
     parse::{Parse, ParseStream, Parser},
     spanned::Spanned,
@@ -530,6 +530,8 @@ pub struct Module {
     pub items: Vec<Item>,
     /// The calls that change every route of an application, such as `set_global_prefix("api")`, with their place.
     pub settings: Vec<(String, Span)>,
+    /// The `use` items that are not for tests.
+    pub uses: Vec<ItemUse>,
 }
 
 /// A crate of a package: a library or a binary, with its modules. The first module is the root.
@@ -665,6 +667,7 @@ impl Walk<'_> {
             blocks: Vec::new(),
             items: Vec::new(),
             settings: Vec::new(),
+            uses: Vec::new(),
         });
         for (item, trees) in items {
             match item {
@@ -676,8 +679,12 @@ impl Walk<'_> {
                         && !is_test_item(&trees)
                     {
                         settings(&trees, &mut module.settings);
-                        if matches!(other, Item::Struct(_) | Item::Enum(_) | Item::Impl(_)) {
-                            module.items.push(other);
+                        match other {
+                            Item::Use(item) => module.uses.push(item),
+                            Item::Struct(_) | Item::Enum(_) | Item::Impl(_) => {
+                                module.items.push(other);
+                            }
+                            _ => {}
                         }
                     }
                 }

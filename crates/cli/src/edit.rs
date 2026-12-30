@@ -4,7 +4,12 @@
 //! blank lines and formatting stay as the user wrote them. Every edit is parsed again before it is returned.
 
 use proc_macro2::{Group, TokenTree};
-use syn::{Expr, ImplItem, Item, MacroDelimiter, Stmt, UseTree, spanned::Spanned};
+use syn::{
+    Expr, ImplItem, Item, MacroDelimiter, Stmt, Token, UseTree, parse::Parser,
+    punctuated::Punctuated, spanned::Spanned,
+};
+
+use crate::cargo;
 
 /// Adds `class` to the list `key` of the only `#[module]` in `source`, for example `controllers = [CatsController]`.
 /// Returns `source` unchanged when it is listed. Without the key, `key = [class]` becomes the last argument.
@@ -231,24 +236,7 @@ pub fn add_migration(source: &str, entry: &str) -> Result<String, String> {
 /// `impl ModuleOptions for` `marker`. Fails with the reason when there is none or more than one. The chain is broken
 /// where `rustfmt` would break it.
 pub fn add_orm_option(source: &str, marker: &str, call: &str) -> Result<String, String> {
-    check_text(source)?;
-    let file = parse(source)?;
-    let blocks: Vec<_> = file
-        .items
-        .iter()
-        .filter_map(|item| match item {
-            Item::Impl(block) => {
-                let (_, path, _) = block.trait_.as_ref()?;
-                let is_of = matches!(&*block.self_ty, syn::Type::Path(of)
-                    if of.path.segments.last().is_some_and(|last| last.ident == marker));
-                (is_of && path_ends_with(path, "ModuleOptions")).then(|| block.span().byte_range())
-            }
-            _ => None,
-        })
-        .collect();
-    if blocks.is_empty() {
-        return Err(format!("has no `impl ModuleOptions for {marker}`"));
-    }
+    let blocks = options_blocks(source, marker)?;
     let stream: proc_macro2::TokenStream = source
         .parse()
         .map_err(|_| "does not parse as Rust".to_owned())?;
@@ -289,6 +277,128 @@ pub fn add_orm_option(source: &str, marker: &str, call: &str) -> Result<String, 
         return Err("could not be edited safely".to_owned());
     }
     Ok(result)
+}
+
+/// Returns the byte ranges of every `impl ModuleOptions for` `marker`. Fails when there is none.
+fn options_blocks(source: &str, marker: &str) -> Result<Vec<std::ops::Range<usize>>, String> {
+    check_text(source)?;
+    let file = parse(source)?;
+    let blocks: Vec<_> = file
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Impl(block) => {
+                let (_, path, _) = block.trait_.as_ref()?;
+                let is_of = matches!(&*block.self_ty, syn::Type::Path(of)
+                    if of.path.segments.last().is_some_and(|last| last.ident == marker));
+                (is_of && path_ends_with(path, "ModuleOptions")).then(|| block.span().byte_range())
+            }
+            _ => None,
+        })
+        .collect();
+    if blocks.is_empty() {
+        return Err(format!("has no `impl ModuleOptions for {marker}`"));
+    }
+    Ok(blocks)
+}
+
+/// Lists the entity of `path` for the database `marker`: `.register(path)` at the end of the chain in the only
+/// `.entities(|x| ..)` or `.synchronize(|x| ..)` of its `impl ModuleOptions for`, or the call `.entities(..)` when it
+/// has neither (rule CO24). Fails when the body of the closure is not a chain of calls. A file that was formatted stays
+/// so.
+pub fn add_entity(source: &str, marker: &str, path: &str) -> Result<String, String> {
+    if source.contains("\r\n") {
+        // `rustfmt` answers with the line ends of its own choice, so both are compared with `\n`.
+        let plain = source.replace("\r\n", "\n");
+        let edited = add_entity(&plain, marker, path)?;
+        return Ok(match edited == plain {
+            true => source.to_owned(),
+            false => edited.replace('\n', "\r\n"),
+        });
+    }
+    let blocks = options_blocks(source, marker)?;
+    let stream: proc_macro2::TokenStream = source
+        .parse()
+        .map_err(|_| "does not parse as Rust".to_owned())?;
+    let mut found = Vec::new();
+    entity_lists(stream, &mut found);
+    found.retain(|list| {
+        let start = list.span().byte_range().start;
+        blocks.iter().any(|block| block.contains(&start))
+    });
+    let result = match found.as_slice() {
+        [] => {
+            let call = format!(".entities(|list| list.register({path}))");
+            add_orm_option(source, marker, &call)?
+        }
+        [list] => {
+            let other = || "lists its entities with more than a chain of calls".to_owned();
+            // The closure can have a comma after it.
+            let arguments = Punctuated::<Expr, Token![,]>::parse_terminated
+                .parse2(list.stream())
+                .map_err(|_| other())?;
+            let (Some(Expr::Closure(closure)), 1) = (arguments.first(), arguments.len()) else {
+                return Err(other());
+            };
+            // `rustfmt` puts a chain that is too long for one line into a block.
+            let chain = match &*closure.body {
+                Expr::Block(block) if block.label.is_none() && block.attrs.is_empty() => {
+                    match block.block.stmts.as_slice() {
+                        [Stmt::Expr(only, None)] => only,
+                        _ => return Err(other()),
+                    }
+                }
+                body => body,
+            };
+            let mut body = chain;
+            while let Expr::MethodCall(call) = body {
+                body = &call.receiver;
+            }
+            let is_chain = matches!((body, closure.inputs.first()), (Expr::Path(of), Some(syn::Pat::Ident(input)))
+                if of.path.is_ident(&input.ident));
+            if !is_chain || closure.inputs.len() != 1 {
+                return Err(other());
+            }
+            let range = chain.span().byte_range();
+            let registered = format!("register({path})");
+            if source
+                .get(range.clone())
+                .is_some_and(|body| body.contains(&registered))
+            {
+                return Ok(source.to_owned());
+            }
+            splice(source, vec![(range.end, format!(".register({path})"))])?
+        }
+        _ => return Err("lists its entities more than once".to_owned()),
+    };
+    if parse(&result).is_err() {
+        return Err("could not be edited safely".to_owned());
+    }
+    let is_formatted = cargo::rustfmt(source).is_some_and(|formatted| formatted == source);
+    Ok(match is_formatted {
+        true => cargo::rustfmt(&result).unwrap_or(result),
+        false => result,
+    })
+}
+
+/// Collects the parentheses of every `.entities(..)` and `.synchronize(..)` with something inside, however deep.
+fn entity_lists(stream: proc_macro2::TokenStream, found: &mut Vec<Group>) {
+    let tokens: Vec<TokenTree> = stream.into_iter().collect();
+    for (at, token) in tokens.iter().enumerate() {
+        match token {
+            TokenTree::Group(group) => entity_lists(group.stream(), found),
+            TokenTree::Punct(dot) if dot.as_char() == '.' => {
+                if let (Some(TokenTree::Ident(word)), Some(TokenTree::Group(group))) =
+                    (tokens.get(at + 1), tokens.get(at + 2))
+                    && (word == "entities" || word == "synchronize")
+                    && !group.stream().is_empty()
+                {
+                    found.push(group.clone());
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 /// Collects the byte ranges of every `OrmOptions::new(..)` among the tokens, however deep.
@@ -921,6 +1031,76 @@ mod tests {
         for source in ["", two.as_str()] {
             let error = add_migration(source, "x").unwrap_err();
             assert!(error.contains("no single `impl MigratorTrait`"), "{error}");
+        }
+    }
+
+    /// CO24: the entity goes to the end of the list that there is, or into a new `.entities(..)`; anything else is
+    /// refused.
+    #[test]
+    fn co24_add_entity() {
+        let block = |chain: &str| {
+            format!(
+                "impl ModuleOptions for Main {{\n    /// Options.\n    async fn create((): ()) -> Result<OrmOptions> {{\n        \
+                 Ok({chain})\n    }}\n}}\n"
+            )
+        };
+        let one = block("OrmOptions::new(u).entities(|x| x.register(A))");
+        let two = add_entity(&one, "Main", "B").unwrap();
+        assert!(
+            two.contains(".register(A)") && two.contains(".register(B)"),
+            "{two}"
+        );
+        assert_eq!(cargo::rustfmt(&two).unwrap(), two);
+        assert_eq!(add_entity(&two, "Main", "B").unwrap(), two);
+        let synchronized = block("OrmOptions::new(u).synchronize(|x| x.register(A))");
+        let edited = add_entity(&synchronized, "Main", "B").unwrap();
+        assert!(
+            edited.contains(".register(B)") && !edited.contains("entities"),
+            "{edited}"
+        );
+        let without = block("OrmOptions::new(u).migrations::<M>()");
+        let edited = add_entity(&without, "Main", "crate::a::A").unwrap();
+        assert!(
+            edited.contains(".entities(|list| list.register(crate::a::A))"),
+            "{edited}"
+        );
+        assert_eq!(cargo::rustfmt(&edited).unwrap(), edited);
+        let trailing = block("OrmOptions::new(u).entities(|x| x.register(A),)");
+        let edited = add_entity(&trailing, "Main", "B").unwrap();
+        assert!(edited.contains(".register(B)"), "{edited}");
+        for chain in [
+            "OrmOptions::new(u).entities(all)",
+            "OrmOptions::new(u).entities(|x| all(x))",
+            "OrmOptions::new(u).entities(|x| { x.register(A); x })",
+            "OrmOptions::new(u).entities(|x| y.register(A))",
+        ] {
+            assert!(add_entity(&block(chain), "Main", "B").is_err(), "{chain}");
+        }
+    }
+
+    /// CO24: one entity after the other goes into the list, also once `rustfmt` has made a block of it, and a file with
+    /// the line ends of Windows keeps them.
+    #[test]
+    fn co24_add_entity_three_times() {
+        let block = "impl ModuleOptions for Main {\n    /// Options.\n    async fn create((): ()) -> Result<OrmOptions> \
+                     {\n        Ok(OrmOptions::new(u))\n    }\n}\n";
+        let paths = [
+            "crate::products::Product",
+            "crate::order_items::OrderItem",
+            "crate::categories::Category",
+        ];
+        for eol in ["\n", "\r\n"] {
+            let mut text = block.replace('\n', eol);
+            for path in paths {
+                text = add_entity(&text, "Main", path).unwrap();
+                assert_eq!(add_entity(&text, "Main", path).unwrap(), text);
+            }
+            for path in paths {
+                assert!(text.contains(&format!("register({path})")), "{text}");
+            }
+            assert_eq!(text.matches('\n').count(), text.matches(eol).count());
+            let plain = text.replace("\r\n", "\n");
+            assert_eq!(cargo::rustfmt(&plain).unwrap().replace("\r\n", "\n"), plain);
         }
     }
 

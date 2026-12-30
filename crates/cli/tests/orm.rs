@@ -893,4 +893,394 @@ fn a_whole_way_with_the_database() {
     assert_eq!(code, 0);
     succeeds(&app, &["lint"]);
     succeeds(&app, &["test"]);
+
+    // CO16 and CO19: the entities fit, one changes, and the migration that is generated closes the difference.
+    succeeds(&app, &["migration:run"]);
+    let (code, checked) = json(&["migration:generate", "--check", "--json"]);
+    assert_eq!((code, &checked["up"]), (0, &json!([])), "{checked}");
+    let entity = app.join("src/products/product_entity.rs");
+    let text = fs::read_to_string(&entity).unwrap();
+    let changed = text.replacen(
+        "pub name: String,",
+        "pub name: String,\n    pub note: Option<String>,",
+        1,
+    );
+    assert_ne!(changed, text);
+    fs::write(&entity, changed).unwrap();
+    let (code, checked) = json(&["migration:generate", "--check", "--json"]);
+    assert_eq!(code, 1, "{checked}");
+    let (code, written) = json(&["migration:generate", "add-note", "--json"]);
+    assert_eq!(code, 0, "{written}");
+    assert!(
+        app.join(written["file"].as_str().unwrap()).is_file(),
+        "{written}"
+    );
+    succeeds(&app, &["migration:run"]);
+    let (code, checked) = json(&["migration:generate", "--check", "--json"]);
+    assert_eq!((code, &checked["up"]), (0, &json!([])), "{checked}");
+    succeeds(&app, &["migration:revert"]);
+    succeeds(&app, &["migration:run"]);
+    let (code, log) = json(&["schema:log", "--json"]);
+    assert_eq!((code, &log["sync"]), (0, &json!([])), "{log}");
+    let (code, listed) = json(&["schema:drop", "--json"]);
+    assert_eq!((code, &listed["dropped"]), (1, &json!(false)), "{listed}");
+    let (code, _) = run(&app, env!("CARGO"), &["fmt", "--check"]);
+    assert_eq!(code, 0);
+}
+
+/// Section 4: what the commands of part 2 do not take stops before anything is built, and no URL is repeated.
+#[test]
+fn co19_arguments_of_part_2() {
+    let project = Project::with_database("part2-arguments");
+    for args in [
+        &["migration:generate"][..],
+        &["migration:generate", "a", "--check"],
+        &["migration:create", "a", "--check"],
+        &["schema:log", "extra"],
+        &["schema:log", "--confirm", "app"],
+        &["schema:drop", "--allow-drops"],
+        &["schema:drop", "--beside-migrations"],
+        &["schema:sync", "--check"],
+    ] {
+        project.refused(args, 2);
+    }
+    let url = "postgres://me:secret@host/app";
+    let error = project.refused(&["schema:drop", "--confirm", url], 2);
+    assert!(!error.contains("secret"), "{error}");
+    for command in ["migration:generate", "schema:sync"] {
+        let run = project.run(&[command, "--help"]);
+        assert_eq!(run.code, 0);
+        assert!(run.stdout.starts_with("Usage: pravel "), "{}", run.stdout);
+    }
+}
+
+/// CO19 and CO20: the whole migration from the answer of the tool, and nothing written when there is nothing to add.
+#[test]
+fn co19_a_generated_migration() {
+    let project = Project::with_database("generate");
+    let answer = |up: &[&str], left_out: Value| {
+        let down: &[&str] = if up.is_empty() {
+            &[]
+        } else {
+            &["DROP TABLE \"a\""]
+        };
+        let notes: &[&str] = if up.is_empty() {
+            &[]
+        } else {
+            &["`down` deletes the data"]
+        };
+        json!({
+            "database": "MainDb", "kind": "SQLite", "up": up, "down": down, "left_out": left_out,
+            "notes": notes,
+        })
+        .to_string()
+    };
+    project.write("answer", &answer(&[], json!([])));
+    let run = project.run(&["migration:generate", "add-a"]);
+    assert_eq!(run.code, 0, "{}{}", run.stdout, run.stderr);
+    assert_eq!(
+        run.stdout,
+        "compared with MainDb: SQLite\nthe tables fit the entities: no migration was written\n"
+    );
+    assert_eq!(
+        project.started().unwrap()[5..],
+        ["--", "migration:generate", "--database", "MainDb", "--json"]
+    );
+    assert!(!project.0.join("shop/src/migrations").exists());
+
+    project.write(
+        "answer",
+        &answer(
+            &[],
+            json!([{"table": "old", "name": null, "reason": "no entity"}]),
+        ),
+    );
+    let run = project.run(&["migration:generate", "add-a"]);
+    assert_eq!(
+        run.stdout,
+        "compared with MainDb: SQLite\nleft out: old: no entity\nthe tables fit the entities\n"
+    );
+
+    let left = json!([{"table": "a", "name": "b", "reason": "another type"}]);
+    project.write("answer", &answer(&[], left.clone()));
+    project.write("code", "1");
+    let run = project.run(&["migration:generate", "add-a", "--json"]);
+    assert_eq!(run.code, 1);
+    assert_eq!(run.json()["file"], Value::Null);
+    assert!(!project.0.join("shop/src/migrations").exists());
+
+    project.write("answer", &answer(&["CREATE TABLE \"a\" (\"#\" int)"], left));
+    project.write("code", "0");
+    let run = project.run(&["migration:generate", "add-a", "--database", "MainDb"]);
+    assert_eq!(run.code, 0, "{}{}", run.stdout, run.stderr);
+    assert!(
+        run.stdout
+            .ends_with("\n  pravel migration:run --database MainDb\n"),
+        "{}",
+        run.stdout
+    );
+    let file = project.only("shop/src/migrations", "_add_a.rs");
+    assert!(
+        run.stdout
+            .contains(&format!("created  src/migrations/{file}\n")),
+        "{}",
+        run.stdout
+    );
+    assert!(
+        run.stdout.contains("left out: a.b: another type\n"),
+        "{}",
+        run.stdout
+    );
+    assert_eq!(
+        project.read(&format!("shop/src/migrations/{file}")),
+        include_str!("expected/generated_migration.rs").replace("\r\n", "\n")
+    );
+    let migrator = project.read("shop/src/migrations/mod.rs");
+    assert!(migrator.contains("_add_a::Migration)"), "{migrator}");
+
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    let run = project.run(&["migration:generate", "more", "--json"]);
+    assert_eq!(run.code, 0, "{}{}", run.stdout, run.stderr);
+    let file = project.only("shop/src/migrations", "_more.rs");
+    assert_eq!(run.json()["file"], format!("src/migrations/{file}"));
+    assert_eq!(run.json()["updated"], json!(["src/migrations/mod.rs"]));
+}
+
+/// CO19: a migration is never registered in the `Migrator` of another database, and nothing is built to find that out.
+#[test]
+fn co19_the_migrator_of_another_database() {
+    let project = Project::with_database("other-migrator");
+    let main = MAIN_DB.replace(
+        "Ok(OrmOptions::new(\"sqlite:app.db\"))",
+        "Ok(OrmOptions::new(\"sqlite:app.db\").migrations::<crate::migrations::Migrator>())",
+    );
+    let logs = MAIN_DB
+        .replace("MainDb", "LogDb")
+        .replace("//! Database.\n", "")
+        .replace(
+            "Ok(OrmOptions::new(\"sqlite:app.db\"))",
+            "Ok(OrmOptions::new(\"sqlite:logs.db\").entities(|list| list))",
+        );
+    project.write("shop/src/database.rs", &format!("{main}{logs}"));
+    project.write(
+        "shop/src/lib.rs",
+        "pub mod database;\npub mod migrations;\n",
+    );
+    project.write("shop/src/migrations.rs", MIGRATOR);
+    for command in ["migration:generate", "migration:create"] {
+        let error = project.refused(&[command, "add-logs", "--database", "LogDb"], 1);
+        assert!(error.contains("migrator of `MainDb`"), "{error}");
+    }
+
+    // A database that only the tool knows.
+    project.write("shop/examples/orm.rs", TOOL);
+    let error = project.refused(&["migration:generate", "a", "--database", "Other"], 1);
+    assert!(error.contains("no database `Other`"), "{error}");
+}
+
+/// Declares `MainDb` with the migrator of the library, after `head`, and then `second`, a whole other database.
+fn two_databases(project: &Project, head: &str, second: &str) {
+    let main = MAIN_DB.replace(
+        "Ok(OrmOptions::new(\"sqlite:app.db\"))",
+        "Ok(OrmOptions::new(\"sqlite:app.db\").migrations::<crate::migrations::Migrator>())",
+    );
+    project.write("shop/src/database.rs", &format!("{main}{head}{second}"));
+    project.write(
+        "shop/src/lib.rs",
+        "pub mod database;\npub mod migrations;\n",
+    );
+    project.write("shop/src/migrations.rs", MIGRATOR);
+}
+
+/// A second database `name` whose `create` returns `options`.
+fn second_database(name: &str, options: &str) -> String {
+    MAIN_DB
+        .replace("MainDb", name)
+        .replace("//! Database.\n", "")
+        .replace("Ok(OrmOptions::new(\"sqlite:app.db\"))", options)
+}
+
+/// CO19: a `Migrator` of another crate, written in full or imported, is not the one of the library with the same name.
+#[test]
+fn co19_the_migrator_of_another_crate() {
+    let project = Project::with_database("other-crate");
+    for (head, path) in [
+        ("", "reports_migrations::Migrator"),
+        ("", "::reports_migrations::Migrator"),
+        ("use reports_migrations::Migrator;\n", "Migrator"),
+        (
+            "use reports_migrations::{Migrator as Reports};\n",
+            "Reports",
+        ),
+        ("use reports_migrations::*;\n", "Migrator"),
+    ] {
+        let options = format!("Ok(OrmOptions::new(\"sqlite:r.db\").migrations::<{path}>())");
+        two_databases(&project, head, &second_database("ReportsDb", &options));
+        for command in ["migration:generate", "migration:create"] {
+            let error = project.refused(&[command, "x", "--database", "ReportsDb"], 1);
+            assert!(
+                error.contains("`ReportsDb` runs the migrations of"),
+                "{error}"
+            );
+        }
+    }
+}
+
+/// CO19: among several databases, one that pravel sees naming no migrator gets none of another database, however the
+/// other one names its own.
+#[test]
+fn co19_no_migrator_among_several_databases() {
+    let project = Project::with_database("several-unnamed");
+    let logs = second_database("LogDb", "Ok(OrmOptions::new(\"sqlite:logs.db\"))");
+    for main in [
+        "type M = crate::migrations::Migrator;\n\
+         impl ModuleOptions for MainDb {\n    type Options = OrmOptions;\n    async fn create((): ()) -> \
+         Result<OrmOptions> {\n        Ok(OrmOptions::new(\"a\").migrations::<M>())\n    }\n}\n",
+        "fn options() -> OrmOptions {\n    OrmOptions::new(\"a\").migrations::<crate::migrations::Migrator>()\n}\n\
+         impl ModuleOptions for MainDb {\n    type Options = OrmOptions;\n    async fn create((): ()) -> \
+         Result<OrmOptions> {\n        Ok(options())\n    }\n}\n",
+    ] {
+        two_databases(&project, "", "");
+        project.write(
+            "shop/src/database.rs",
+            &format!("pub struct MainDb;\n{main}{logs}"),
+        );
+        for command in ["migration:generate", "migration:create"] {
+            let error = project.refused(&[command, "x", "--database", "LogDb"], 1);
+            assert!(
+                error.contains(".migrations::<crate::migrations::Migrator>()"),
+                "{error}"
+            );
+        }
+    }
+}
+
+/// CO9: a name that the options import, rename or get from a glob or a re-export leads to the migrator of the library.
+#[test]
+fn co9_an_imported_migrator() {
+    for (at, (head, path, has_second)) in [
+        ("use crate::migrations::Migrator;\n", "Migrator", true),
+        ("use crate::migrations::Migrator as M;\n", "M", true),
+        ("use crate::migrations;\n", "migrations::Migrator", true),
+        ("use crate::migrations::*;\n", "Migrator", true),
+        ("", "shop::migrations::Migrator", true),
+        ("", "super::migrations::Migrator", true),
+        ("use pravel_orm::prelude::*;\n", "crate::Migrator", true),
+        ("use unknown_crate::*;\n", "Migrator", false),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let project = Project::with_database(&format!("imported-{at}"));
+        let options = format!("Ok(OrmOptions::new(\"sqlite:r.db\").migrations::<{path}>())");
+        let second = second_database("ReportsDb", &options);
+        two_databases(&project, head, &second);
+        if !has_second {
+            project.write("shop/src/database.rs", &format!("{head}{second}"));
+        }
+        project.write(
+            "shop/src/lib.rs",
+            "pub mod database;\npub mod migrations;\npub use migrations::Migrator;\n",
+        );
+        let run = project.run(&["migration:create", "x", "--database", "ReportsDb"]);
+        assert_eq!(run.code, 0, "{head}{path}: {}{}", run.stdout, run.stderr);
+        assert!(
+            project
+                .read("shop/src/migrations.rs")
+                .contains("::Migration)"),
+            "{head}{path}"
+        );
+    }
+}
+
+/// CO21: an error of the tool is passed on, and in an application without a migration the way to the first one is told.
+#[test]
+fn co21_the_error_of_generate() {
+    let project = Project::with_database("generate-error");
+    project.write("code", "1");
+    let pending = "1 migration has not run. Run `pravel migration:run` first";
+    let answer = json!({"database": "MainDb", "kind": "SQLite", "error": pending}).to_string();
+    project.write("answer", &answer);
+    let run = project.run(&["migration:generate", "a"]);
+    assert_eq!((run.code, run.stdout.as_str()), (1, ""), "{}", run.stderr);
+    assert!(
+        run.stderr.contains(&format!("error: {pending}\n")),
+        "{}",
+        run.stderr
+    );
+    let run = project.run(&["migration:generate", "a", "--json"]);
+    assert_eq!(run.code, 1);
+    assert_eq!(run.json()["error"], pending);
+
+    let missing = "no file. `migration:run` creates the file when the URL has `mode=rwc`";
+    project.write("answer", &json!({ "error": missing }).to_string());
+    let run = project.run(&["migration:generate", "a", "--json"]);
+    let error = run.json()["error"].as_str().unwrap().to_owned();
+    assert!(
+        error.contains("run `pravel migration:create <name>`"),
+        "{error}"
+    );
+}
+
+/// CO4, CO21 to CO23: the other commands pass the flags that were typed and no other, and the answer through.
+#[test]
+fn co21_the_flags_and_answers_of_part_2() {
+    let project = Project::with_database("part2-flags");
+    for (args, passed, answer) in [
+        (
+            &["migration:generate", "--check"][..],
+            &["migration:generate", "--database", "MainDb", "--check"][..],
+            "",
+        ),
+        (
+            &["schema:sync"],
+            &["schema:sync", "--database", "MainDb"],
+            "",
+        ),
+        (
+            &[
+                "schema:sync",
+                "--allow-drops",
+                "--beside-migrations",
+                "--confirm",
+                "app",
+            ],
+            &[
+                "schema:sync",
+                "--database",
+                "MainDb",
+                "--allow-drops",
+                "--beside-migrations",
+                "--confirm",
+                "app",
+            ],
+            "",
+        ),
+        (
+            &["schema:drop", "--json"],
+            &["schema:drop", "--database", "MainDb", "--json"],
+            "{\"database\":\"MainDb\",\"kind\":\"SQLite\",\"tables\":[\"a\"],\"dropped\":false}",
+        ),
+        (
+            &["schema:log", "--json"],
+            &["schema:log", "--database", "MainDb", "--json"],
+            "{\"database\":\"MainDb\",\"kind\":\"SQLite\",\"up\":[],\"left_out\":[],\"sync\":[{\"sql\":\"x\",\"drops\":true}]}",
+        ),
+        (
+            &["schema:sync", "--json"],
+            &["schema:sync", "--database", "MainDb", "--json"],
+            "{\"database\":\"MainDb\",\"kind\":\"SQLite\",\"statements\":[],\"done\":false,\"refused\":\"why\",\"left_out\":[]}",
+        ),
+    ] {
+        project.write("answer", answer);
+        project.write("code", "1");
+        let run = project.run(args);
+        assert_eq!(run.code, 1, "{args:?}: {}{}", run.stdout, run.stderr);
+        let started = project.started().unwrap();
+        assert_eq!(started[5], "--", "{started:?}");
+        assert_eq!(&started[6..], passed, "{args:?}");
+        if !answer.is_empty() {
+            assert_eq!(run.stdout, format!("{answer}\n"), "{args:?}");
+        }
+    }
 }

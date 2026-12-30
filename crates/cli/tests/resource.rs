@@ -451,6 +451,27 @@ fn gr6_and_gr12_the_database() {
     );
 }
 
+/// CO24, GR7: among several databases, the migrator of another one is not used for the one that names none.
+#[test]
+fn gr7_the_migrator_of_another_database() {
+    let project = Project::new("others-migrator", COMPLETE);
+    let migrator = "pub struct Schema;\nimpl MigratorTrait for Schema {\n    fn migrations() -> \
+                    Vec<Box<dyn MigrationTrait>> {\n        vec![]\n    }\n}\n";
+    let first = marker(
+        "A",
+        "Ok(OrmOptions::new(\"a\").migrations::<crate::Schema>())",
+    );
+    let second = marker("B", "Ok(OrmOptions::new(\"b\"))");
+    project.write(
+        "src/lib.rs",
+        &format!("pub mod app_module;\npub struct A;\n{first}pub struct B;\n{second}{migrator}"),
+    );
+    let mut args = PRODUCTS.to_vec();
+    args.push("--database=B");
+    let error = project.refused(&args);
+    assert!(error.contains("migrator of `A`"), "{error}");
+}
+
 /// The start of a marker named `name` whose options have this body of `create`.
 fn marker(name: &str, body: &str) -> String {
     format!(
@@ -505,11 +526,30 @@ fn gr7_a_migrator_that_is_only_named() {
         "{output}"
     );
     assert!(!output.contains(".migrations::<"), "{output}");
+    // CO24: the database that is there lists the new entity.
+    let listed = ".entities(|list| list.register(crate::products::Product))";
+    assert!(project.read("src/lib.rs").contains(listed), "{output}");
     assert!(
         project
             .read("tests/products.rs")
             .contains(".migrations::<Schema>()")
     );
+}
+
+/// CO24: when `src/lib.rs` cannot be edited, the database does not list an entity that would have no path.
+#[test]
+fn co24_the_entity_depends_on_the_crate_root() {
+    let project = Project::new("root-first", COMPLETE);
+    project.write("src/lib.rs", "\u{feff}pub mod app_module;\npub mod db;\n");
+    let database = marker("Main", "Ok(OrmOptions::new(\"x\"))");
+    let database = database.replace("impl ModuleOptions", "pub struct Main;\nimpl ModuleOptions");
+    project.write("src/db.rs", &database);
+    let output = project.generate(PRODUCTS);
+    assert!(
+        output.contains("not changed: src/db.rs depends on src/lib.rs"),
+        "{output}"
+    );
+    assert_eq!(project.read("src/db.rs"), database);
 }
 
 /// GR3, GR9: the entity is named in the output, and its module as `#[entity]` names it.

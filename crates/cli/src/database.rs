@@ -12,6 +12,7 @@ use syn::{ImplItem, Item, ItemImpl, Type, Visibility, spanned::Spanned};
 use crate::{
     commands::{Step, refuse_unusual_mod},
     project::Requirement,
+    resolve::{Import, Place, resolve, uses_in},
     sources::{Crate, is_conditional, mentions},
 };
 
@@ -93,6 +94,8 @@ pub struct Implemented<'a> {
     pub is_conditional: bool,
     /// The file of the first `impl` block.
     pub file: &'a Path,
+    /// The index of the module of the first `impl` block.
+    pub module: usize,
     /// The `impl` blocks: several are alternatives under `#[cfg]`.
     pub blocks: Vec<&'a ItemImpl>,
 }
@@ -174,6 +177,7 @@ pub fn implementations<'a>(
                         || module.is_conditional
                         || is_conditional(&block.attrs),
                     file: &module.file,
+                    module: index,
                     blocks: vec![block],
                 }),
             }
@@ -198,7 +202,7 @@ fn refuse_unknown(unknown: &[Unknown], cwd: &Path, of: &str) -> Result<(), Strin
 }
 
 /// The path from the crate root to `item` in the module `name`, whose parent is `parent`.
-fn path_of(library: &Crate, mut parent: Option<usize>, name: &str, item: &str) -> String {
+pub fn path_of(library: &Crate, mut parent: Option<usize>, name: &str, item: &str) -> String {
     let mut names = vec![item];
     let mut name = name;
     while let Some(above) = parent.and_then(|at| library.modules.get(at)) {
@@ -210,6 +214,14 @@ fn path_of(library: &Crate, mut parent: Option<usize>, name: &str, item: &str) -
     names.join("::")
 }
 
+/// Tells whether an `impl ModuleOptions` is that of a database: its `Options` are `OrmOptions`.
+fn is_options(block: &ItemImpl) -> bool {
+    block.items.iter().any(|item| {
+        matches!(item, ImplItem::Type(one) if one.ident == "Options" && matches!(&one.ty, Type::Path(path)
+            if path.path.segments.last().is_some_and(|last| last.ident == "OrmOptions")))
+    })
+}
+
 /// The structs of the library that are markers of a database, in the order of their paths. Fails when `wanted` names none
 /// of them and there is an `impl ModuleOptions` with `OrmOptions` whose type is not found.
 pub fn databases<'a>(
@@ -217,12 +229,6 @@ pub fn databases<'a>(
     dir: &Path,
     wanted: Option<&str>,
 ) -> Result<Vec<Implemented<'a>>, String> {
-    let is_options = |block: &ItemImpl| {
-        block.items.iter().any(|item| {
-            matches!(item, ImplItem::Type(one) if one.ident == "Options" && matches!(&one.ty, Type::Path(path)
-                if path.path.segments.last().is_some_and(|last| last.ident == "OrmOptions")))
-        })
-    };
     let (mut markers, mut unknown) = implementations(library, "ModuleOptions");
     markers.retain(|one| one.blocks.iter().any(|block| is_options(block)));
     unknown.retain(|one| is_options(one.block));
@@ -266,8 +272,10 @@ impl Marker {
     /// Reads which migrator the options of `one` name.
     pub fn of(one: &Implemented) -> Self {
         let mut calls = Vec::new();
+        let mut imports = Vec::new();
         for block in &one.blocks {
             if let Some(stream) = tokens_of(*block) {
+                uses_in(stream.clone(), &mut imports);
                 migrator_calls(stream, &mut calls);
             }
         }
@@ -280,6 +288,8 @@ impl Marker {
             name: one.name.clone(),
             at_start: calls.iter().any(|(at_start, _)| *at_start),
             runs: calls.pop().map(|(_, path)| path),
+            module: one.module,
+            imports,
         }
     }
 }
@@ -292,6 +302,10 @@ pub struct Marker {
     pub name: String,
     /// The segments of the type that its options name last in `.migrations::<..>()` or `.migrator::<..>()`.
     pub runs: Option<Vec<String>>,
+    /// The module in which they are written.
+    module: usize,
+    /// What the `impl` blocks import themselves.
+    imports: Vec<Import>,
     /// Whether they run it at the start.
     pub at_start: bool,
     /// Whether they give a function of their own to run at the start, with `migrations_run`.
@@ -343,15 +357,20 @@ fn migrator_calls(stream: TokenStream, found: &mut Vec<(bool, Vec<String>)>) {
                 };
                 let turbofish: String = rest.by_ref().take(3).map(ToString::to_string).collect();
                 if turbofish == "::<" {
-                    let path = rest
+                    let mut rest = rest
                         .take_while(
                             |token| !matches!(token, TokenTree::Punct(p) if p.as_char() == '>'),
                         )
-                        .filter_map(|token| match token {
-                            TokenTree::Ident(name) => Some(name.to_string()),
-                            _ => None,
-                        })
-                        .collect();
+                        .peekable();
+                    // A leading `::` is an empty first segment: another crate.
+                    let mut path = Vec::new();
+                    if matches!(rest.peek(), Some(TokenTree::Punct(p)) if p.as_char() == ':') {
+                        path.push(String::new());
+                    }
+                    path.extend(rest.filter_map(|token| match token {
+                        TokenTree::Ident(name) => Some(name.to_string()),
+                        _ => None,
+                    }));
                     found.push((at_start, path));
                 }
             }
@@ -360,9 +379,92 @@ fn migrator_calls(stream: TokenStream, found: &mut Vec<(bool, Vec<String>)>) {
     }
 }
 
+/// How many databases the library declares, those included whose type is not found.
+fn count_databases(library: &Crate) -> usize {
+    let (markers, unknown) = implementations(library, "ModuleOptions");
+    let is_database = |one: &&Implemented| one.blocks.iter().any(|block| is_options(block));
+    markers.iter().filter(is_database).count()
+        + unknown.iter().filter(|one| is_options(one.block)).count()
+}
+
+/// Keeps of `found` the `Migrator` that the options of `marker` name with `written`. Fails unless exactly one is left.
+/// Where the sources do not say what the path names, its last name decides, but only with one database.
+fn keep_named(
+    library: &Crate,
+    found: &mut Vec<Implemented>,
+    marker: &Marker,
+    written: &[String],
+    has_several: bool,
+) -> Result<(), String> {
+    let Some((name, above)) = written.split_last() else {
+        return Ok(());
+    };
+    match resolve(library, marker.module, &marker.imports, written) {
+        Place::Here(path) => found.retain(|one| one.path == path),
+        Place::Elsewhere => {
+            return Err(format!(
+                "`{}` runs the migrations of `{}`, which is of another crate, and pravel changes only the `Migrator` \
+                 of this library. Nothing was changed. Write the migration in that crate by hand, or name the \
+                 `Migrator` of this library by its full path, `crate::..::{name}`",
+                marker.name,
+                written.join("::").trim_start_matches("::")
+            ));
+        }
+        Place::Unclear => {
+            found.retain(|one| one.name == *name && !has_several);
+            if found.len() > 1 {
+                // Several of the name: the path that the options write has to tell which.
+                let above: String = above
+                    .iter()
+                    .filter(|part| !matches!(part.as_str(), "" | "crate" | "self" | "super"))
+                    .map(|part| format!("::{part}"))
+                    .collect();
+                let end = format!("{above}::{name}");
+                found.retain(|one| one.path.ends_with(&end));
+            }
+        }
+    }
+    if found.len() != 1 {
+        return Err(format!(
+            "`{}` runs the migrations of `{name}`, but the library has not exactly one `impl MigratorTrait` that \
+             this names. Nothing was changed. Write its full path there, `crate::..::{name}`",
+            marker.name
+        ));
+    }
+    Ok(())
+}
+
+/// Says why the migrator `path` is not for `marker`, whose options name none, in a library with several databases: it
+/// could be that of another one.
+fn not_named(library: &Crate, marker: &Marker, path: &str) -> String {
+    let (markers, _) = implementations(library, "ModuleOptions");
+    let other = markers
+        .iter()
+        .filter(|one| one.path != marker.path && one.blocks.iter().any(|block| is_options(block)))
+        .map(Marker::of)
+        .find(|other| {
+            other.runs.as_ref().is_some_and(|written| {
+                matches!(resolve(library, other.module, &other.imports, written),
+                    Place::Here(its) if its == path)
+            })
+        });
+    let whose = match other {
+        Some(other) => format!("is the migrator of `{}`", other.name),
+        None => "can be the migrator of another database".to_owned(),
+    };
+    let name = &marker.name;
+    format!(
+        "`{path}` {whose}, and pravel sees no migrator in the options of `{name}`, so the migration could be \
+         registered for the wrong database. Nothing was changed. If `{path}` is for `{name}`, write \
+         `.migrations::<{path}>()` in its `impl ModuleOptions`; else write another `impl MigratorTrait` and name that \
+         there"
+    )
+}
+
 /// Chooses the `Migrator`: the one that the options of the marker run, else the only one of the library. `None` when the
 /// library has none, and one has to be written. Returns its file relative to `dir`, the folder of the
-/// package, and its path (rule GR7).
+/// package, and its path (rule GR7). With several databases, one whose options name none gets no `Migrator` that is
+/// there already.
 pub fn migrator(
     library: &Crate,
     dir: &Path,
@@ -374,28 +476,11 @@ pub fn migrator(
     if !found.iter().any(|one| Some(&one.name) == is_named) {
         refuse_unknown(&unknown, dir, "MigratorTrait")?;
     }
+    let has_several = count_databases(library) > 1;
     if let Some(marker) = marker
         && let Some(written) = &marker.runs
-        && let Some((name, above)) = written.split_last()
     {
-        found.retain(|one| one.name == *name);
-        if found.len() > 1 {
-            // Several of the name: the path that the options write has to tell which.
-            let above: String = above
-                .iter()
-                .filter(|part| !matches!(part.as_str(), "crate" | "self" | "super"))
-                .map(|part| format!("::{part}"))
-                .collect();
-            let end = format!("{above}::{name}");
-            found.retain(|one| one.path.ends_with(&end));
-        }
-        if found.len() != 1 {
-            return Err(format!(
-                "`{}` runs the migrations of `{name}`, but the library has not exactly one `impl MigratorTrait` that \
-                 this names. Nothing was changed. Write its full path there, `crate::..::{name}`",
-                marker.name
-            ));
-        }
+        keep_named(library, &mut found, marker, written, has_several)?;
     }
     let Some(one) = found.first() else {
         for taken in ["src/migrations", "src/migrations.rs"] {
@@ -415,6 +500,12 @@ pub fn migrator(
              options of the database",
             paths.join(", ")
         ));
+    }
+    if has_several
+        && let Some(marker) = marker
+        && marker.runs.is_none()
+    {
+        return Err(not_named(library, marker, &one.path));
     }
     let file = inside(dir, one.file)
         .ok_or_else(|| {

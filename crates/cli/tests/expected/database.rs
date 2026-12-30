@@ -20,6 +20,8 @@ impl ModuleOptions for MainDb {
             Err(_) if cfg!(debug_assertions) => "sqlite:app.db?mode=rwc".to_owned(),
             Err(_) => return Err(InternalServerErrorException::new("set DATABASE_URL").into()),
         };
-        Ok(OrmOptions::new(url).migrations::<Migrator>())
+        Ok(OrmOptions::new(url)
+            .migrations::<Migrator>()
+            .entities(|list| list.register(crate::products::Product)))
     }
 }

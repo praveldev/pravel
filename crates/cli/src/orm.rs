@@ -1,6 +1,7 @@
-//! The commands for the database (`typeorm migration:create|run|revert|show` and `typeorm query`). `migration:create`
-//! writes a migration. The others run `examples/orm.rs` of the application, a tool on `pravel_orm::cli` which is written
-//! when it is missing, so this program opens no connection and does not link `pravel-orm`.
+//! The commands for the database (`typeorm migration:*`, `schema:*` and `query`). `migration:create` writes a
+//! migration, and `migration:generate` the one that the tool tells it. All but `create` run `examples/orm.rs` of the
+//! application, a tool on `pravel_orm::cli` which is written when it is missing, so this program opens no connection
+//! and does not link `pravel-orm`.
 //!
 //! Everything that can be told from the arguments, the manifest and the sources is told before anything is built.
 
@@ -27,6 +28,7 @@ use crate::{
     plan::{Plan, shown},
     project::{Package, Project, Requirement},
     resource_templates,
+    schema::{Generated, json_line, safe},
     sources::{self, Crate, Tokens},
 };
 
@@ -42,10 +44,13 @@ Usage: pravel migration:create <name> [options]   write an empty migration and r
        pravel migration:run [options]             run the migrations that the database has not had
        pravel migration:revert [options]          take the last one back
        pravel migration:show [options]            list them; exit code 1 when one has not run
+       pravel migration:generate <name> [options] write the migration for what the entities have and the tables lack
+       pravel migration:generate --check          write nothing; exit code 1 when something differs
 
 The counterparts of `typeorm migration:*`. The database is the one of the options of your application, such as
-`MainDb`. `create` writes files and builds nothing. The others build and run `examples/orm.rs`, which is written when
-it is missing, in this folder and with this environment.
+`MainDb`. Run `generate` after a change of an entity, and read the file it wrote before you run it: it only adds, and
+says what it left out. It works with SQLite and PostgreSQL. `create` writes files and builds nothing. The others build
+and run `examples/orm.rs`, which is written when it is missing, in this folder and with this environment.
 
 Options:
       --database <marker>  the database, when the application has several
@@ -81,6 +86,27 @@ In double quotes, text in single quotes works in bash, PowerShell and cmd. Use -
 `$`, backquotes or `%`. The pipe of PowerShell 5.1 loses letters such as é: use --file there.
 ";
 
+/// The help of the `schema:` commands.
+const SCHEMA_HELP: &str = "\
+Usage: pravel schema:log [options]    print what migration:generate would write and schema:sync would send
+       pravel schema:sync [options]   create what the tables lack, in an application without migrations
+       pravel schema:drop [options]   delete all tables of a database on this machine
+
+The counterparts of `typeorm schema:*`, for SQLite and PostgreSQL. `log` changes nothing. `sync` and `drop` change the
+database: an assistant asks the user before it runs one of them.
+
+Options:
+      --confirm <database>   drop, and sync on another machine: the database that is meant
+      --beside-migrations    sync: also when the database has migrations
+      --allow-drops          sync: also when a unique key that no entity declares is dropped
+      --database <marker>    the database, when the application has several
+  -p, --package <name>       the package, when this folder is in none
+      --json                 print the result as JSON on one line
+      --release, --prod      build the tool with optimizations
+  -F, --features <list>      features to build the tool with
+  -h, --help                 print this help
+";
+
 /// A command for the database.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OrmCommand {
@@ -92,6 +118,14 @@ pub enum OrmCommand {
     Revert,
     /// `migration:show`
     Show,
+    /// `migration:generate`
+    Generate,
+    /// `schema:log`
+    Log,
+    /// `schema:sync`
+    Sync,
+    /// `schema:drop`
+    Drop,
     /// `query`
     Query,
 }
@@ -104,6 +138,10 @@ impl OrmCommand {
             "migration:run" => Self::Run,
             "migration:revert" => Self::Revert,
             "migration:show" => Self::Show,
+            "migration:generate" => Self::Generate,
+            "schema:log" => Self::Log,
+            "schema:sync" => Self::Sync,
+            "schema:drop" => Self::Drop,
             "query" => Self::Query,
             _ => return None,
         })
@@ -116,6 +154,10 @@ impl OrmCommand {
             Self::Run => "migration:run",
             Self::Revert => "migration:revert",
             Self::Show => "migration:show",
+            Self::Generate => "migration:generate",
+            Self::Log => "schema:log",
+            Self::Sync => "schema:sync",
+            Self::Drop => "schema:drop",
             Self::Query => "query",
         }
     }
@@ -124,6 +166,7 @@ impl OrmCommand {
     fn help(self) -> &'static str {
         match self {
             Self::Query => QUERY_HELP,
+            Self::Log | Self::Sync | Self::Drop => SCHEMA_HELP,
             _ => MIGRATION_HELP,
         }
     }
@@ -156,6 +199,12 @@ struct Arguments<'a> {
     limit: Option<&'a str>,
     /// `--confirm`
     confirm: Option<&'a str>,
+    /// `--check`
+    check: bool,
+    /// `--allow-drops`
+    allow_drops: bool,
+    /// `--beside-migrations`
+    beside_migrations: bool,
 }
 
 /// Puts `value` into `slot`. Fails when the option was there already.
@@ -171,6 +220,9 @@ fn once<'a>(slot: &mut Option<&'a str>, value: &'a str, option: &str) -> Result<
 fn parse<'a>(command: OrmCommand, args: &[&'a str]) -> Result<Arguments<'a>, String> {
     let is_query = command == OrmCommand::Query;
     let is_built = command != OrmCommand::Create;
+    let is_sync = command == OrmCommand::Sync;
+    let can_confirm = is_query || is_sync || command == OrmCommand::Drop;
+    let takes_name = matches!(command, OrmCommand::Create | OrmCommand::Generate);
     let mut found = Arguments::default();
     let mut args = args.iter().copied();
     while let Some(argument) = args.next() {
@@ -205,7 +257,19 @@ fn parse<'a>(command: OrmCommand, args: &[&'a str]) -> Result<Arguments<'a>, Str
                 }
                 once(&mut found.limit, limit, option)?;
             }
-            "--confirm" if is_query => once(&mut found.confirm, value()?, option)?,
+            "--confirm" if can_confirm => {
+                let database = value()?;
+                // The tool repeats a name that does not fit, so no URL with its password may reach it.
+                if database.contains("://") {
+                    return Err(
+                        "`--confirm` takes the name of the database, not its URL".to_owned()
+                    );
+                }
+                once(&mut found.confirm, database, option)?;
+            }
+            "--check" if command == OrmCommand::Generate && inline.is_none() => found.check = true,
+            "--allow-drops" if is_sync && inline.is_none() => found.allow_drops = true,
+            "--beside-migrations" if is_sync && inline.is_none() => found.beside_migrations = true,
             "--write" if is_query && inline.is_none() => found.write = true,
             "-" if is_query && inline.is_none() => {
                 if std::mem::replace(&mut found.input, true) {
@@ -220,7 +284,7 @@ fn parse<'a>(command: OrmCommand, args: &[&'a str]) -> Result<Arguments<'a>, Str
                     return Err(ONE_STATEMENT.to_owned());
                 }
             }
-            _ if command == OrmCommand::Create && found.name.is_none() => {
+            _ if takes_name && found.name.is_none() => {
                 found.name = Some(argument);
             }
             _ => return Err(format!("unexpected argument `{}`", first_word(argument))),
@@ -228,6 +292,19 @@ fn parse<'a>(command: OrmCommand, args: &[&'a str]) -> Result<Arguments<'a>, Str
     }
     if command == OrmCommand::Create && found.name.is_none() {
         return Err("`migration:create` needs the name of the migration".to_owned());
+    }
+    if command == OrmCommand::Generate {
+        match (found.check, found.name) {
+            (true, Some(_)) => {
+                return Err("`--check` writes nothing, so it takes no name".to_owned());
+            }
+            (false, None) => {
+                return Err(
+                    "`migration:generate` needs the name of the migration, or `--check`".to_owned(),
+                );
+            }
+            _ => {}
+        }
     }
     if is_query {
         let sources = [found.sql.is_some(), found.file.is_some(), found.input];
@@ -283,6 +360,7 @@ pub fn run(
         .map_err(|message| Failure::Help(message, command.help()))
         .and_then(|arguments| match command {
             OrmCommand::Create => create(&arguments, cargo, cwd, out),
+            OrmCommand::Generate if !arguments.check => generate(&arguments, cargo, cwd, out, err),
             _ => operate(command, &arguments, cargo, cwd, out, err),
         });
     let Err(failure) = result else {
@@ -656,23 +734,27 @@ fn sql(
     }
 }
 
-/// Builds and runs the tool of the application for a command (rules CO3 and CO4).
-fn operate(
+/// What is known before the tool is run.
+struct Invocation {
+    /// The arguments of Cargo.
+    args: Vec<String>,
+    /// The path of the database that was chosen here, `None` when the tool decides.
+    chosen: Option<String>,
+    /// Whether `migration:generate` found no `Migrator`, so that it writes the first one.
+    is_first: bool,
+}
+
+/// Chooses the database, writes the tool when it is missing, and returns how to run it (rule CO3). With `json`, the
+/// tool is asked for JSON.
+fn invocation(
     command: OrmCommand,
     arguments: &Arguments,
+    found: &Found,
+    json: bool,
     cargo: &Cargo,
     cwd: &Path,
-    out: &mut dyn Write,
     err: &mut dyn Write,
-) -> Result<u8, Failure> {
-    let statement = match command {
-        OrmCommand::Query => {
-            let file = arguments.file.map(|file| cwd.join(file));
-            sql(arguments.sql, file.as_deref(), &mut std::io::stdin())?
-        }
-        _ => String::new(),
-    };
-    let found = read(cargo, cwd, arguments.package)?;
+) -> Result<Invocation, Failure> {
     let dir = &found.package.dir;
     // A tool that is there may know a database that the sources of this package do not declare as pravel can read it.
     let has_tool = tool_of(&found.package).is_some();
@@ -693,7 +775,23 @@ fn operate(
     if let Some(one) = chosen {
         refuse_private(one, "`examples/orm.rs`")?;
     }
-    prepare(&found, &markers, chosen, cargo, cwd, err)?;
+    let mut is_first = false;
+    if command == OrmCommand::Generate && !arguments.check {
+        // A migration that cannot be registered for this database stops here, before anything is built.
+        let Some(one) = chosen else {
+            let what = match wanted {
+                Some(wanted) => format!("no database `{wanted}`"),
+                None => "no database".to_owned(),
+            };
+            return Err(Failure::Error(format!(
+                "the sources of the library declare {what}, so pravel cannot tell which `Migrator` is its own. \
+                 Nothing was changed. Declare it in the library with `impl ModuleOptions for` it, or write the \
+                 migration by hand"
+            )));
+        };
+        is_first = migrator(&found.library, dir, Some(&Marker::of(one)))?.is_none();
+    }
+    prepare(found, &markers, chosen, cargo, cwd, err)?;
 
     let mut args: Vec<&str> = vec!["run", "-p", &found.package.name, "--example", "orm"];
     if arguments.release {
@@ -711,12 +809,19 @@ fn operate(
     if let Some(database) = database {
         args.extend(["--database", database]);
     }
-    if arguments.json {
-        args.push("--json");
-    }
-    if arguments.write {
-        args.push("--write");
-    }
+    let flags = [
+        ("--json", json),
+        ("--write", arguments.write),
+        ("--check", arguments.check),
+        ("--allow-drops", arguments.allow_drops),
+        ("--beside-migrations", arguments.beside_migrations),
+    ];
+    args.extend(
+        flags
+            .iter()
+            .filter(|(_, given)| *given)
+            .map(|(flag, _)| *flag),
+    );
     for (option, value) in [
         ("--limit", arguments.limit),
         ("--confirm", arguments.confirm),
@@ -725,23 +830,176 @@ fn operate(
             args.extend([option, value]);
         }
     }
-    let args: Vec<String> = args.into_iter().map(str::to_owned).collect();
-    let (code, printed) = cargo.run_with_input(&args, cwd, &statement, arguments.json)?;
-    Ok(match arguments.json {
-        true => answer(command, &printed, code, out, err),
-        false => code,
+    Ok(Invocation {
+        args: args.into_iter().map(str::to_owned).collect(),
+        chosen: chosen.map(|one| one.path.clone()),
+        is_first,
     })
 }
 
-/// Prints the answer of the tool: the last line of `printed` that is a JSON object with the fields of the command.
-/// Other lines, which code of the application wrote, go to `err` (rule CO4). Returns the exit code, `code` unless the answer is missing or wrong.
-fn answer(
+/// Builds and runs the tool of the application for a command whose output is that of the tool (rules CO3 and CO4).
+fn operate(
     command: OrmCommand,
-    printed: &str,
-    code: u8,
+    arguments: &Arguments,
+    cargo: &Cargo,
+    cwd: &Path,
     out: &mut dyn Write,
     err: &mut dyn Write,
-) -> u8 {
+) -> Result<u8, Failure> {
+    let statement = match command {
+        OrmCommand::Query => {
+            let file = arguments.file.map(|file| cwd.join(file));
+            sql(arguments.sql, file.as_deref(), &mut std::io::stdin())?
+        }
+        _ => String::new(),
+    };
+    let found = read(cargo, cwd, arguments.package)?;
+    let run = invocation(command, arguments, &found, arguments.json, cargo, cwd, err)?;
+    let (code, printed) = cargo.run_with_input(&run.args, cwd, &statement, arguments.json)?;
+    if !arguments.json {
+        return Ok(code);
+    }
+    let (mut line, code) = answer(command, &printed, code, err);
+    // `--check` writes no file, and says so as `generate` with a name does.
+    if command == OrmCommand::Generate
+        && let Ok(Value::Object(mut fields)) = serde_json::from_str(&line)
+        && !fields.contains_key("error")
+    {
+        fields.insert("file".to_owned(), Value::Null);
+        line = json_line(&Value::Object(fields).to_string());
+    }
+    writeln!(out, "{line}").ok();
+    Ok(code)
+}
+
+/// `migration:generate <name>`: asks the tool what differs, and writes that as a migration (rules CO19 and CO20).
+/// Nothing is written when there is nothing to add.
+fn generate(
+    arguments: &Arguments,
+    cargo: &Cargo,
+    cwd: &Path,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<u8, Failure> {
+    let name = Name::parse(arguments.name.unwrap_or_default())?;
+    let found = read(cargo, cwd, arguments.package)?;
+    let command = OrmCommand::Generate;
+    let run = invocation(command, arguments, &found, true, cargo, cwd, err)?;
+    let (code, printed) = cargo.run_with_input(&run.args, cwd, "", true)?;
+    let (line, code) = answer(command, &printed, code, err);
+    let value: Value = serde_json::from_str(&line)
+        .map_err(|_| "the answer of the tool cannot be read".to_owned())?;
+    if let Some(error) = value.get("error").and_then(Value::as_str) {
+        // The tool points to `migration:run`, which needs a migration first.
+        let is_without_file = run.is_first && error.contains("`migration:run` creates the file");
+        let hint = "There is no migration yet: run `pravel migration:create <name>`, then `pravel migration:run`, \
+                    which creates the file, then this command again";
+        let error = match is_without_file {
+            true => format!("{error}. {hint}"),
+            false => error.to_owned(),
+        };
+        let mut answer = value.clone();
+        if let Some(fields) = answer.as_object_mut() {
+            fields.insert("error".to_owned(), json!(error));
+        }
+        match arguments.json {
+            true => writeln!(out, "{}", json_line(&answer.to_string())).ok(),
+            false => {
+                let error: Vec<String> = error.lines().map(safe).collect();
+                writeln!(err, "error: {}", error.join("\n")).ok()
+            }
+        };
+        return Ok(code);
+    }
+    let generated = Generated::read(&value)
+        .ok_or_else(|| "the versions of `pravel` and `pravel-orm` differ".to_owned())?;
+    let dir = &found.package.dir;
+    let way = way_to(cwd, dir);
+    let mut notes = generated.notes.clone();
+    let (mut file, mut creates, mut edits) = (None, Vec::new(), Vec::new());
+    if code == 0 && !generated.up.is_empty() {
+        let database = run.chosen.as_deref();
+        let markers = match database {
+            Some(wanted) => databases(&found.library, dir, Some(wanted))?,
+            None => Vec::new(),
+        };
+        let chosen = markers.iter().find(|one| is_named(one, database));
+        let New { plan, file: new } =
+            plan_migration(&found, chosen, &name, generated.migration_rs())?;
+        plan.apply(dir)?;
+        let from_here = |path: &Path| format!("{way}{}", shown(path));
+        creates = plan
+            .creates()
+            .iter()
+            .map(|(path, _)| from_here(path))
+            .collect();
+        edits = plan
+            .edits()
+            .iter()
+            .map(|(path, _)| from_here(path))
+            .collect();
+        notes.extend_from_slice(plan.notes());
+        if !way.is_empty() && !plan.notes().is_empty() {
+            notes.push(format!("note: the paths in these notes start in `{way}`"));
+        }
+        file = Some(format!("{way}{new}"));
+    }
+    if arguments.json {
+        let mut answer = value;
+        if let Some(fields) = answer.as_object_mut() {
+            let mut updated = edits;
+            updated.extend(
+                creates
+                    .into_iter()
+                    .filter(|path| Some(path) != file.as_ref()),
+            );
+            fields.insert("file".to_owned(), json!(file));
+            fields.insert("updated".to_owned(), json!(updated));
+            fields.insert("notes".to_owned(), json!(notes));
+        }
+        writeln!(out, "{}", json_line(&answer.to_string())).ok();
+        return Ok(code);
+    }
+    writeln!(out, "{}", compared(&value)).ok();
+    for path in creates {
+        writeln!(out, "created  {path}").ok();
+    }
+    for path in edits {
+        writeln!(out, "updated  {path}").ok();
+    }
+    for (name, reason) in &generated.left_out {
+        writeln!(out, "left out: {name}: {reason}").ok();
+    }
+    for note in notes {
+        writeln!(out, "{note}").ok();
+    }
+    let closing = match file {
+        Some(file) => {
+            let mut next = "pravel migration:run".to_owned();
+            for (option, typed) in [
+                ("--database", arguments.database),
+                ("-p", arguments.package),
+            ] {
+                if let Some(typed) = typed {
+                    next.push_str(&format!(" {option} {}", safe(typed)));
+                }
+            }
+            format!("\nNext steps:\n  read {file}\n  {next}")
+        }
+        None if code != 0 => "no migration was written".to_owned(),
+        None if generated.left_out.is_empty() => {
+            "the tables fit the entities: no migration was written".to_owned()
+        }
+        None => "the tables fit the entities".to_owned(),
+    };
+    writeln!(out, "{closing}").ok();
+    Ok(code)
+}
+
+/// Returns the answer of the tool: the last line of `printed` that is a JSON object with the fields of the command.
+/// Other lines, which code of the application wrote, go to `err` (rule CO4). The exit code is `code` unless the answer
+/// is missing or wrong, and then the line says so.
+fn answer(command: OrmCommand, printed: &str, code: u8, err: &mut dyn Write) -> (String, u8) {
     let object = |line: &str| {
         serde_json::from_str::<Value>(line)
             .ok()
@@ -756,7 +1014,7 @@ fn answer(
             writeln!(err, "{line}").ok();
         }
     }
-    let (line, code) = match own.and_then(|at| lines.get(at)) {
+    match own.and_then(|at| lines.get(at)) {
         Some(line) => ((*line).to_owned(), code),
         None if !lines.iter().any(|line| object(line).is_some()) => {
             let error = "the tool `examples/orm.rs` gave no answer: the standard error says why";
@@ -766,9 +1024,7 @@ fn answer(
             let error = "the versions of `pravel` and `pravel-orm` differ";
             (json!({ "error": error }).to_string(), 1)
         }
-    };
-    writeln!(out, "{line}").ok();
-    code
+    }
 }
 
 /// Tells whether an answer of the tool is an error, or has the fields of its command (rule CO15).
@@ -787,6 +1043,16 @@ fn is_expected(command: OrmCommand, value: &Value) -> bool {
             is_array("columns")
                 && is_array("rows")
                 && value.get("more").is_some_and(Value::is_boolean)
+        }
+        OrmCommand::Generate => ["up", "down", "left_out", "notes"]
+            .iter()
+            .all(|key| is_array(key)),
+        OrmCommand::Log => ["up", "left_out", "sync"].iter().all(|key| is_array(key)),
+        OrmCommand::Sync => {
+            is_array("statements") && value.get("done").is_some_and(Value::is_boolean)
+        }
+        OrmCommand::Drop => {
+            is_array("tables") && value.get("dropped").is_some_and(Value::is_boolean)
         }
         OrmCommand::Create => false,
     };
@@ -817,18 +1083,38 @@ impl MigrationTrait for Migration {
 }
 "#;
 
-/// `migration:create`: writes an empty migration and lists it (rule CO9). Everything is written or nothing is.
-fn create(
-    arguments: &Arguments,
-    cargo: &Cargo,
-    cwd: &Path,
-    out: &mut dyn Write,
-) -> Result<u8, Failure> {
-    let name = Name::parse(arguments.name.unwrap_or_default())?;
-    let found = read(cargo, cwd, arguments.package)?;
+/// Says which database `migration:generate` compared, from the answer of the tool.
+fn compared(answer: &Value) -> String {
+    let text = |key: &str| safe(answer.get(key).and_then(Value::as_str).unwrap_or_default());
+    let place = match answer.get("remote").and_then(Value::as_bool) {
+        Some(true) => ", not on this machine",
+        Some(false) => ", on this machine",
+        None => "",
+    };
+    format!(
+        "compared with {}: {}{place}",
+        text("database"),
+        text("kind")
+    )
+}
+
+/// A new migration with what it takes to register it.
+struct New {
+    /// The files to write.
+    plan: Plan,
+    /// The file of the migration, relative to the package.
+    file: String,
+}
+
+/// Plans a migration with `content`, its entry in the `Migrator`, and without one the `Migrator` and the call in the
+/// options of `chosen` (rule CO9).
+fn plan_migration(
+    found: &Found,
+    chosen: Option<&Implemented>,
+    name: &Name,
+    content: String,
+) -> Result<New, Failure> {
     let dir = &found.package.dir;
-    let markers = databases(&found.library, dir, arguments.database)?;
-    let chosen = choose(&markers, arguments.database, MIGRATION_HELP)?;
     let marker = chosen.map(Marker::of);
     let migrator = migrator(&found.library, dir, marker.as_ref())?;
     let time = stamp(SystemTime::now());
@@ -882,7 +1168,7 @@ fn create(
         )));
     }
     let file = format!("{}/{migration}.rs", slashed(&folder));
-    plan.create(file.clone(), EMPTY_MIGRATION);
+    plan.create(file.clone(), content);
     // The call in the options that names the `Migrator` which is written here.
     let mut option = None;
     if migrator.is_none() {
@@ -919,6 +1205,22 @@ fn create(
     if let Some((file, step)) = option {
         plan_dependent_edit(&mut plan, dir, &file, &[step], (LIBRARY, declared));
     }
+    Ok(New { plan, file })
+}
+
+/// `migration:create`: writes an empty migration and lists it (rule CO9). Everything is written or nothing is.
+fn create(
+    arguments: &Arguments,
+    cargo: &Cargo,
+    cwd: &Path,
+    out: &mut dyn Write,
+) -> Result<u8, Failure> {
+    let name = Name::parse(arguments.name.unwrap_or_default())?;
+    let found = read(cargo, cwd, arguments.package)?;
+    let dir = &found.package.dir;
+    let markers = databases(&found.library, dir, arguments.database)?;
+    let chosen = choose(&markers, arguments.database, MIGRATION_HELP)?;
+    let New { mut plan, file } = plan_migration(&found, chosen, &name, EMPTY_MIGRATION.to_owned())?;
     if let Some(tool) = tool_of(&found.package) {
         if !uses_cli(&tool.file)? {
             plan.note(format!(

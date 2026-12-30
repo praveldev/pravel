@@ -2,6 +2,7 @@
 //! `rustfmt` format for names of up to 20 letters.
 
 use crate::{
+    cargo,
     fields::{Field, FieldType, module_name},
     names::Name,
 };
@@ -517,9 +518,10 @@ async fn {snake}_go_through_crud() {{
     }
 }
 
-/// `src/database/mod.rs` with the marker `MainDb`, whose options run the migrator of the path `migrator`. Without
-/// `has_sqlite` the application uses another database, and there is no file to fall back to.
-pub fn database_rs(migrator: &str, has_sqlite: bool) -> String {
+/// `src/database/mod.rs` with the marker `MainDb`, whose options run the migrator of the path `migrator` and list the
+/// entity of the path `entity`. Without `has_sqlite` the application uses another database, and there is no file to
+/// fall back to.
+pub fn database_rs(migrator: &str, entity: &str, has_sqlite: bool) -> String {
     let name = last(migrator);
     let (description, url) = match has_sqlite {
         true => (
@@ -536,7 +538,7 @@ pub fn database_rs(migrator: &str, has_sqlite: bool) -> String {
             r#"        let url = std::env::var("DATABASE_URL").unwrap_or_default();"#,
         ),
     };
-    format!(
+    let text = format!(
         r#"//! The connection to the database (`TypeOrmModule.forRoot`).
 
 use pravel::prelude::*;
@@ -554,11 +556,12 @@ impl ModuleOptions for MainDb {{
 {description}
     async fn create((): ()) -> Result<OrmOptions> {{
 {url}
-        Ok(OrmOptions::new(url).migrations::<{name}>())
+        Ok(OrmOptions::new(url).migrations::<{name}>().entities(|list| list.register({entity})))
     }}
 }}
 "#
-    )
+    );
+    cargo::rustfmt(&text).unwrap_or(text)
 }
 
 /// `src/migrations/mod.rs` with the migration of the module `migration`.

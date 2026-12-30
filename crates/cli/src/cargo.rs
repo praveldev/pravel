@@ -159,3 +159,20 @@ impl Cargo {
 pub fn exit_code(code: Option<i32>) -> u8 {
     code.map_or(127, |code| u8::try_from(code & 0xff).unwrap_or(1))
 }
+
+/// Returns `source` as `rustfmt` writes it, or `None` when there is no `rustfmt` or it refuses the text.
+pub fn rustfmt(source: &str) -> Option<String> {
+    let program = std::env::var_os("RUSTFMT").unwrap_or_else(|| "rustfmt".into());
+    let mut child = Command::new(program)
+        .args(["--edition", "2024", "--emit", "stdout", "--quiet"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    // `rustfmt` reads all of it before it prints, so writing first cannot block.
+    child.stdin.take()?.write_all(source.as_bytes()).ok()?;
+    let output = child.wait_with_output().ok()?;
+    let text = String::from_utf8(output.stdout).ok()?;
+    (output.status.success() && !text.is_empty()).then_some(text)
+}
