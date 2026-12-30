@@ -22,6 +22,7 @@ pravel format && pravel check --json   # format, lint and tests in one result. N
 pravel add pravel-cache           # an extension, in the version of pravel
 pravel add serde --features derive
 pravel add app                    # a desktop window on Tauri (pravel-app)
+pravel update --skills            # after an upgrade: the skills in .claude/skills
 pravel build desktop              # its installers; needs cargo install tauri-cli
 ```
 

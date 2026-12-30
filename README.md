@@ -192,7 +192,7 @@ pravel start
 
 **Not in 0.1.0**, in this repository and with the next release: `pravel generate provider <name> <feature>`, `guard <name> <feature>` and `resource <name>` (a module, a controller and a service with one route), and a warning of `pravel lint` about feature folders that use each other. `pravel add app` below is not in 0.1.0 either.
 
-`pravel start --watch` restarts the application when a source file changes, `pravel test` runs the tests, `pravel lint` and `pravel format` check the code, `pravel check` does all three checks at once and `pravel info` lists modules, classes and routes (neither is in 0.1.0), and `pravel add` and `pravel remove` change the dependencies. `pravel add app` puts the application into a desktop window (`pravel-app`), and `pravel build desktop` makes its installers. `pravel <command> --help` lists every option. `pravel new` hides `Cargo.toml`, `Cargo.lock` and `target` in VS Code: `.vscode/settings.json` shows them again.
+`pravel start --watch` restarts the application when a source file changes, `pravel test` runs the tests, `pravel lint` and `pravel format` check the code, `pravel check` does all three checks at once and `pravel info` lists modules, classes and routes (neither is in 0.1.0), and `pravel add` and `pravel remove` change the dependencies. `pravel update --skills` replaces the skills for AI assistants after an upgrade (not in 0.1.0). `pravel add app` puts the application into a desktop window (`pravel-app`), and `pravel build desktop` makes its installers. `pravel <command> --help` lists every option. `pravel new` hides `Cargo.toml`, `Cargo.lock` and `target` in VS Code: `.vscode/settings.json` shows them again.
 
 To use it in a project that you made by hand, add it to `Cargo.toml`:
 
@@ -399,7 +399,7 @@ pravel start cats-app
 
 [skills/pravel](skills/pravel/SKILL.md) is an agent skill: one file with what an assistant needs to write an application with pravel. Its Rust blocks run as tests, so it stays true. Claude Code finds it by itself in a checkout of this repository.
 
-`pravel new` puts it into your application, in `.claude/skills/pravel`, with an `AGENTS.md` that has the commands and the rules, and a `CLAUDE.md` that names that file. `pravel add pravel-orm` brings the skill of the extension, in its version. All of them are yours to change, and no command overwrites them. (Not in 0.1.0.) In a project without them, copy the folder:
+`pravel new` puts it into your application, in `.claude/skills/pravel`, with an `AGENTS.md` that has the commands and the rules, and a `CLAUDE.md` that names that file. `pravel add pravel-orm` brings the skill of the extension, in its version. All of them are yours to change: `pravel add` overwrites none, and after an upgrade `pravel update --skills` replaces only those that you did not change. (Not in 0.1.0.) In a project without them, copy the folder:
 
 ```bash
 git clone --depth 1 https://github.com/praveldev/pravel /tmp/pravel

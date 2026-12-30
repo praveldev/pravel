@@ -273,6 +273,7 @@ fn new_creates_the_application() {
         .map(|(name, _)| name)
         .collect();
     let expected = [
+        ".claude/skills/.pravel.json",
         ".claude/skills/pravel/SKILL.md",
         ".gitignore",
         ".vscode/settings.json",

@@ -37,6 +37,7 @@ Usage:
   pravel add <package>...               add dependencies (cargo add)
   pravel add app                        put the application into a desktop window (pravel-app)
   pravel remove <package>...            remove dependencies (cargo remove)
+  pravel update --skills [name]...      the skills for AI assistants, for the versions in use
   pravel <command> --help               options of a command
   pravel --help | --version
 ";

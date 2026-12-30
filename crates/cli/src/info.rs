@@ -20,6 +20,7 @@ use crate::{
     edit::{entries, entry_name},
     plan::shown,
     project::{Package, Project},
+    skills,
     sources::{self, Crate},
     task::{Task, is_pravel},
 };
@@ -152,7 +153,16 @@ fn read_project(task: &Task, cargo: &Cargo, cwd: &Path) -> Result<(Value, String
     let project = Project::parse(&cargo.metadata(cwd, false)?)?;
     let package = project.select(task.app.as_deref(), cwd, false)?;
     let info = Info::of(package)?;
-    Ok((info.json(package), info.text(package)))
+    let (mut value, mut text) = (info.json(package), info.text(package));
+    // Rule SK12: an assistant runs this first, so it learns here that its instructions are old.
+    let outdated = skills::stale(&project, package);
+    if !outdated.is_empty() {
+        text.push_str(&format!("\n{}\n", skills::notice(&outdated)));
+        if let Some(fields) = value.as_object_mut() {
+            fields.insert("skills_outdated".to_owned(), json!(outdated));
+        }
+    }
+    Ok((value, text))
 }
 
 impl Info {

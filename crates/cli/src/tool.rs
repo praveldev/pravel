@@ -10,7 +10,7 @@ use std::{
 };
 
 use crate::{
-    agents, app,
+    app,
     cargo::{Cargo, exit_code},
     check,
     commands::Failure,
@@ -18,7 +18,7 @@ use crate::{
     folder_loops, info,
     process::{GRACE, Running, describe},
     project::{Origin, Package, Project, TAURI_CONFIG},
-    signals,
+    signals, skills,
     task::{Parsed, Task, Verb, is_pravel},
     watch::{Looker, POLL, Watcher},
 };
@@ -48,6 +48,7 @@ pub fn command(
         Verb::Lint => lint(&task, &cargo, cwd, err),
         Verb::Check => check::run(&task, &cargo, cwd, out, err),
         Verb::Info => info::run(&task, &cargo, cwd, out),
+        Verb::Update => skills::update(&task, &cargo, cwd, out),
         Verb::Format => cargo.replace_by(&task.cargo_args(None, None), cwd),
         Verb::Add => match app::requested(&task) {
             Ok(true) => app::add(&task, &cargo, cwd, out),
@@ -224,10 +225,11 @@ fn add(
         writeln!(err, "pravel: {note}").ok();
     }
     // Cargo replaces this process at the end only when nothing is left to do after it.
-    let skills = agents::may_bring_a_skill(task);
+    let copy = skills::may_bring_a_skill(task);
+    let after = copy || skills::is_recorded(&project, package);
     let last = calls.args.len().saturating_sub(1);
     for (at, args) in calls.args.iter().enumerate() {
-        if at == last && !skills {
+        if at == last && !after {
             return cargo.replace_by(args, cwd);
         }
         match cargo.run(args, cwd)? {
@@ -235,8 +237,8 @@ fn add(
             code => return Ok(code),
         }
     }
-    if skills {
-        agents::add_skills(cargo, cwd, task.app.as_deref(), out);
+    if after {
+        skills::after_add(cargo, cwd, task.app.as_deref(), copy, out);
     }
     Ok(0)
 }

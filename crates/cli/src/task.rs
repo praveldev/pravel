@@ -21,6 +21,8 @@ pub enum Verb {
     Add,
     /// Removes dependencies (`npm uninstall <package>`).
     Remove,
+    /// Replaces the skills for AI assistants, which NestJS has no counterpart of.
+    Update,
 }
 
 impl Verb {
@@ -36,6 +38,7 @@ impl Verb {
             "info" => Self::Info,
             "add" => Self::Add,
             "remove" => Self::Remove,
+            "update" => Self::Update,
             _ => return None,
         })
     }
@@ -52,6 +55,7 @@ impl Verb {
             Self::Info => "info",
             Self::Add => "add",
             Self::Remove => "remove",
+            Self::Update => "update",
         }
     }
 
@@ -82,6 +86,7 @@ impl Verb {
             Self::Info => INFO_HELP,
             Self::Add => ADD_HELP,
             Self::Remove => REMOVE_HELP,
+            Self::Update => UPDATE_HELP,
         }
     }
 }
@@ -220,6 +225,23 @@ Options:
   -h, --help             print this help
 ";
 
+/// The help of `update`.
+const UPDATE_HELP: &str = "\
+Usage: pravel update --skills [name]... [options]
+
+Replaces the skills for AI assistants in .claude/skills by those of the versions that the application uses. A skill that
+you changed is kept. Versions in Cargo.toml do not change. It uses no network.
+
+Options:
+      --force            with names: replace a changed skill too, and keep yours as SKILL.md.old
+  -p, --package <name>   the package, when the folder is in none
+      --json             print the result as JSON on one line, for a program such as an AI assistant
+  -h, --help             print this help
+";
+
+/// What `update` without `--skills` says (rule SK9).
+const ONLY_SKILLS: &str = "only the skills for AI assistants can be updated: `pravel update --skills`. For a new version of pravel, change it in Cargo.toml for every crate of pravel, and read the changelog";
+
 /// The options of `add` that go to Cargo as they are, with whether they take a value.
 const ADD_PASSED_ON: [(&str, bool); 8] = [
     ("--no-default-features", false),
@@ -233,7 +255,9 @@ const ADD_PASSED_ON: [(&str, bool); 8] = [
 ];
 
 /// The options that take no value, which `--option=value` would give one.
-const TAKES_NO_VALUE: [&str; 12] = [
+const TAKES_NO_VALUE: [&str; 14] = [
+    "--skills",
+    "--force",
     "--json",
     "--help",
     "--watch",
@@ -288,11 +312,15 @@ pub struct Task {
     pub features: Vec<String>,
     /// Whether `format` only checks, or `add` and `remove` act on the dev-dependencies.
     pub flag: bool,
-    /// Whether `check` and `info` print JSON.
+    /// Whether `check`, `info` and `update` print JSON.
     pub json: bool,
+    /// Whether `update` was asked for the skills, the only thing it updates.
+    pub skills: bool,
+    /// Whether `update` replaces a changed skill too.
+    pub force: bool,
     /// What follows `--`.
     pub rest: Vec<String>,
-    /// The dependencies `add` and `remove` act on.
+    /// The dependencies `add` and `remove` act on, or the skills `update` is limited to.
     pub dependencies: Vec<String>,
     /// The options of `add` that go to Cargo as they are.
     pub passed_on: Vec<String>,
@@ -320,6 +348,8 @@ impl Task {
             features: Vec::new(),
             flag: false,
             json: false,
+            skills: false,
+            force: false,
             rest: Vec::new(),
             dependencies: Vec::new(),
             passed_on: Vec::new(),
@@ -352,9 +382,13 @@ impl Task {
                         .extend(list.split(',').filter(|f| !f.is_empty()).map(str::to_owned));
                 }
                 "--check" if verb == Verb::Format => task.flag = true,
-                "--json" if matches!(verb, Verb::Check | Verb::Info) => task.json = true,
+                "--json" if matches!(verb, Verb::Check | Verb::Info | Verb::Update) => {
+                    task.json = true
+                }
+                "--skills" if verb == Verb::Update => task.skills = true,
+                "--force" if verb == Verb::Update => task.force = true,
                 "--dev" | "-D" if verb.takes_dependencies() => task.flag = true,
-                "--package" | "-p" if verb.takes_dependencies() => {
+                "--package" | "-p" if verb.takes_dependencies() || verb == Verb::Update => {
                     task.app = Some(value(inline, &mut args, name)?)
                 }
                 _ if verb == Verb::Add
@@ -378,12 +412,23 @@ impl Task {
                 _ if task.second.is_none() && task.target().is_some() => {
                     task.second = Some(argument.to_owned())
                 }
-                _ if verb.takes_dependencies() => task.dependencies.push(argument.to_owned()),
+                _ if verb.takes_dependencies() || verb == Verb::Update => {
+                    task.dependencies.push(argument.to_owned())
+                }
                 _ => return Err(format!("unexpected argument `{argument}`")),
             }
         }
         if verb.takes_dependencies() && task.dependencies.is_empty() {
             return Err(format!("`{}` needs the name of a package", verb.name()));
+        }
+        if verb == Verb::Update && !task.skills {
+            return Err(ONLY_SKILLS.to_owned());
+        }
+        if task.force && task.dependencies.is_empty() {
+            return Err(
+                "`--force` needs the names of the skills: pravel update --skills <name> --force"
+                    .to_owned(),
+            );
         }
         Ok(Parsed::Task(Box::new(task)))
     }
@@ -438,8 +483,8 @@ impl Task {
             Verb::Format => words(&["fmt", "--all"])
                 .chain(self.flag.then(|| "--check".to_owned()))
                 .collect(),
-            // `check` writes its calls itself, and `info` makes none.
-            Verb::Check | Verb::Info => Vec::new(),
+            // `check` writes its calls itself, and `info` and `update` make none.
+            Verb::Check | Verb::Info | Verb::Update => Vec::new(),
             Verb::Add => words(&["add"]).chain(named).collect(),
             Verb::Remove => words(&["remove"]).chain(named).collect(),
         };
@@ -458,7 +503,7 @@ impl Task {
                 }
                 args.extend(self.passed_on.iter().cloned());
             }
-            Verb::Lint | Verb::Format | Verb::Check | Verb::Info => {}
+            Verb::Lint | Verb::Format | Verb::Check | Verb::Info | Verb::Update => {}
         }
         if matches!(self.verb, Verb::Start | Verb::Test) && !self.rest.is_empty() {
             args.push("--".to_owned());

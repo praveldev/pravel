@@ -54,7 +54,38 @@ impl Cargo {
         if !graph {
             args.push("--no-deps".to_owned());
         }
-        let mut command = self.command(&args, dir);
+        self.read_metadata(&args, dir)
+    }
+
+    /// Runs `cargo metadata` with the graph and `--offline`. Fails when a dependency is not on this machine. Crates of
+    /// other platforms are never downloaded by a build, so when the full graph fails it asks for this platform only
+    /// (`--filter-platform`).
+    pub fn metadata_offline(&self, dir: &Path) -> Result<String, String> {
+        let words = ["metadata", "--format-version", "1", "--offline"];
+        let mut args: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
+        let error = match self.read_metadata(&args, dir) {
+            Ok(json) => return Ok(json),
+            Err(error) => error,
+        };
+        let Some(host) = self.host(dir) else {
+            return Err(error);
+        };
+        args.extend(["--filter-platform".to_owned(), host]);
+        self.read_metadata(&args, dir)
+    }
+
+    /// Returns the platform that Cargo builds for, from the `host:` line of `cargo -vV`.
+    fn host(&self, dir: &Path) -> Option<String> {
+        let mut command = self.command(&["-vV".to_owned()], dir);
+        let output = command.stdin(Stdio::null()).output().ok()?;
+        let text = String::from_utf8(output.stdout).ok()?;
+        let host = text.lines().find_map(|line| line.strip_prefix("host: "))?;
+        Some(host.trim().to_owned())
+    }
+
+    /// Runs a call of `cargo metadata` and returns what it printed.
+    fn read_metadata(&self, args: &[String], dir: &Path) -> Result<String, String> {
+        let mut command = self.command(args, dir);
         let output = command
             .stdin(Stdio::null())
             .output()

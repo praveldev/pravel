@@ -31,6 +31,8 @@ Two limits of the server, both off unless set.
 - `pravel new` also writes `AGENTS.md`, a `CLAUDE.md` that names it, and the skill of pravel in `.claude/skills/pravel/SKILL.md`.
 - `pravel add` copies the skill of an extension of pravel, in the version that the application uses, to `.claude/skills/<package>/SKILL.md`. It overwrites none, and does nothing in an application without the skill of pravel.
 
+- `pravel update --skills [name..]` replaces the skills by those of the versions that the application uses, after an upgrade. A skill that you changed is kept; `--force` with its name keeps your text as `SKILL.md.old`. `pravel new` and `pravel add` record what they write in `.claude/skills/.pravel.json`, which you commit with the skills, and `pravel info` and `pravel add` say when a skill is older than its crate. In a project made before that file, run the command once: a skill that differs from the new text is kept, since pravel cannot know whether you changed it. With such a record, and when it adds an extension, `pravel add` now waits for Cargo as a child process on Unix; before, Cargo took its place.
+
 - `pravel check` runs the format check, `pravel lint` and the tests of the workspace in one run and changes nothing. `--json` prints the result on one line: each problem with its file, line, message and suggested change.
 
 - `pravel info` tells what an application is made of: modules with their lists, classes with their dependencies and enhancers, and routes with their whole path. It reads the sources and builds nothing. `--json` prints it on one line.

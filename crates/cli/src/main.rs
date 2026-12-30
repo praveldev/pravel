@@ -1,6 +1,8 @@
 //! `pravel`: the command line tool of pravel. It creates an application, generates modules, controllers, services,
-//! providers, guards and resources, and starts, builds and tests a project through Cargo. It opens no connection and
-//! never overwrites a file (see the design notes).
+//! providers, guards and resources, and starts, builds and tests a project through Cargo. It opens no connection of
+//! its own. A new file never takes the place of one that exists. What it changes in a file of yours is a line it says it
+//! adds, and `update --skills` replaces a skill only while it is as pravel wrote it, or with `--force`, which keeps a
+//! copy (see the design notes).
 
 mod agents;
 mod app;
@@ -19,6 +21,7 @@ mod plan;
 mod process;
 mod project;
 mod signals;
+mod skills;
 mod sources;
 mod task;
 mod templates;
