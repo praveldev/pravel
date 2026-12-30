@@ -397,14 +397,16 @@ pravel start cats-app
 
 ## For AI assistants
 
-[skills/pravel](skills/pravel/SKILL.md) is an agent skill: one file with what an assistant needs to write an application with pravel. Its Rust blocks run as tests, so it stays true. Claude Code finds it by itself in a checkout of this repository. For your own project, copy the folder:
+[skills/pravel](skills/pravel/SKILL.md) is an agent skill: one file with what an assistant needs to write an application with pravel. Its Rust blocks run as tests, so it stays true. Claude Code finds it by itself in a checkout of this repository.
+
+`pravel new` puts it into your application, in `.claude/skills/pravel`, with an `AGENTS.md` that has the commands and the rules, and a `CLAUDE.md` that names that file. `pravel add pravel-orm` brings the skill of the extension, in its version. All of them are yours to change, and no command overwrites them. (Not in 0.1.0.) In a project without them, copy the folder:
 
 ```bash
 git clone --depth 1 https://github.com/praveldev/pravel /tmp/pravel
 mkdir -p .claude/skills && cp -R /tmp/pravel/skills/pravel .claude/skills/
 ```
 
-Every extension has a skill of its own, in the same place of its repository. [AGENTS.md](AGENTS.md) is for assistants that work on this repository.
+Every extension has its skill in the same place of its repository. [AGENTS.md](AGENTS.md) is for assistants that work on this repository.
 
 ## Contributing
 

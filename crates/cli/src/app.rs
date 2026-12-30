@@ -9,7 +9,7 @@ use std::{
 };
 
 use crate::{
-    app_templates as files,
+    agents, app_templates as files,
     cargo::Cargo,
     commands::{Step, plan_dependent_edit, plan_edit, refuse_clash},
     edit,
@@ -429,6 +429,7 @@ pub fn add(task: &Task, cargo: &Cargo, cwd: &Path, out: &mut dyn Write) -> Resul
     for note in plan.notes() {
         writeln!(out, "{note}").ok();
     }
+    agents::add_skills(cargo, cwd, task.app.as_deref(), out);
     writeln!(out, "\nNext steps:").ok();
     let configured = plan
         .creates()

@@ -273,8 +273,11 @@ fn new_creates_the_application() {
         .map(|(name, _)| name)
         .collect();
     let expected = [
+        ".claude/skills/pravel/SKILL.md",
         ".gitignore",
         ".vscode/settings.json",
+        "AGENTS.md",
+        "CLAUDE.md",
         "Cargo.toml",
         "src/app_controller.rs",
         "src/app_module.rs",
@@ -304,6 +307,13 @@ fn new_creates_the_application() {
             .contains("use cat_toys::app_module::AppModule;")
     );
     assert_eq!(sandbox.read("cat-toys/.gitignore"), "/target\n");
+    // AS1: Claude Code reads `CLAUDE.md`, other assistants `AGENTS.md`, and both lead to the skill.
+    assert_eq!(sandbox.read("cat-toys/CLAUDE.md"), "@AGENTS.md\n");
+    let agents = sandbox.read("cat-toys/AGENTS.md");
+    assert!(
+        agents.contains("(.claude/skills/pravel/SKILL.md)"),
+        "{agents}"
+    );
     // One `impl` block with its constructor; no `struct` and no `&self` where the macro adds it.
     let controller = sandbox.read("cat-toys/src/app_controller.rs");
     assert!(

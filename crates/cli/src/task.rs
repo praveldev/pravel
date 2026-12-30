@@ -157,7 +157,8 @@ Usage: pravel add <package>... [options]
 Adds dependencies to the package of the current folder (cargo add). `pravel add app` puts the application into a
 desktop window: it adds pravel-app and writes the files of the window, and overwrites none. A package can have a version (serde@1). The
 packages of pravel (pravel-websockets, ...) come from where the `pravel` dependency of the project comes from: their
-repositories on GitHub, a folder next to it, or the same version.
+repositories on GitHub, a folder next to it, or the same version. In an application of `pravel new`, the skill of an
+extension for AI assistants is copied to .claude/skills.
 
 Options:
   -F, --features <list>  features to enable, separated by commas

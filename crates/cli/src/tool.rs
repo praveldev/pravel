@@ -10,7 +10,7 @@ use std::{
 };
 
 use crate::{
-    app,
+    agents, app,
     cargo::{Cargo, exit_code},
     commands::Failure,
     empty_class::{self, Finding},
@@ -48,7 +48,7 @@ pub fn command(
         Verb::Format => cargo.replace_by(&task.cargo_args(None, None), cwd),
         Verb::Add => match app::requested(&task) {
             Ok(true) => app::add(&task, &cargo, cwd, out),
-            Ok(false) => add(&task, &cargo, cwd, err),
+            Ok(false) => add(&task, &cargo, cwd, out, err),
             Err(message) => Err(message),
         },
         _ => with_project(&task, &cargo, cwd, out, err),
@@ -195,8 +195,15 @@ impl Told {
 }
 
 /// Runs `cargo add`, once for what comes from the registry or an explicit source, and once for each package of pravel
-/// that comes from a folder (rule CA2). Everything is checked before the first call.
-fn add(task: &Task, cargo: &Cargo, cwd: &Path, err: &mut dyn Write) -> Result<u8, String> {
+/// that comes from a folder (rule CA2). Everything is checked before the first call. The skill of an extension of pravel
+/// is copied into the application afterwards (rule AS2).
+fn add(
+    task: &Task,
+    cargo: &Cargo,
+    cwd: &Path,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<u8, String> {
     let mut project = Project::parse(&cargo.metadata(cwd, false)?)?;
     let mut package = project.select(task.app.as_deref(), cwd, false)?;
     // The version of `pravel` is known only with the dependency graph; a folder is known without it.
@@ -213,15 +220,20 @@ fn add(task: &Task, cargo: &Cargo, cwd: &Path, err: &mut dyn Write) -> Result<u8
     for note in &calls.notes {
         writeln!(err, "pravel: {note}").ok();
     }
+    // Cargo replaces this process at the end only when nothing is left to do after it.
+    let skills = agents::may_bring_a_skill(task);
     let last = calls.args.len().saturating_sub(1);
     for (at, args) in calls.args.iter().enumerate() {
-        if at == last {
+        if at == last && !skills {
             return cargo.replace_by(args, cwd);
         }
         match cargo.run(args, cwd)? {
             0 => {}
             code => return Ok(code),
         }
+    }
+    if skills {
+        agents::add_skills(cargo, cwd, task.app.as_deref(), out);
     }
     Ok(0)
 }

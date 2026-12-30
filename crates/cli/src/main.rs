@@ -2,6 +2,7 @@
 //! providers, guards and resources, and starts, builds and tests a project through Cargo. It opens no connection and
 //! never overwrites a file (see the design notes).
 
+mod agents;
 mod app;
 mod app_templates;
 mod blocks;

@@ -7,7 +7,7 @@ use std::{
 };
 
 use crate::{
-    edit,
+    agents, edit,
     names::Name,
     plan::{Plan, shown},
     task::Verb,
@@ -329,6 +329,7 @@ fn new_application(
     plan.create("src/app_controller.rs", templates::app_controller_rs());
     plan.create("src/app_service.rs", templates::app_service_rs());
     plan.create("tests/app.rs", templates::app_test_rs(&krate));
+    agents::create(&mut plan);
     plan.apply(&target)?;
     for (path, _) in plan.creates() {
         writeln!(out, "created  {package}/{}", shown(path)).ok();

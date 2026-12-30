@@ -222,7 +222,7 @@ Fix the first error and build again: one mistake is often reported twice. The li
 
 ## Extensions
 
-Each is `pravel add pravel-<name>`, and has its own skill in `skills/pravel-<name>/SKILL.md` of `https://github.com/praveldev/<name>`. Read it before you use the crate.
+Each is `pravel add pravel-<name>`, and has its own skill. Read it before you use the crate: `pravel add` copies it to `.claude/skills/pravel-<name>/SKILL.md` (not in 0.1.0), and it is in `skills/pravel-<name>/SKILL.md` of `https://github.com/praveldev/<name>`.
 
 | Need | Name |
 |---|---|

@@ -24,6 +24,11 @@ Two limits of the server, both off unless set.
 - These three refuse, and change nothing, when they cannot do the whole job: for example a provider named like its feature, a `mod` line that would keep the new file from being compiled, or a resource whose folder exists.
 - `pravel generate` now refuses, for `module`, `controller` and `service` too, when the list of the `#[module]` has another entry with the name of the new class, such as `crate::shared::CatsService` or a generic one. Before, it added only the `use` and reported success. Choose another name, or remove that entry.
 
+`pravel-cli` prepares an application for AI assistants.
+
+- `pravel new` also writes `AGENTS.md`, a `CLAUDE.md` that names it, and the skill of pravel in `.claude/skills/pravel/SKILL.md`.
+- `pravel add` copies the skill of an extension of pravel, in the version that the application uses, to `.claude/skills/<package>/SKILL.md`. It overwrites none, and does nothing in an application without the skill of pravel.
+
 `pravel-cli` works on Windows.
 
 - `pravel start --watch` restarts the application after a change. Before, the build could not replace the running program and failed with `Access is denied`. It now runs `cargo check` while the application still runs, stops it, and then builds.
