@@ -35,13 +35,21 @@ pub struct Finding {
 }
 
 impl Finding {
+    /// Returns what is wrong and what to do.
+    pub fn message(&self) -> String {
+        format!(
+            "nothing names the class `{}`, which this block declares. Check the name and the `use` of the class, or list it in a module",
+            self.class
+        )
+    }
+
     /// Returns the report of the finding as `level` (`warning` or `error`): the text, then the place as rustc writes it,
     /// with the file relative to `root` when it lies below it.
     pub fn report(&self, root: &Path, level: &str) -> String {
         let file = self.file.strip_prefix(root).unwrap_or(&self.file);
         format!(
-            "{level}: nothing names the class `{}`, which this block declares. Check the name and the `use` of the class, or list it in a module\n  --> {}:{}:{}\n",
-            self.class,
+            "{level}: {}\n  --> {}:{}:{}\n",
+            self.message(),
             file.display(),
             self.line,
             self.column

@@ -13,6 +13,8 @@ pub enum Verb {
     Lint,
     /// Runs rustfmt on the workspace.
     Format,
+    /// Checks format, lints and tests, and changes nothing.
+    Check,
     /// Adds dependencies (`npm install <package>`).
     Add,
     /// Removes dependencies (`npm uninstall <package>`).
@@ -28,6 +30,7 @@ impl Verb {
             "test" => Self::Test,
             "lint" => Self::Lint,
             "format" => Self::Format,
+            "check" => Self::Check,
             "add" => Self::Add,
             "remove" => Self::Remove,
             _ => return None,
@@ -42,6 +45,7 @@ impl Verb {
             Self::Test => "test",
             Self::Lint => "lint",
             Self::Format => "format",
+            Self::Check => "check",
             Self::Add => "add",
             Self::Remove => "remove",
         }
@@ -70,6 +74,7 @@ impl Verb {
             Self::Test => TEST_HELP,
             Self::Lint => LINT_HELP,
             Self::Format => FORMAT_HELP,
+            Self::Check => CHECK_HELP,
             Self::Add => ADD_HELP,
             Self::Remove => REMOVE_HELP,
         }
@@ -150,6 +155,19 @@ Options:
   -h, --help             print this help
 ";
 
+/// The help of `check`.
+const CHECK_HELP: &str = "\
+Usage: pravel check [--json]
+
+Checks the whole workspace in one run and changes nothing: the format (cargo fmt --check), what `pravel lint` checks, and
+the tests (cargo test --workspace). The tests are skipped when the code does not compile. The exit code is 0 when all of
+it passed. The problems are printed at the end; until then the command tells which step runs.
+
+Options:
+      --json             print the result as JSON on one line, for a program such as an AI assistant
+  -h, --help             print this help
+";
+
 /// The help of `add`.
 const ADD_HELP: &str = "\
 Usage: pravel add <package>... [options]
@@ -195,7 +213,8 @@ const ADD_PASSED_ON: [(&str, bool); 8] = [
 ];
 
 /// The options that take no value, which `--option=value` would give one.
-const TAKES_NO_VALUE: [&str; 11] = [
+const TAKES_NO_VALUE: [&str; 12] = [
+    "--json",
     "--help",
     "--watch",
     "--release",
@@ -249,6 +268,8 @@ pub struct Task {
     pub features: Vec<String>,
     /// Whether `format` only checks, or `add` and `remove` act on the dev-dependencies.
     pub flag: bool,
+    /// Whether `check` prints JSON.
+    pub json: bool,
     /// What follows `--`.
     pub rest: Vec<String>,
     /// The dependencies `add` and `remove` act on.
@@ -278,6 +299,7 @@ impl Task {
             bin: None,
             features: Vec::new(),
             flag: false,
+            json: false,
             rest: Vec::new(),
             dependencies: Vec::new(),
             passed_on: Vec::new(),
@@ -310,6 +332,7 @@ impl Task {
                         .extend(list.split(',').filter(|f| !f.is_empty()).map(str::to_owned));
                 }
                 "--check" if verb == Verb::Format => task.flag = true,
+                "--json" if verb == Verb::Check => task.json = true,
                 "--dev" | "-D" if verb.takes_dependencies() => task.flag = true,
                 "--package" | "-p" if verb.takes_dependencies() => {
                     task.app = Some(value(inline, &mut args, name)?)
@@ -395,6 +418,8 @@ impl Task {
             Verb::Format => words(&["fmt", "--all"])
                 .chain(self.flag.then(|| "--check".to_owned()))
                 .collect(),
+            // It makes several calls, which `check` writes itself.
+            Verb::Check => Vec::new(),
             Verb::Add => words(&["add"]).chain(named).collect(),
             Verb::Remove => words(&["remove"]).chain(named).collect(),
         };
@@ -413,7 +438,7 @@ impl Task {
                 }
                 args.extend(self.passed_on.iter().cloned());
             }
-            Verb::Lint | Verb::Format => {}
+            Verb::Lint | Verb::Format | Verb::Check => {}
         }
         if matches!(self.verb, Verb::Start | Verb::Test) && !self.rest.is_empty() {
             args.push("--".to_owned());

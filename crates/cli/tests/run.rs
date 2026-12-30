@@ -555,7 +555,9 @@ fn ca2_e_add_and_remove_reach_cargo() {
 #[test]
 fn cr4_e_every_command_has_a_help() {
     let fixture = Fixture::new("help");
-    for command in ["start", "build", "test", "lint", "format", "add", "remove"] {
+    for command in [
+        "start", "build", "test", "lint", "format", "check", "add", "remove",
+    ] {
         let output = fixture
             .pravel(&[command, "--help"])
             .env("CARGO", "/nowhere")

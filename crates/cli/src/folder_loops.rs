@@ -39,8 +39,15 @@ struct Step {
 }
 
 impl Loop {
-    /// Returns the warning, with the files relative to `root` when they lie below it.
-    pub fn report(&self, root: &Path) -> String {
+    /// Returns the places where one folder of the loop uses the next: the file, the line and the column.
+    pub fn places(&self) -> impl Iterator<Item = (&Path, usize, usize)> {
+        self.steps
+            .iter()
+            .map(|step| (step.file.as_path(), step.line, step.column))
+    }
+
+    /// Returns what is wrong and what to do.
+    pub fn message(&self) -> String {
         let names: Vec<&str> = self.steps.iter().map(|step| step.folder.as_str()).collect();
         let listed: Vec<String> = names.iter().map(|name| format!("\"{name}\"")).collect();
         let listed = listed.join(", ");
@@ -53,9 +60,14 @@ impl Loop {
             Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
             None => String::new(),
         };
-        let mut text = format!(
-            "warning: the folders {folders} {how}. Move what {what} into a folder of its own, or allow it with `allowed-loops = [[{listed}]]` in `[package.metadata.pravel]`\n"
-        );
+        format!(
+            "the folders {folders} {how}. Move what {what} into a folder of its own, or allow it with `allowed-loops = [[{listed}]]` in `[package.metadata.pravel]`"
+        )
+    }
+
+    /// Returns the warning, with the files relative to `root` when they lie below it.
+    pub fn report(&self, root: &Path) -> String {
+        let mut text = format!("warning: {}\n", self.message());
         for step in &self.steps {
             let file = step.file.strip_prefix(root).unwrap_or(&step.file);
             // Writing into a `String` does not fail.

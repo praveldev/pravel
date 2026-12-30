@@ -17,7 +17,7 @@ pravel generate resource dogs     # g res; module, controller, service, one rout
 pravel generate provider cats-repository cats   # g pr; injectable listed in CatsModule. Not in 0.1.0
 pravel generate guard roles cats  # g gu; cats/guards/, lets everybody in, add #[use_guards]. Not in 0.1.0
 pravel start --watch              # port 3000
-pravel test && pravel lint && pravel format
+pravel format && pravel check --json   # format, lint and tests in one result. Not in 0.1.0: pravel lint && pravel test
 pravel add pravel-cache           # an extension, in the version of pravel
 pravel add serde --features derive
 pravel add app                    # a desktop window on Tauri (pravel-app)
@@ -205,6 +205,8 @@ Order of a request: middleware, guards, interceptors, pipes, handler, intercepto
 | ``no method named `x` found`` on a service | The method never uses `self`: write `&self` |
 | ``cannot tell which of `a` and `b` is the body`` | Add `#[body]` or `#[query]` to one of them |
 | ``route .. is declared twice`` when it starts | One path in two controllers, or one controller in two modules |
+
+`pravel check --json` prints one line: `ok`, the state of `format`, `lint` and `test`, and `problems`, each with `step`, `level`, `message`, and where known `file`, `line`, `code`, `test` and `details`, which hold the fix. `test` is `skipped` until the code compiles.
 
 Fix the first error and build again: one mistake is often reported twice. The line after `note: add` says what to write.
 

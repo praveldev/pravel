@@ -12,6 +12,7 @@ use std::{
 use crate::{
     agents, app,
     cargo::{Cargo, exit_code},
+    check,
     commands::Failure,
     empty_class::{self, Finding},
     folder_loops,
@@ -45,6 +46,7 @@ pub fn command(
     let cargo = Cargo::from_env();
     let result = match verb {
         Verb::Lint => lint(&task, &cargo, cwd, err),
+        Verb::Check => check::run(&task, &cargo, cwd, out, err),
         Verb::Format => cargo.replace_by(&task.cargo_args(None, None), cwd),
         Verb::Add => match app::requested(&task) {
             Ok(true) => app::add(&task, &cargo, cwd, out),

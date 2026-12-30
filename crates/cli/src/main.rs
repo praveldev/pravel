@@ -7,6 +7,7 @@ mod app;
 mod app_templates;
 mod blocks;
 mod cargo;
+mod check;
 mod commands;
 mod edit;
 mod empty_class;

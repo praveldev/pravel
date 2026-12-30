@@ -192,7 +192,7 @@ pravel start
 
 **Not in 0.1.0**, in this repository and with the next release: `pravel generate provider <name> <feature>`, `guard <name> <feature>` and `resource <name>` (a module, a controller and a service with one route), and a warning of `pravel lint` about feature folders that use each other. `pravel add app` below is not in 0.1.0 either.
 
-`pravel start --watch` restarts the application when a source file changes, `pravel test` runs the tests, `pravel lint` and `pravel format` check the code, and `pravel add` and `pravel remove` change the dependencies. `pravel add app` puts the application into a desktop window (`pravel-app`), and `pravel build desktop` makes its installers. `pravel <command> --help` lists every option. `pravel new` hides `Cargo.toml`, `Cargo.lock` and `target` in VS Code: `.vscode/settings.json` shows them again.
+`pravel start --watch` restarts the application when a source file changes, `pravel test` runs the tests, `pravel lint` and `pravel format` check the code, `pravel check` does all three checks at once (not in 0.1.0), and `pravel add` and `pravel remove` change the dependencies. `pravel add app` puts the application into a desktop window (`pravel-app`), and `pravel build desktop` makes its installers. `pravel <command> --help` lists every option. `pravel new` hides `Cargo.toml`, `Cargo.lock` and `target` in VS Code: `.vscode/settings.json` shows them again.
 
 To use it in a project that you made by hand, add it to `Cargo.toml`:
 

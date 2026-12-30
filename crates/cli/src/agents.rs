@@ -80,7 +80,7 @@ test, which piece to use for what, and the compiler messages with their fixes. B
 | Add a part of it | `pravel generate module\|controller\|service cats`, `pravel generate provider\|guard <name> cats` |
 | Add or remove a dependency | `pravel add <package>`, `pravel remove <package>` |
 | Run it | `pravel start`, with `--watch` to restart after a change |
-| Check a change | `pravel format`, `pravel lint`, `pravel test` |
+| Check a change | `pravel format`, then `pravel check --json`: format, lint and tests in one result |
 
 ## Rules
 
@@ -90,7 +90,7 @@ test, which piece to use for what, and the compiler messages with their fixes. B
 - A feature uses another one through its module: `exports` there, `imports` here. A missing provider is a compile error
   that names the type. Fix the first error and build again.
 - `src/main.rs` keeps `#[pravel::main]`; `#[tokio::main]` does not start an application.
-- Every feature has a test in `tests/`. A change is done when `pravel format`, `pravel lint` and `pravel test` pass.
+- Every feature has a test in `tests/`. A change is done when `pravel check --json` prints `"ok":true`.
 "#
     )
 }

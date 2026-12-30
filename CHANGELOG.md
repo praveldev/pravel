@@ -29,6 +29,8 @@ Two limits of the server, both off unless set.
 - `pravel new` also writes `AGENTS.md`, a `CLAUDE.md` that names it, and the skill of pravel in `.claude/skills/pravel/SKILL.md`.
 - `pravel add` copies the skill of an extension of pravel, in the version that the application uses, to `.claude/skills/<package>/SKILL.md`. It overwrites none, and does nothing in an application without the skill of pravel.
 
+- `pravel check` runs the format check, `pravel lint` and the tests of the workspace in one run and changes nothing. `--json` prints the result on one line: each problem with its file, line, message and suggested change.
+
 `pravel-cli` works on Windows.
 
 - `pravel start --watch` restarts the application after a change. Before, the build could not replace the running program and failed with `Access is denied`. It now runs `cargo check` while the application still runs, stops it, and then builds.
