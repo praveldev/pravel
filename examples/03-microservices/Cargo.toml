@@ -13,7 +13,7 @@ workspace = true
 
 [dependencies]
 pravel = { workspace = true, features = ["microservices"] }
-serde.workspace = true
+pravel-validation.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 tracing.workspace = true

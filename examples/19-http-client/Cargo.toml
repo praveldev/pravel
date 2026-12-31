@@ -15,8 +15,8 @@ workspace = true
 pravel.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
-serde.workspace = true
 pravel-http-client.workspace = true
+pravel-validation.workspace = true
 
 [dev-dependencies]
 bytes = "1"

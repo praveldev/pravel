@@ -1,11 +1,10 @@
 //! Body of `POST /orders`.
 
-use pravel_openapi::JsonSchema;
-use pravel_validation::Validate;
-use serde::Deserialize;
+use pravel_validation::dto;
 
 /// A new order.
-#[derive(Debug, Deserialize, Validate, JsonSchema)]
+#[dto]
+#[derive(Debug)]
 pub struct CreateOrderDto {
     /// Two capital letters, such as `VN`.
     #[matches("^[A-Z]{2}$", message = "country must be two capital letters")]
@@ -18,7 +17,8 @@ pub struct CreateOrderDto {
 }
 
 /// One product of a new order.
-#[derive(Debug, Deserialize, Validate, JsonSchema)]
+#[dto]
+#[derive(Debug)]
 pub struct OrderItemDto {
     /// Id of the product.
     pub product_id: i64,

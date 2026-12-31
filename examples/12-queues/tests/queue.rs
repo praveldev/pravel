@@ -44,3 +44,22 @@ async fn a_job_is_processed() {
     shutdown.shutdown();
     server.await.unwrap().unwrap();
 }
+
+/// A job without a file name is refused, so nothing is added to the queue.
+#[tokio::test]
+async fn an_empty_file_name_is_refused() {
+    let module = Test::create_testing_module::<AppModule>()
+        .compile()
+        .await
+        .unwrap();
+    let mut app = module.create_application();
+    app.init().await.unwrap();
+    let refused = request(&app)
+        .post("/audio/transcode")
+        .json(json!({ "file": "" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(refused.status, StatusCode::BAD_REQUEST);
+    app.close().await.unwrap();
+}

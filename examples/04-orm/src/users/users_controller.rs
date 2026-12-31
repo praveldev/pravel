@@ -5,7 +5,7 @@ use pravel::prelude::*;
 use super::{
     UsersService,
     dto::{CreateUserDto, UpdateUserDto},
-    user_entity::Model,
+    user_entity::User,
 };
 
 /// Serves `/users`.
@@ -15,25 +15,25 @@ impl UsersController {
 
     /// Creates a user.
     #[post]
-    pub async fn create(dto: CreateUserDto) -> Result<Model> {
+    pub async fn create(dto: CreateUserDto) -> Result<User> {
         self.users.create(dto).await
     }
 
     /// Lists the users.
     #[get]
-    pub async fn find_all() -> Result<Vec<Model>> {
+    pub async fn find_all() -> Result<Vec<User>> {
         self.users.find_all().await
     }
 
     /// Returns one user.
     #[get(":id")]
-    pub async fn find_one(id: i64) -> Result<Model> {
+    pub async fn find_one(id: i64) -> Result<User> {
         self.users.find_one(id).await
     }
 
     /// Changes a user.
     #[patch(":id")]
-    pub async fn update(id: i64, dto: UpdateUserDto) -> Result<Model> {
+    pub async fn update(id: i64, dto: UpdateUserDto) -> Result<User> {
         self.users.update(id, dto).await
     }
 

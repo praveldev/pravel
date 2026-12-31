@@ -23,6 +23,9 @@ async fn login_then_profile() {
     let wrong = json!({ "username": "john", "password": "no" });
     let refused = agent.post("/auth/login").json(wrong).send().await.unwrap();
     assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
+    let empty = json!({ "username": "john", "password": "" });
+    let invalid = agent.post("/auth/login").json(empty).send().await.unwrap();
+    assert_eq!(invalid.status, StatusCode::BAD_REQUEST);
 
     let right = json!({ "username": "john", "password": "changeme" });
     let login = agent.post("/auth/login").json(right).send().await.unwrap();

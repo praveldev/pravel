@@ -1,11 +1,14 @@
 //! Body of `POST /products`.
 
-use pravel_openapi::JsonSchema;
-use pravel_validation::Validate;
-use serde::Deserialize;
+use pravel_orm::prelude::*;
+use pravel_validation::dto;
+
+use crate::products::product;
 
 /// A new product. The rules are the ranges that the table allows.
-#[derive(Debug, Deserialize, Validate, JsonSchema)]
+#[dto]
+#[derive(Debug, DeriveIntoActiveModel)]
+#[sea_orm(active_model = "product::ActiveModel")]
 pub struct CreateProductDto {
     /// Unique name.
     #[validate_by(|name| is_name(name), "name must have 1 to 200 characters")]

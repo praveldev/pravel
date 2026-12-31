@@ -1,19 +1,29 @@
-//! Bodies of the users routes.
+//! Bodies of the users routes, with their rules.
 
-use serde::Deserialize;
+use pravel_orm::prelude::*;
+use pravel_validation::dto;
+
+use super::user_entity::user;
 
 /// Body of `POST /users`.
-#[derive(Deserialize)]
+#[dto]
+#[derive(DeriveIntoActiveModel)]
+#[sea_orm(active_model = "user::ActiveModel")]
 pub struct CreateUserDto {
-    /// Name.
+    /// Name, not empty.
+    #[is_not_empty]
     pub name: String,
-    /// Address.
+    /// An email address.
+    #[is_email]
     pub email: String,
 }
 
 /// Body of `PATCH /users/:id`.
-#[derive(Deserialize)]
+#[dto]
+#[derive(DeriveIntoActiveModel)]
+#[sea_orm(active_model = "user::ActiveModel")]
 pub struct UpdateUserDto {
-    /// New name.
+    /// New name, not empty.
+    #[is_not_empty]
     pub name: String,
 }

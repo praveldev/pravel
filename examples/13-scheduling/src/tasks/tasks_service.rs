@@ -4,10 +4,10 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use pravel::prelude::*;
 use pravel_schedule::{cron, interval, timeout};
-use serde::Serialize;
+use pravel_validation::dto;
 
 /// How many times each job ran.
-#[derive(Serialize)]
+#[dto(response)]
 pub struct Runs {
     /// Runs of the cron job.
     pub cron: u32,

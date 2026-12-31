@@ -1,22 +1,27 @@
-//! An account.
+//! What an account looks like from outside.
 
-use pravel_openapi::JsonSchema;
-use serde::{Deserialize, Serialize};
-use sqlx::{FromRow, Type};
+use pravel_orm::prelude::*;
+use pravel_validation::dto;
+
+use super::Account;
 
 /// What an account may do.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
+#[dto(request, response)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, EnumIter, DeriveActiveEnum)]
 #[serde(rename_all = "lowercase")]
-#[sqlx(type_name = "text", rename_all = "lowercase")]
+#[sea_orm(rs_type = "String", db_type = "Text")]
 pub enum Role {
     /// Places orders.
+    #[sea_orm(string_value = "customer")]
     Customer,
     /// Also adds products.
+    #[sea_orm(string_value = "admin")]
     Admin,
 }
 
 /// An account, as answers show it. It has no field for the password hash.
-#[derive(Debug, Clone, Serialize, JsonSchema, FromRow)]
+#[dto(response)]
+#[derive(Debug, Clone)]
 pub struct User {
     /// Primary key.
     pub id: i64,
@@ -26,13 +31,13 @@ pub struct User {
     pub role: Role,
 }
 
-/// What a login needs. Not `Serialize` and not `Debug`, so that the hash cannot leave by accident.
-#[derive(FromRow)]
-pub struct Credentials {
-    /// Id of the account.
-    pub id: i64,
-    /// Role of the account.
-    pub role: Role,
-    /// The Argon2id hash with its salt and parameters.
-    pub password_hash: String,
+impl From<Account> for User {
+    /// Leaves the password hash behind.
+    fn from(account: Account) -> Self {
+        Self {
+            id: account.id,
+            email: account.email,
+            role: account.role,
+        }
+    }
 }

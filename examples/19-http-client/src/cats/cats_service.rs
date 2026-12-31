@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use pravel::prelude::*;
 use pravel_http_client::{HttpModuleOptions, HttpService};
-use serde::{Deserialize, Serialize};
+use pravel_validation::dto;
 
 /// Names the service that is called.
 pub struct CatApi;
@@ -26,7 +26,7 @@ impl ModuleOptions for CatApi {
 }
 
 /// A cat of the other service.
-#[derive(Serialize, Deserialize)]
+#[dto(request, response)]
 pub struct Cat {
     /// Id.
     pub id: u32,

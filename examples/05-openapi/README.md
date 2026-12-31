@@ -1,6 +1,6 @@
 # OpenAPI
 
-A cats API with its OpenAPI 3.1 document (`pravel-openapi`). The `///` comments of handlers and fields become the descriptions.
+A cats API with its OpenAPI 3.1 document (`pravel-openapi`). The types are declared with `#[dto]` of `pravel-validation` with its feature `openapi`, so their rules are checked and are in the document too. The `///` comments of handlers and fields become the descriptions.
 
 NestJS sample: `11-swagger`.
 

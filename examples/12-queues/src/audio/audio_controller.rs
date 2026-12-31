@@ -4,14 +4,15 @@ use std::time::Duration;
 
 use pravel::prelude::*;
 use pravel_queue::{Backoff, JobOptions, Queue};
-use serde::Deserialize;
+use pravel_validation::dto;
 
 use super::{AudioProcessor, Transcode};
 
 /// Body of `POST /audio/transcode`.
-#[derive(Deserialize)]
+#[dto]
 pub struct TranscodeDto {
     /// The file to transcode.
+    #[is_not_empty]
     pub file: String,
 }
 

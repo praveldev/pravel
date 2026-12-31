@@ -1,6 +1,6 @@
 # HTTP client
 
-`pravel-http-client`: `CatsService` calls another service. So that nothing outside is needed, the application plays that service itself at `/upstream`; `CAT_API_URL` points elsewhere. The test uses a fake client and sends nothing.
+`pravel-http-client`: `CatsService` calls another service, and reads its answer into a `#[dto(request, response)]` of `pravel-validation`, which the route then returns. So that nothing outside is needed, the application plays that service itself at `/upstream`; `CAT_API_URL` points elsewhere. The test uses a fake client and sends nothing.
 
 NestJS sample: none in `sample`; it is the job of `@nestjs/axios`.
 

@@ -2,13 +2,13 @@
 
 use pravel::prelude::*;
 use pravel_auth::{JwtService, PasswordService};
-use serde::Serialize;
+use pravel_validation::dto;
 
 use super::{Claims, Jwt};
 use crate::users::UsersService;
 
 /// The answer to a login.
-#[derive(Serialize)]
+#[dto(response)]
 pub struct AccessToken {
     /// The token, for the header `Authorization: Bearer <token>`.
     pub access_token: String,

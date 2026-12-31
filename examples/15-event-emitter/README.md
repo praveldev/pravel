@@ -1,6 +1,6 @@
 # Event emitter
 
-`pravel-event-emitter`: `POST /orders` emits `order.created`, and a listener in another class receives it.
+`pravel-event-emitter`: `POST /orders` emits `order.created`, and a listener in another class receives it. The body is a `#[dto]` of `pravel-validation`: an empty name is a 400 and no event is emitted.
 
 NestJS sample: `30-event-emitter`.
 

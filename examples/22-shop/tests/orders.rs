@@ -2,13 +2,14 @@
 
 mod common;
 
-use common::{Fakes, customer, get, number, order, product, shop, test_config};
+use common::{Fakes, customer, database, get, number, order, product, shop, test_config};
 use pravel::prelude::*;
+use pravel_orm::Database;
 use pravel_testing::{Test, request};
 use serde_json::json;
 use shop::{
     config::Config,
-    database::Database,
+    database::MainDb,
     fulfilment::Shop,
     messages::{SHIPMENT_DISPATCHED, ShipmentDispatched},
     orders::OrdersModule,
@@ -144,8 +145,8 @@ async fn e11_repeated_event(pool: PgPool) {
     let module = Test::create_testing_module::<OrdersModule>()
         .override_provider::<Config>()
         .use_value(Arc::new(test_config()))
-        .override_provider::<Database>()
-        .use_value(Arc::new(Database::from_pool(pool.clone())));
+        .override_provider::<Database<MainDb>>()
+        .use_value(database(pool.clone()));
     let service = module
         .compile()
         .await

@@ -1,6 +1,6 @@
 # Microservices
 
-A service of message and event handlers on TCP, an HTTP gateway that calls it through `ClientProxy`, and a hybrid application that does both in one process.
+A service of message and event handlers on TCP, an HTTP gateway that calls it through `ClientProxy`, and a hybrid application that does both in one process. The payloads are declared with `#[dto(request, response)]` of `pravel-validation`, because one side writes them and the other reads them.
 
 NestJS sample: `03-microservices`.
 

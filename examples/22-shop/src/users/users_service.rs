@@ -1,29 +1,30 @@
 //! Stores accounts.
 
 use pravel::prelude::*;
+use pravel_orm::{Repository, prelude::*};
 
-use super::{Credentials, User};
-use crate::database::Database;
+use super::{Account, PasswordHash, User, account};
+use crate::database::MainDb;
 
 /// Creates and finds accounts.
 #[injectable]
 impl UsersService {
-    fn constructor(database: Database);
+    fn constructor(accounts: Repository<Account, MainDb>);
 
     /// Stores an account with the role `customer`. Fails with the error of the database when the email is taken.
-    pub async fn create(email: &str, password_hash: &str) -> Result<User> {
-        let sql =
-            "INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id, email, role";
-        let insert = sqlx::query_as(sql).bind(email).bind(password_hash);
-        Ok(insert.fetch_one(self.database.pool()).await?)
+    pub async fn create(email: &str, password_hash: String) -> Result<User> {
+        // The columns that are not set, such as the role, get their default in the database.
+        let row = account::ActiveModel {
+            email: Set(email.to_owned()),
+            password_hash: Set(PasswordHash(password_hash)),
+            ..Default::default()
+        };
+        Ok(self.accounts.insert(row).await?.into())
     }
 
     /// Returns what a login needs, or `None` for an unknown email. Fails when the database does.
-    pub async fn find_credentials(email: &str) -> Result<Option<Credentials>> {
-        let select = sqlx::query_as("SELECT id, role, password_hash FROM users WHERE email = $1");
-        Ok(select
-            .bind(email)
-            .fetch_optional(self.database.pool())
-            .await?)
+    pub async fn find_by_email(email: &str) -> Result<Option<Account>> {
+        let filter = account::Column::Email.eq(email);
+        self.accounts.find_one_by(filter).await
     }
 }

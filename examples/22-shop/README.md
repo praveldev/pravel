@@ -119,15 +119,25 @@ cargo test -p shop -- --include-ignored
 |---|---|
 | Global guards, interceptors and filters | [`app_module.rs`](src/app_module.rs) |
 | Settings from the environment (`@nestjs/config`) | [`config.rs`](src/config/config.rs) |
-| Rules of a DTO, for the job of `class-validator` (`#[derive(Validate)]`) | [`credentials_dto.rs`](src/auth/dto/credentials_dto.rs), [`create_order_dto.rs`](src/orders/dto/create_order_dto.rs) |
+| DTOs with their rules (`class-validator`), also published in the OpenAPI document (`#[dto]`) | [`credentials_dto.rs`](src/auth/dto/credentials_dto.rs), [`create_order_dto.rs`](src/orders/dto/create_order_dto.rs) |
 | Tokens, the global guard, roles and `#[current_user]` (`pravel-auth`) | [`jwt_strategy.rs`](src/auth/jwt_strategy.rs), [`products_controller.rs`](src/products/products_controller.rs) |
 | A rate limit on registration and login (`@nestjs/throttler`) | [`auth_module.rs`](src/auth/auth_module.rs) |
 | The health check (`@nestjs/terminus`) | [`health_controller.rs`](src/health/health_controller.rs) |
 | The OpenAPI document (`@nestjs/swagger`) | [`api.rs`](src/api.rs), [`main.rs`](src/main.rs) |
-| A connection pool with migrations and an orderly close | [`database.rs`](src/database/database.rs) |
-| A transaction, and an event after it | [`orders_service.rs`](src/orders/orders_service.rs) |
+| The database (`TypeOrmModule.forRootAsync`): pool, migrations at the start, close at shutdown | [`main_db.rs`](src/database/main_db.rs) |
+| Entities (`pravel-orm`) | [`product_entity.rs`](src/products/product_entity.rs), [`order_entity.rs`](src/orders/order_entity.rs), [`account_entity.rs`](src/users/account_entity.rs) |
+| `Repository`: insert, pages, filters, an update that happens once | [`users_service.rs`](src/users/users_service.rs), [`orders_service.rs`](src/orders/orders_service.rs) |
+| A repository of your own (`#[repository]`): taking stock without overselling | [`product_stock.rs`](src/products/product_stock.rs) |
+| A transaction (`with_transaction`), and an event after it | [`orders_service.rs`](src/orders/orders_service.rs) |
+| Answers for errors of the database | [`db_error_filter.rs`](src/common/db_error_filter.rs) |
 | Calling another service with a time limit | [`shipping_client.rs`](src/shipping/shipping_client.rs) |
 | An interface as a provider, replaced in a test | [`product_repository.rs`](src/products/product_repository.rs), [`products.rs`](tests/products.rs) |
+
+`Repository<Product, MainDb>` itself implements `ProductRepository`, so there is no class between them.
+
+The tables are made by the SQL file in [`migrations`](migrations/0001_init.sql), which `sqlx::migrate!` runs at the start: several nodes may start at once. The entities describe the columns that the shop uses; they do not create anything.
+
+`OrmExceptionFilter` of `pravel-orm` answers errors of the database for most applications. The shop keeps a filter of its own, because it words the 503 and treats other errors differently.
 
 The methods of `ProductRepository` return a `BoxFuture`. A Rust trait with `async fn` cannot be used as `dyn Trait`, so the future is put in a box by hand. Only traits behind `dyn` need this.
 
@@ -138,5 +148,5 @@ The methods of `ProductRepository` return a `BoxFuture`. A Rust trait with `asyn
 - **The rate limit of `/auth` counts in memory, by the address of the connection.** Each of several nodes counts on its own, and behind a proxy every client has the address of the proxy until you name it in `trusted_proxies`.
 - **Events are delivered at most once.** When one side is restarting, an event is lost and its order stays `placed`. An order that is finished while the shop shuts down always ends like this, because the shop no longer accepts the answer. A real shop needs an outbox table or a broker, and a job that repeats what is missing.
 - **A 408 does not always mean that nothing happened.** The time limit rolls back an open transaction, but it can also end a request just after the order was stored.
-- **sqlx is built without TLS.** For a database on another machine, turn on one of its `tls-*` features.
+- **`pravel-orm` is built without TLS.** For a database on another machine, turn on its feature `tls` and put `?sslmode=verify-full` in `DATABASE_URL`.
 - A token stays valid for 15 minutes, even when the account changes in the meantime. There is no logout and no password reset.

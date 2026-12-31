@@ -15,10 +15,9 @@ workspace = true
 pravel.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
-serde.workspace = true
 pravel-openapi.workspace = true
-# The derive of `pravel-openapi` writes `schemars::` paths.
-schemars.workspace = true
+# `openapi`: `#[dto]` writes the schema of its type, with the rules.
+pravel-validation = { workspace = true, features = ["openapi"] }
 
 [dev-dependencies]
 pravel-testing.workspace = true

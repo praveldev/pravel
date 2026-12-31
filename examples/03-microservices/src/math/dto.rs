@@ -1,9 +1,10 @@
 //! Data that crosses the wire.
 
-use serde::{Deserialize, Serialize};
+use pravel_validation::dto;
 
 /// Payload of the `divide` request.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[dto(request, response)]
+#[derive(Debug, Clone)]
 pub struct DivideDto {
     /// The number to divide.
     pub dividend: i64,
@@ -12,7 +13,8 @@ pub struct DivideDto {
 }
 
 /// One finished calculation. It is the payload of the `calculation_done` event and an element of the history.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[dto(request, response)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Calculation {
     /// `sum` or `divide`.
     pub operation: String,

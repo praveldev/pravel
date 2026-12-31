@@ -4,4 +4,5 @@
 
 pub mod app_module;
 pub mod database;
+pub mod migrations;
 pub mod users;

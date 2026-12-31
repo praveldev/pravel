@@ -7,13 +7,14 @@ use std::sync::{Mutex, PoisonError};
 use pravel::prelude::*;
 use pravel_auth::{JwtOptions, JwtService};
 use pravel_config::ConfigService;
+use pravel_orm::{Database, sea_orm::SqlxPostgresConnector};
 use pravel_testing::{Test, TestMicroservice, TestResponse, request};
 use serde_json::json;
 use shop::{
     app_module::AppModule,
     auth::{Claims, Jwt},
     config::Config,
-    database::Database,
+    database::MainDb,
     fulfilment::{FulfilmentModule, Shop},
     messages::{SHIPMENT_DISPATCHED, ShipmentDispatched},
     shipping::Fulfilment,
@@ -44,8 +45,8 @@ pub async fn shop(pool: PgPool, fulfilment: ClientProxy<Fulfilment>) -> Shopfron
     let mut app = Test::create_testing_module::<AppModule>()
         .override_provider::<Config>()
         .use_value(Arc::new(test_config()))
-        .override_provider::<Database>()
-        .use_value(Arc::new(Database::from_pool(pool)))
+        .override_provider::<Database<MainDb>>()
+        .use_value(database(pool))
         .override_provider::<ClientProxy<Fulfilment>>()
         .use_value(Arc::new(fulfilment))
         .compile()
@@ -54,6 +55,12 @@ pub async fn shop(pool: PgPool, fulfilment: ClientProxy<Fulfilment>) -> Shopfron
         .create_application();
     app.init().await.unwrap();
     app
+}
+
+/// Wraps the pool of a test as the database of the shop, which connects nowhere else and runs no migrations.
+pub fn database(pool: PgPool) -> Arc<Database<MainDb>> {
+    let connection = SqlxPostgresConnector::from_sqlx_postgres_pool(pool);
+    Arc::new(Database::from_connection(connection))
 }
 
 /// Creates the shop with a fulfilment service that cannot be reached, for tests that place no order.

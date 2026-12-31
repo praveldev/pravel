@@ -1,11 +1,10 @@
 //! Pages of a list.
 
-use pravel_openapi::JsonSchema;
-use pravel_validation::Validate;
-use serde::{Deserialize, Serialize};
+use pravel_validation::dto;
 
 /// Which part of a list to return: `?page=1&limit=20`.
-#[derive(Debug, Clone, Copy, Deserialize, Validate, JsonSchema)]
+#[dto]
+#[derive(Debug, Clone, Copy)]
 #[serde(default)]
 pub struct Page {
     /// Number of the page, from 1.
@@ -27,16 +26,21 @@ impl Default for Page {
 
 impl Page {
     /// Returns how many items come before this page.
-    pub fn offset(&self) -> i64 {
-        (self.page - 1) * self.limit
+    pub fn offset(&self) -> u64 {
+        (self.page - 1).unsigned_abs() * self.size()
+    }
+
+    /// Returns how many items a page holds, as a query takes it.
+    pub fn size(&self) -> u64 {
+        self.limit.unsigned_abs()
     }
 
     /// Builds the answer from the items of this page and the number of all items.
-    pub fn of<T>(self, (items, total): (Vec<T>, i64)) -> Paged<T> {
+    pub fn of<T>(self, (items, total): (Vec<T>, u64)) -> Paged<T> {
         let Self { page, limit } = self;
         Paged {
             items,
-            total,
+            total: i64::try_from(total).unwrap_or(i64::MAX),
             page,
             limit,
         }
@@ -44,7 +48,8 @@ impl Page {
 }
 
 /// One page of a list.
-#[derive(Debug, Serialize, JsonSchema)]
+#[dto(response)]
+#[derive(Debug)]
 pub struct Paged<T> {
     /// The items of this page.
     pub items: Vec<T>,

@@ -3,13 +3,13 @@
 use pravel::prelude::*;
 use pravel_orm::{OrmModule, Repository};
 
-use super::{UsersController, UsersService, user_entity::Entity};
+use super::{UsersController, UsersService, user_entity::User};
 use crate::database::MainDb;
 
 /// Owns the users. The repository is listed in `providers` (`TypeOrmModule.forFeature`).
 #[module(
     imports = [OrmModule<MainDb>],
     controllers = [UsersController],
-    providers = [Repository<Entity, MainDb>, UsersService],
+    providers = [Repository<User, MainDb>, UsersService],
 )]
 pub struct UsersModule;

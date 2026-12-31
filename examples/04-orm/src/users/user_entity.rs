@@ -3,21 +3,16 @@
 use pravel_orm::prelude::*;
 use serde::Serialize;
 
-/// One user.
-#[derive(Clone, Debug, PartialEq, Serialize, DeriveEntityModel)]
-#[sea_orm(table_name = "users")]
-pub struct Model {
+/// One user, and what the routes answer.
+#[entity("users")]
+#[derive(Serialize)]
+pub struct User {
     /// Primary key.
-    #[sea_orm(primary_key)]
+    #[primary_key]
     pub id: i64,
     /// Name.
     pub name: String,
     /// Unique address.
+    #[unique]
     pub email: String,
 }
-
-/// The table has no relations.
-#[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {}
-
-impl ActiveModelBehavior for ActiveModel {}

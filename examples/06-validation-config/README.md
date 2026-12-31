@@ -1,6 +1,6 @@
 # Settings and validation
 
-`pravel-config` reads `APP_NAME` and `MAX_USERS` into a struct; `#[derive(Validate)]` of `pravel-validation` checks the body before the handler runs.
+`pravel-config` reads `APP_NAME` and `MAX_USERS` into a struct; `#[dto]` of `pravel-validation` checks the body before the handler runs.
 
 NestJS sample: none matches alone; `35-zod-validation` covers validation.
 

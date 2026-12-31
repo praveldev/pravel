@@ -2,9 +2,10 @@
 
 mod common;
 
-use common::{Shopfront, get, no_database, post, shop_alone, test_config, token};
+use common::{Shopfront, database, get, no_database, post, shop_alone, test_config, token};
 use pravel::{BoxFuture, prelude::*};
 use pravel_openapi::SwaggerModule;
+use pravel_orm::Database;
 use pravel_testing::Test;
 use serde_json::json;
 use shop::{
@@ -12,7 +13,7 @@ use shop::{
     app_module::AppModule,
     common::Page,
     config::Config,
-    database::Database,
+    database::MainDb,
     products::{Product, ProductRepository, dto::CreateProductDto},
     users::Role,
 };
@@ -23,7 +24,7 @@ struct FakeProducts;
 
 impl ProductRepository for FakeProducts {
     /// Returns the part of the ids 1 to 25 that the page asks for.
-    fn page(&self, page: Page) -> BoxFuture<'_, Result<(Vec<Product>, i64)>> {
+    fn page(&self, page: Page) -> BoxFuture<'_, Result<(Vec<Product>, u64)>> {
         let ids = (1..=25)
             .skip(page.offset() as usize)
             .take(page.limit as usize);
@@ -53,8 +54,8 @@ async fn shop_with_fake() -> Shopfront {
     let mut app = Test::create_testing_module::<AppModule>()
         .override_provider::<Config>()
         .use_value(Arc::new(test_config()))
-        .override_provider::<Database>()
-        .use_value(Arc::new(Database::from_pool(no_database())))
+        .override_provider::<Database<MainDb>>()
+        .use_value(database(no_database()))
         .override_provider::<dyn ProductRepository>()
         .use_value(Arc::new(FakeProducts))
         .compile()

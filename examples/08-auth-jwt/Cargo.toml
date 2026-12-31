@@ -17,6 +17,7 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 serde.workspace = true
 pravel-auth.workspace = true
+pravel-validation.workspace = true
 
 [dev-dependencies]
 pravel-testing.workspace = true

@@ -1,6 +1,6 @@
 # Queues
 
-`pravel-queue`: a route adds a job and answers at once; a processor does it later, with three attempts. Jobs are kept in memory and are lost when the program ends. Set `REDIS_URL` to keep them in Redis (not tried with this example).
+`pravel-queue`: a route adds a job and answers at once; a processor does it later, with three attempts. The body is a `#[dto]` of `pravel-validation`, so an empty file name adds no job; the job itself is plain serde, as it goes to the store. Jobs are kept in memory and are lost when the program ends. Set `REDIS_URL` to keep them in Redis (not tried with this example).
 
 NestJS sample: `26-queues`.
 

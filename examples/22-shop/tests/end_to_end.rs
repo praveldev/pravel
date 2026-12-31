@@ -7,13 +7,14 @@ mod common;
 
 use std::{net::SocketAddr, time::Duration};
 
-use common::{customer, product, test_config};
+use common::{customer, database, product, test_config};
 use pravel::prelude::*;
+use pravel_orm::Database;
 use pravel_testing::Test;
 use shop::{
     app_module::AppModule,
     config::Config,
-    database::Database,
+    database::MainDb,
     fulfilment::{FulfilmentConfig, FulfilmentModule},
 };
 use sqlx::PgPool;
@@ -73,8 +74,8 @@ async fn e16_order_is_dispatched(pool: PgPool) {
             fulfilment_address,
             ..test_config()
         }))
-        .override_provider::<Database>()
-        .use_value(Arc::new(Database::from_pool(pool)))
+        .override_provider::<Database<MainDb>>()
+        .use_value(database(pool))
         .compile()
         .await
         .unwrap()

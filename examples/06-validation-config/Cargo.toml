@@ -15,7 +15,6 @@ workspace = true
 pravel.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
-serde.workspace = true
 pravel-config.workspace = true
 pravel-validation.workspace = true
 

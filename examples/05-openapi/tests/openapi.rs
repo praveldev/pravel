@@ -26,8 +26,24 @@ async fn the_document_describes_the_routes() {
         "Create a cat."
     );
     assert!(document["paths"]["/cats/{id}"]["get"].is_object());
-    assert!(document["components"]["schemas"]["CreateCatDto"].is_object());
+    let body = &document["components"]["schemas"]["CreateCatDto"];
+    assert_eq!(body["properties"]["name"]["minLength"], 1);
     let page = agent.get("/api").send().await.unwrap();
     assert_eq!(page.status, StatusCode::OK);
+    app.close().await.unwrap();
+}
+
+/// A cat without a name is refused before the handler runs.
+#[tokio::test]
+async fn an_empty_name_is_refused() {
+    let module = Test::create_testing_module::<AppModule>()
+        .compile()
+        .await
+        .unwrap();
+    let mut app = module.create_application();
+    app.init().await.unwrap();
+    let body = serde_json::json!({ "name": "", "age": 3, "breed": "Siamese" });
+    let refused = request(&app).post("/cats").json(body).send().await.unwrap();
+    assert_eq!(refused.status, StatusCode::BAD_REQUEST);
     app.close().await.unwrap();
 }

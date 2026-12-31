@@ -16,7 +16,8 @@ pravel.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 serde.workspace = true
-pravel-orm = { workspace = true, features = ["sqlite"] }
+pravel-orm = { workspace = true, features = ["sqlite", "migrations"] }
+pravel-validation.workspace = true
 
 [dev-dependencies]
 pravel-testing.workspace = true

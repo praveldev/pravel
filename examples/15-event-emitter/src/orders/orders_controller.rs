@@ -4,14 +4,15 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use pravel::prelude::*;
 use pravel_event_emitter::EventEmitter;
-use serde::Deserialize;
+use pravel_validation::dto;
 
 use super::{OrderCreated, OrderCreatedListener};
 
 /// Body of `POST /orders`.
-#[derive(Deserialize)]
+#[dto]
 pub struct CreateOrderDto {
     /// What is ordered.
+    #[is_not_empty]
     pub name: String,
 }
 

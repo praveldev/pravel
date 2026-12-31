@@ -2,16 +2,18 @@
 
 use pravel::prelude::*;
 use pravel_auth::{current_user, public};
-use serde::Deserialize;
+use pravel_validation::dto;
 
 use super::{AuthService, AuthUser, auth_service::AccessToken};
 
 /// Body of `POST /auth/login`.
-#[derive(Deserialize)]
+#[dto]
 pub struct SignInDto {
     /// Login name.
+    #[is_not_empty]
     pub username: String,
     /// Password.
+    #[is_not_empty]
     pub password: String,
 }
 

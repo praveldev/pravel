@@ -1,10 +1,9 @@
 //! The body of `POST /users`, with its rules (`class-validator`).
 
-use pravel_validation::Validate;
-use serde::Deserialize;
+use pravel_validation::dto;
 
 /// A new user. A handler parameter of this type is validated before the handler runs.
-#[derive(Deserialize, Validate)]
+#[dto]
 #[serde(deny_unknown_fields)]
 pub struct CreateUserDto {
     /// Not empty.

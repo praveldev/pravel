@@ -1,11 +1,9 @@
 //! Body of `POST /auth/register` and `POST /auth/login`.
 
-use pravel_openapi::JsonSchema;
-use pravel_validation::Validate;
-use serde::Deserialize;
+use pravel_validation::dto;
 
 /// An email and a password. Not `Debug`, so that the password cannot get into a log.
-#[derive(Deserialize, Validate, JsonSchema)]
+#[dto]
 pub struct CredentialsDto {
     /// Spaces around it and capitals do not matter.
     #[validate_by(|email| is_email(email), "email must be an email")]
