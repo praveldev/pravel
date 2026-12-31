@@ -71,7 +71,7 @@ What happens to a request is fixed too, and it is the order of NestJS:
 
 ![The path of a request: middleware, guards, interceptors, pipes, the handler, the interceptors in reverse order, the response. An error after the middleware goes to the nearest matching exception filter.](https://raw.githubusercontent.com/praveldev/pravel/main/assets/pipeline.png)
 
-> **Status: in development and not ready for production.** The version is 0.1.0. HTTP, the macros, configurable modules, custom decorators, middleware, versioning, event streams, request scope, microservices, `pravel-testing` and the CLI work. The counterparts of the NestJS packages are [repositories of their own](#extension-crates). The API may still change before 1.0: see the [changelog](CHANGELOG.md) and the [roadmap](#roadmap).
+> **Status: in development and not ready for production.** The version is 0.2.0. HTTP, the macros, configurable modules, custom decorators, middleware, versioning, event streams, request scope, microservices, `pravel-testing` and the CLI work. The counterparts of the NestJS packages are [repositories of their own](#extension-crates). The API may still change before 1.0: see the [changelog](CHANGELOG.md) and the [roadmap](#roadmap).
 
 ## Why I am building this
 
@@ -190,15 +190,15 @@ cd my-app
 pravel start
 ```
 
-**Not in 0.1.0**, in this repository and with the next release: `pravel generate provider <name> <feature>`, `guard <name> <feature>` and `resource <name>` (a module, a controller and a service with one route; with fields, as in `pravel generate resource products name:string:unique price:i64`, a table with its migration, DTOs, CRUD routes and a test, for `pravel-orm` and `pravel-validation`), a warning of `pravel lint` about feature folders that use each other, and the commands for the database of `pravel-orm`: `pravel migration:create <name>`, `migration:run`, `migration:revert`, `migration:show`, `migration:generate`, `schema:log`, `schema:sync`, `schema:drop` and `pravel query <sql>`. `pravel add app` below is not in 0.1.0 either.
+`pravel generate` also writes `provider <name> <feature>`, `guard <name> <feature>` and `resource <name>` (a module, a controller and a service with one route; with fields, as in `pravel generate resource products name:string:unique price:i64`, a table with its migration, DTOs, CRUD routes and a test, for `pravel-orm` and `pravel-validation`).
 
-`pravel migration:create` writes a migration, `pravel migration:run`, `migration:revert` and `migration:show` apply, undo and list them, and `pravel query` prints the rows of a statement that only reads (SQLite only so far). `pravel migration:generate` writes the migration for a changed entity, and `pravel schema:log`, `schema:sync` and `schema:drop` print or make changes without one (SQLite and PostgreSQL). None of these is in 0.1.0. `pravel start --watch` restarts the application when a source file changes, `pravel test` runs the tests, `pravel lint` and `pravel format` check the code, `pravel check` does all three checks at once and `pravel info` lists modules, classes and routes (neither is in 0.1.0), and `pravel add` and `pravel remove` change the dependencies. `pravel update --skills` replaces the skills for AI assistants after an upgrade (not in 0.1.0). `pravel add app` puts the application into a desktop window (`pravel-app`), and `pravel build desktop` makes its installers. `pravel <command> --help` lists every option. `pravel new` hides `Cargo.toml`, `Cargo.lock` and `target` in VS Code: `.vscode/settings.json` shows them again.
+`pravel migration:create` writes a migration, `pravel migration:run`, `migration:revert` and `migration:show` apply, undo and list them, and `pravel query` prints the rows of a statement that only reads (SQLite only so far). `pravel migration:generate` writes the migration for a changed entity, and `pravel schema:log`, `schema:sync` and `schema:drop` print or make changes without one (SQLite and PostgreSQL). `pravel start --watch` restarts the application when a source file changes, `pravel test` runs the tests, `pravel lint` and `pravel format` check the code (`lint` also warns about feature folders that use each other), `pravel check` does all three checks at once and `pravel info` lists modules, classes and routes, and `pravel add` and `pravel remove` change the dependencies. `pravel update --skills` replaces the skills for AI assistants after an upgrade. `pravel add app` puts the application into a desktop window (`pravel-app`), and `pravel build desktop` makes its installers. `pravel <command> --help` lists every option. `pravel new` hides `Cargo.toml`, `Cargo.lock` and `target` in VS Code: `.vscode/settings.json` shows them again.
 
 To use it in a project that you made by hand, add it to `Cargo.toml`:
 
 ```toml
 [dependencies]
-pravel = "0.1.0"
+pravel = "0.2.0"
 ```
 
 **Without macros.** Every macro has a hand-written form that uses the same public API, and both forms work together. To leave the macros out completely, add `default-features = false` to the `pravel` dependency.
@@ -272,7 +272,7 @@ matching exception filter:
 | `Transport.REDIS` | [`pravel-transport-redis`](https://github.com/praveldev/transport-redis) | Messages over Redis Pub/Sub |
 | `Transport.NATS` | [`pravel-transport-nats`](https://github.com/praveldev/transport-nats) | Messages over NATS |
 | `@nestjs/websockets` | [`pravel-websockets`](https://github.com/praveldev/websockets) | Gateways |
-| none (Electron) | `pravel-app`, not yet on crates.io | A desktop window on Tauri; tried on Linux only |
+| none (Electron) | [`pravel-app`](https://github.com/praveldev/app) | A desktop window on Tauri; used on Linux, on macOS only its tests ran, Windows never tried |
 
 Each crate has its own repository, outside the core, and the version of the pravel it belongs to. What needs a server has been tested with Redis 8, NATS 2 and PostgreSQL 17, on one machine. `pravel-orm` has never been run against MySQL. The README of each repository says what its crate does not do.
 
@@ -358,6 +358,7 @@ These do not exist, and will not, because they hide wiring from the compiler or 
 | Version | Outcome | State |
 |---|---|---|
 | 0.1.0 | Everything in [Standard features](#standard-features): modules, the request pipeline, macros with tests for their compile errors, microservices over TCP, `pravel-testing` and the CLI. With it, the 16 [extension crates](#extension-crates) | Released |
+| 0.2.0 | A faster JSON body and fewer allocations; an application must be started by `#[pravel::main]`; limits on connections and on the body of a route; more generators, `check`, `info`, the commands for the database and Windows support in the CLI; desktop windows with [`pravel-app`](https://github.com/praveldev/app) | Released |
 | 0.x | What real applications show to be missing or wrong. A minor version may break code; the [changelog](CHANGELOG.md) says how to change it | Next |
 | 1.0 | Stable API | Only once a real application runs well on pravel and the API has been stable across several 0.x releases |
 
@@ -399,7 +400,7 @@ pravel start cats-app
 
 [skills/pravel](skills/pravel/SKILL.md) is an agent skill: one file with what an assistant needs to write an application with pravel. Its Rust blocks run as tests, so it stays true. Claude Code finds it by itself in a checkout of this repository.
 
-`pravel new` puts it into your application, in `.claude/skills/pravel`, with an `AGENTS.md` that has the commands and the rules, and a `CLAUDE.md` that names that file. `pravel add pravel-orm` brings the skill of the extension, in its version. All of them are yours to change: `pravel add` overwrites none, and after an upgrade `pravel update --skills` replaces only those that you did not change. (Not in 0.1.0.) In a project without them, copy the folder:
+`pravel new` puts it into your application, in `.claude/skills/pravel`, with an `AGENTS.md` that has the commands and the rules, and a `CLAUDE.md` that names that file. `pravel add pravel-orm` brings the skill of the extension, in its version. All of them are yours to change: `pravel add` overwrites none, and after an upgrade `pravel update --skills` replaces only those that you did not change. In a project without them, copy the folder:
 
 ```bash
 git clone --depth 1 https://github.com/praveldev/pravel /tmp/pravel

@@ -305,7 +305,7 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pravel"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "pravel-common",
  "pravel-core",
@@ -318,7 +318,7 @@ dependencies = [
 
 [[package]]
 name = "pravel-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "proc-macro2",
  "serde_json",
@@ -328,7 +328,7 @@ dependencies = [
 
 [[package]]
 name = "pravel-common"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bytes",
  "futures-core",
@@ -344,7 +344,7 @@ dependencies = [
 
 [[package]]
 name = "pravel-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "http",
  "pravel-common",
@@ -356,7 +356,7 @@ dependencies = [
 
 [[package]]
 name = "pravel-macros"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "http-body-util",
@@ -374,7 +374,7 @@ dependencies = [
 
 [[package]]
 name = "pravel-microservices"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bytes",
  "pravel-common",
@@ -387,7 +387,7 @@ dependencies = [
 
 [[package]]
 name = "pravel-platform-axum"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "http",
@@ -407,7 +407,7 @@ dependencies = [
 
 [[package]]
 name = "pravel-testing"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "pravel-common",

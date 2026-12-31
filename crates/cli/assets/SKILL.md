@@ -5,29 +5,29 @@ description: "Write, extend and debug server applications with Pravel, the Rust 
 
 # Pravel
 
-NestJS structure on Axum, wired at compile time. Names are those of NestJS in Rust spelling (`onModuleInit` is `on_module_init`). Needs Rust 1.100 or newer. Version 0.1.0 is on crates.io, and all crates of pravel in one application have the same version.
+NestJS structure on Axum, wired at compile time. Names are those of NestJS in Rust spelling (`onModuleInit` is `on_module_init`). Needs Rust 1.100 or newer. Version 0.2.0 is on crates.io, and all crates of pravel in one application have the same version.
 
 ## Start and grow a project
 
 ```bash
 cargo install --locked pravel-cli
 pravel new my-app && cd my-app
-# A table with CRUD. Types: string text i32 i64 f64 bool date datetime uuid decimal json; add :unique, :optional. Not in 0.1.0
+# A table with CRUD. Types: string text i32 i64 f64 bool date datetime uuid decimal json; add :unique, :optional
 pravel generate resource products name:string:unique price:i64 stock:i64
 pravel generate module cats       # g mo; then: g co cats, g s cats. Registers what it creates
-pravel generate resource dogs     # g res; module, controller, service, one route. Not in 0.1.0
-pravel generate provider cats-repository cats   # g pr; injectable listed in CatsModule. Not in 0.1.0
-pravel generate guard roles cats  # g gu; cats/guards/, lets everybody in, add #[use_guards]. Not in 0.1.0
-pravel migration:create add-stock # an empty migration, listed in the Migrator; builds nothing. Not in 0.1.0
-pravel migration:run              # runs the migrations the database has not had. Not in 0.1.0
-pravel migration:show             # which have run; exit code 1 when one has not. Not in 0.1.0
-pravel migration:revert           # takes the last one back. Not in 0.1.0
-pravel migration:generate add-stock # the migration for what the entities have and the tables lack. Not in 0.1.0
-pravel schema:log                 # what generate would write and sync would send; changes nothing. Not in 0.1.0
-pravel query "SELECT .." --json   # one statement that only reads; SQLite only. Not in 0.1.0
-pravel info --json                # modules, classes with what they need, routes; builds nothing. Not in 0.1.0
+pravel generate resource dogs     # g res; module, controller, service, one route
+pravel generate provider cats-repository cats   # g pr; injectable listed in CatsModule
+pravel generate guard roles cats  # g gu; cats/guards/, lets everybody in, add #[use_guards]
+pravel migration:create add-stock # an empty migration, listed in the Migrator; builds nothing
+pravel migration:run              # runs the migrations the database has not had
+pravel migration:show             # which have run; exit code 1 when one has not
+pravel migration:revert           # takes the last one back
+pravel migration:generate add-stock # the migration for what the entities have and the tables lack
+pravel schema:log                 # what generate would write and sync would send; changes nothing
+pravel query "SELECT .." --json   # one statement that only reads; SQLite only
+pravel info --json                # modules, classes with what they need, routes; builds nothing
 pravel start --watch              # port 3000
-pravel format && pravel check --json   # format, lint and tests in one result. Not in 0.1.0: pravel lint && pravel test
+pravel format && pravel check --json   # format, lint and tests in one result
 pravel add pravel-cache           # an extension, in the version of pravel
 pravel add serde --features derive
 pravel add app                    # a desktop window on Tauri (pravel-app)
@@ -37,7 +37,7 @@ pravel build desktop              # its installers; needs cargo install tauri-cl
 
 For a feature with a table, start with `pravel generate resource <name> <field:type>..` and change what it wrote; do not write the files by hand. When it refuses, run the commands it prints and repeat it.
 
-The database is that of `pravel-orm`, not in 0.1.0 either. To change a table: `pravel migration:create <name>`, write `up` and `down`, `pravel migration:run`. Never edit a migration that has run. `migration:show` tells what has run; `migration:revert` undoes the last one and may lose data, so ask the user first. With `.migrations::<Migrator>()` in the options, the start of the application runs them too. The commands other than `create` build and run `examples/orm.rs`, which is written when it is missing; with several databases add `--database <marker>`.
+The database is that of `pravel-orm`. To change a table: `pravel migration:create <name>`, write `up` and `down`, `pravel migration:run`. Never edit a migration that has run. `migration:show` tells what has run; `migration:revert` undoes the last one and may lose data, so ask the user first. With `.migrations::<Migrator>()` in the options, the start of the application runs them too. The commands other than `create` build and run `examples/orm.rs`, which is written when it is missing; with several databases add `--database <marker>`.
 
 After you change an entity, run `pravel migration:generate <name>`, then read the file before you run it: it only adds, names in comments what it left out (yours to write), and its `down` deletes data. `pravel migration:generate --check` writes nothing and ends with 1 when the tables do not fit. It needs every migration run and the entities listed in `.entities(..)` of the options, and works with SQLite and PostgreSQL. `pravel generate resource` lists its entity there; add an entity that you write by hand. In a new application, run `pravel migration:create <name>` and `pravel migration:run` first: they make the `Migrator` and the SQLite file.
 
@@ -49,18 +49,18 @@ By hand, in `Cargo.toml`. All crates of pravel in one application must come from
 
 ```toml
 [dependencies]
-pravel = "0.1.0"   # features: microservices, tls
+pravel = "0.2.0"   # features: microservices, tls
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
-pravel-testing = "0.1.0"
+pravel-testing = "0.2.0"
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt"] }
 ```
 
 Layout: `src/main.rs`, `src/lib.rs`, `src/app_module.rs`, and a folder for each feature: `src/cats/{mod,cats_module,cats_controller,cats_service}.rs`. A feature with a table also has `dto.rs` and `product_entity.rs` (the singular), its migration in `src/migrations` and a test in `tests/products.rs`.
 
-`pravel lint` also warns when feature folders use each other (`crate::a::..` in `b` and back; not in 0.1.0). Move what both need into a third folder with its own module; there is no `forwardRef`. A loop that is meant: `allowed-loops = [["a", "b"]]` in `[package.metadata.pravel]`.
+`pravel lint` also warns when feature folders use each other (`crate::a::..` in `b` and back). Move what both need into a third folder with its own module; there is no `forwardRef`. A loop that is meant: `allowed-loops = [["a", "b"]]` in `[package.metadata.pravel]`.
 
 ## A complete feature with its test
 
@@ -207,8 +207,8 @@ async fn main() -> Result<(), AppError> {
 | An explicit source or a pipe on a parameter | `#[param("id", ParseIntPipe)]`, `#[query]`, `#[body]`, `#[header("x")]`, `#[context]` |
 | An error | `Err(ConflictException::new("..").into())`; any `std::error::Error` works with `?` and answers 500 unless a filter catches it |
 | A status or a header | `#[http_code(204)]`; return `Reply::data(value).with_status(..).with_header(..)` |
-| A larger or smaller body for one route or controller | `use pravel::BODY_LIMIT;`, `#[set_metadata(BODY_LIMIT, 6 * 1024 * 1024)]`; the default for all is `app.set_body_limit(..)`, 100 KiB. Not in 0.1.0 |
-| A limit on open connections | `app.set_max_connections(Some(10_000))`; further clients wait, WebSockets do not count. Clients that never read are ended by a reverse proxy, not by pravel. Not in 0.1.0 |
+| A larger or smaller body for one route or controller | `use pravel::BODY_LIMIT;`, `#[set_metadata(BODY_LIMIT, 6 * 1024 * 1024)]`; the default for all is `app.set_body_limit(..)`, 100 KiB |
+| A limit on open connections | `app.set_max_connections(Some(10_000))`; further clients wait, WebSockets do not count. Clients that never read are ended by a reverse proxy, not by pravel |
 | CORS, compression, static files | A Tower layer or Axum route through `app.map_router(..)`; `pravel::axum` is the right version of Axum |
 
 Order of a request: middleware, guards, interceptors, pipes, handler, interceptors, and filters for errors. Global before controller before route, and filters the other way round.
@@ -240,7 +240,7 @@ Fix the first error and build again: one mistake is often reported twice. The li
 - One attribute for each kind: `#[use_guards(A, B)]`, not two `#[use_guards]`.
 - `impl Validate` or `#[derive(Validate)]` of `pravel-validation` is what makes a DTO validated. A type without it is only decoded.
 - A route returns an owned value: `String`, not `&str` of a field.
-- Start an application with `#[pravel::main]` only. Under `#[tokio::main]` it stops with `AppError::NotStartedByMain` (not in 0.1.0). Tests keep `#[tokio::test]`, with `pravel-testing` as a dev-dependency.
+- Start an application with `#[pravel::main]` only. Under `#[tokio::main]` it stops with `AppError::NotStartedByMain`. Tests keep `#[tokio::test]`, with `pravel-testing` as a dev-dependency.
 - An application that calls `tokio::spawn` or `tokio::time` itself adds `tokio`; `#[pravel::main]` does not need it.
 - In tests, replace what touches the outside: `.override_provider::<dyn Clock>().use_value(Arc::new(FixedClock))` before `.compile()`. A concrete class can only be replaced by a value of the same class.
 - There is no `@Global`. When most features need the same imports, write `#[module(imports = [ConfigModule, DatabaseModule], exports = [Config, DatabaseService])] pub struct SharedModule;` and give a feature `imports = [SharedModule]`, not those modules as well: two sources of a type it needs are E0283, "multiple `impl`s satisfying". `exports` lists types, not modules. The modules inside never import `SharedModule` (a cycle). No controllers in it; the root still imports every feature.
@@ -248,7 +248,7 @@ Fix the first error and build again: one mistake is often reported twice. The li
 
 ## Extensions
 
-Each is `pravel add pravel-<name>`, and has its own skill. Read it before you use the crate: `pravel add` copies it to `.claude/skills/pravel-<name>/SKILL.md` (not in 0.1.0), and it is in `skills/pravel-<name>/SKILL.md` of `https://github.com/praveldev/<name>`.
+Each is `pravel add pravel-<name>`, and has its own skill. Read it before you use the crate: `pravel add` copies it to `.claude/skills/pravel-<name>/SKILL.md`, and it is in `skills/pravel-<name>/SKILL.md` of `https://github.com/praveldev/<name>`.
 
 | Need | Name |
 |---|---|
@@ -265,7 +265,7 @@ Each is `pravel add pravel-<name>`, and has its own skill. Read it before you us
 | Calls to other services | `http-client` |
 | Health checks | `terminus` |
 | WebSockets | `websockets` |
-| Desktop window (not on crates.io yet; tried on Linux) | `app`, added with `pravel add app` |
+| Desktop window (used on Linux; on macOS only its tests ran; Windows never tried) | `app`, added with `pravel add app` |
 | Messages over Redis or NATS | `transport-redis`, `transport-nats` |
 
 Complete applications for most topics are in `examples/` of the repository of pravel.

@@ -2,7 +2,7 @@
 
 Pravel follows [Semantic Versioning](https://semver.org). Before 1.0, a new minor version may break code, and its entry says what to write instead. Every crate of this repository has the same version.
 
-## Unreleased
+## 0.2.0
 
 A handler that takes a whole JSON body as a type, `#[body] dto: Dto`, is faster: the bytes are decoded straight into `Dto`, unless a pipe of the route or of the argument needs the parsed value first. Maps, flattened types, internally tagged and untagged enums, adjacently tagged enums whose keys do not arrive in alphabetical order, and enum variants with named or several fields gain nothing. A struct visitor written by hand now sees the fields in the order of the body. Responses do not change. A `Deserialize` written by hand may now run twice for one request.
 
@@ -20,9 +20,9 @@ Two limits of the server, both off unless set.
 - `App::set_max_connections` and `ServeOptions::max_connections` limit how many HTTP connections are open at once, as `server.maxConnections` does in Node. Further clients wait in the queue of the operating system; Node closes them. An upgraded connection, such as a WebSocket, no longer counts.
 - The metadata key `BODY_LIMIT` gives one route or controller its own maximum body size, higher or lower than `App::set_body_limit`: `#[set_metadata(BODY_LIMIT, 6 * 1024 * 1024)]`. `HttpRequest::set_body_limit` changes it for one request, for middleware and guards.
 
-`pravel-cli` has commands for the database of `pravel-orm`, as `typeorm` has. `pravel migration:create <name>` writes an empty migration and lists it in your `Migrator`, or writes the `Migrator` and names it in the options of the database. `pravel migration:run`, `migration:revert` and `migration:show`, and `pravel query <sql>`, which runs one statement that only reads and works on SQLite only so far, run `examples/orm.rs` of your application, a tool on `pravel_orm::cli` which is written when it is missing and never changed afterwards. They take `--database <marker>`, `-p`, `--json` and, to build the tool, `--release` and `-F`. They need a library (`src/lib.rs`) and `pravel-orm` with `migrations`, in the version that has `pravel_orm::cli`. Not in 0.1.0.
+`pravel-cli` has commands for the database of `pravel-orm`, as `typeorm` has. `pravel migration:create <name>` writes an empty migration and lists it in your `Migrator`, or writes the `Migrator` and names it in the options of the database. `pravel migration:run`, `migration:revert` and `migration:show`, and `pravel query <sql>`, which runs one statement that only reads and works on SQLite only so far, run `examples/orm.rs` of your application, a tool on `pravel_orm::cli` which is written when it is missing and never changed afterwards. They take `--database <marker>`, `-p`, `--json` and, to build the tool, `--release` and `-F`. They need a library (`src/lib.rs`) and `pravel-orm` with `migrations`, in the version that has `pravel_orm::cli`.
 
-On SQLite and PostgreSQL, `pravel migration:generate <name>` writes the migration for what your entities have and the tables lack: it only adds, names what it left out, and `--check` only compares. `pravel schema:log` prints what it would do, `pravel schema:sync` changes the tables without a migration and `pravel schema:drop --confirm <database>` deletes all tables of a database on this machine. `pravel generate resource` now lists its entity in `.entities(..)` of the options. Not in 0.1.0.
+On SQLite and PostgreSQL, `pravel migration:generate <name>` writes the migration for what your entities have and the tables lack: it only adds, names what it left out, and `--check` only compares. `pravel schema:log` prints what it would do, `pravel schema:sync` changes the tables without a migration and `pravel schema:drop --confirm <database>` deletes all tables of a database on this machine. `pravel generate resource` now lists its entity in `.entities(..)` of the options.
 
 `pravel-cli` generates more of an application.
 
@@ -30,7 +30,7 @@ On SQLite and PostgreSQL, `pravel migration:generate <name>` writes the migratio
 - `pravel generate guard <name> <feature>` (`g gu`) writes a guard into `<feature>/guards/`. It lets everybody in until it is written and does nothing until `#[use_guards]` names it.
 - `pravel generate resource <name>` (`g res`) writes a module, a controller and a service with one route, without CRUD.
 - These three refuse, and change nothing, when they cannot do the whole job: for example a provider named like its feature, a `mod` line that would keep the new file from being compiled, or a resource whose folder exists.
-- `pravel generate resource <name> <field:type>.. [--database <marker>]`, as in `pravel generate resource products name:string:unique price:i64`, writes a working CRUD on a table: the entity, a migration that is listed in your `Migrator`, the DTOs, the service, the controller, the module and a test on SQLite in memory. The types are `string`, `text`, `i32`, `i64`, `f64`, `bool`, `date`, `datetime`, `uuid`, `decimal` and `json`, with `:unique` and `:optional`. It needs a library (`src/lib.rs`), `pravel-orm` with `migrations` and `pravel-validation`; when a package is missing, it changes nothing and prints the commands that add it. In a project without a database it writes `src/database/mod.rs`, which uses the file `app.db` in development builds. On SQLite, a `decimal` is stored as a floating-point number and keeps about 15 digits. Not in 0.1.0.
+- `pravel generate resource <name> <field:type>.. [--database <marker>]`, as in `pravel generate resource products name:string:unique price:i64`, writes a working CRUD on a table: the entity, a migration that is listed in your `Migrator`, the DTOs, the service, the controller, the module and a test on SQLite in memory. The types are `string`, `text`, `i32`, `i64`, `f64`, `bool`, `date`, `datetime`, `uuid`, `decimal` and `json`, with `:unique` and `:optional`. It needs a library (`src/lib.rs`), `pravel-orm` with `migrations` and `pravel-validation`; when a package is missing, it changes nothing and prints the commands that add it. In a project without a database it writes `src/database/mod.rs`, which uses the file `app.db` in development builds. On SQLite, a `decimal` is stored as a floating-point number and keeps about 15 digits.
 - `pravel generate` now refuses, for `module`, `controller` and `service` too, when the list of the `#[module]` has another entry with the name of the new class, such as `crate::shared::CatsService` or a generic one. Before, it added only the `use` and reported success. Choose another name, or remove that entry.
 
 `pravel-cli` prepares an application for AI assistants.
@@ -49,7 +49,7 @@ On SQLite and PostgreSQL, `pravel migration:generate <name>` writes the migratio
 - `pravel start --watch` restarts the application after a change. Before, the build could not replace the running program and failed with `Access is denied`. It now runs `cargo check` while the application still runs, stops it, and then builds.
 - `pravel new --pravel <dir>` and `pravel add app --path <dir>` write `C:\..` and not `\\?\C:\..` into `Cargo.toml`.
 
-`pravel-cli` knows applications in a desktop window, with the extension `pravel-app` (not yet on crates.io).
+`pravel-cli` knows applications in a desktop window, with the extension `pravel-app`.
 
 - `pravel add app` adds `pravel-app` and writes the files of a Tauri window. It overwrites no file of yours.
 - `pravel build desktop` makes installers with `cargo tauri build`, which needs `cargo install tauri-cli --version "^2" --locked`.

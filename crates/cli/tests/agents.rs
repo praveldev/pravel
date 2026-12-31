@@ -29,10 +29,15 @@ impl Sandbox {
             ("repository/extensions/cache", "pravel-cache"),
             ("other", "pravel-other"),
         ] {
+            // `pravel new` writes the skill of its own version, so the framework has the same one.
+            let version = match name {
+                "pravel" => env!("CARGO_PKG_VERSION"),
+                _ => "0.1.0",
+            };
             sandbox.write(
                 &format!("{folder}/Cargo.toml"),
                 &format!(
-                    "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n"
+                    "[package]\nname = \"{name}\"\nversion = \"{version}\"\nedition = \"2024\"\n\n[workspace]\n"
                 ),
             );
             sandbox.write(&format!("{folder}/src/lib.rs"), "");
