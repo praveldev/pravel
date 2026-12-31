@@ -38,8 +38,9 @@ jobs:
       PRAVEL_REQUIRE_UI: "1"
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      # Two recorded messages quote the standard library, hence rust-src. The CLI formats what it writes, hence rustfmt.
-      - run: rustup toolchain install "$PINNED" --profile minimal --component rust-src,rustfmt && rustup default "$PINNED"
+      # Two recorded messages quote the standard library, hence rust-src. The CLI formats and lints, hence the
+      # other two.
+      - run: rustup toolchain install "$PINNED" --profile minimal --component clippy,rust-src,rustfmt && rustup default "$PINNED"
       - run: cargo test --locked --workspace
       - run: cargo test --locked --workspace --all-features
 
@@ -85,5 +86,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - run: rustup toolchain install stable --profile minimal --component rust-src,rustfmt && rustup default stable
+      - run: rustup toolchain install stable --profile minimal --component clippy,rust-src,rustfmt && rustup default stable
       - run: cargo test --locked --workspace
