@@ -522,7 +522,7 @@ fn gr7_a_migrator_that_is_only_named() {
     project.write("src/lib.rs", &library);
     let output = project.generate(PRODUCTS);
     assert!(
-        output.contains("Run `pravel migration:run` to create the table."),
+        output.contains("Run `pravel migration:run --database Main` to create the table."),
         "{output}"
     );
     assert!(!output.contains(".migrations::<"), "{output}");

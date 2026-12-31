@@ -2,6 +2,12 @@
 
 Pravel follows [Semantic Versioning](https://semver.org). Before 1.0, a new minor version may break code, and its entry says what to write instead. Every crate of this repository has the same version.
 
+## Unreleased
+
+`pravel-cli`: `pravel add` with several packages and features failed in a project whose `pravel` has a version, as in the command that `pravel generate resource` prints, with `feature `sqlite` activated for crate `pravel-orm` but the crate wasn't specified`. The same happened when you wrote a version yourself, as in `pravel add serde@1 uuid -F serde/derive`. Until the next release, add the packages that have features one by one: `pravel add pravel-orm -F sqlite,migrations`, then `pravel add pravel-validation`, then `pravel add serde -F derive`.
+
+`pravel-cli`: the `pravel migration:run` that is printed as a next step now has the `--database` and `-p` that it needs, so that it works in an application with several databases.
+
 ## 0.2.0
 
 A handler that takes a whole JSON body as a type, `#[body] dto: Dto`, is faster: the bytes are decoded straight into `Dto`, unless a pipe of the route or of the argument needs the parsed value first. Maps, flattened types, internally tagged and untagged enums, adjacently tagged enums whose keys do not arrive in alphabetical order, and enum variants with named or several fields gain nothing. A struct visitor written by hand now sees the fields in the order of the body. Responses do not change. A `Deserialize` written by hand may now run twice for one request.

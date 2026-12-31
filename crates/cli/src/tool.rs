@@ -380,7 +380,8 @@ pub fn add_calls(task: &Task, project: &Project, package: &Package) -> Result<Ad
     };
     let mut args = Vec::new();
     if !batch.is_empty() {
-        // Cargo reads `package/feature` for several packages, and a plain feature for one.
+        // Cargo reads `package/feature` for several packages, and a plain feature for one. The package must be spelled
+        // as it is among the packages to add, so `serde@1` has the feature `serde@1/derive`.
         let several = batch.len() > 1;
         let own: Vec<String> = batch
             .iter()
@@ -388,7 +389,7 @@ pub fn add_calls(task: &Task, project: &Project, package: &Package) -> Result<Ad
                 let name = dependency.split('@').next().unwrap_or(dependency);
                 let listed = features.get(name).into_iter().flatten();
                 listed.map(move |feature| match several {
-                    true => format!("{name}/{feature}"),
+                    true => format!("{dependency}/{feature}"),
                     false => feature.clone(),
                 })
             })
@@ -888,5 +889,29 @@ mod tests {
             "the feature `other/x` names `other`, which is not among the packages to add"
         );
         fs::remove_dir_all(&repository).ok();
+    }
+
+    /// CA1: with several packages a feature names its package as Cargo gets it, with the version the user wrote or the
+    /// one of `pravel`; a single package has plain features.
+    #[test]
+    fn ca1_c_features_name_the_package_with_its_version() {
+        let line = |args: &[&str]| calls("registry", args).unwrap().args[0].join(" ");
+        assert_eq!(
+            line(&["serde@1", "uuid", "-F", "serde/derive,uuid/v4"]),
+            "add -p app serde@1 uuid --features serde@1/derive,uuid/v4"
+        );
+        assert_eq!(
+            line(&[
+                "pravel-orm",
+                "serde",
+                "-F",
+                "pravel-orm/sqlite,serde/derive"
+            ]),
+            "add -p app pravel-orm@0.6.0 serde --features pravel-orm@0.6.0/sqlite,serde/derive"
+        );
+        assert_eq!(
+            line(&["pravel-orm", "-F", "pravel-orm/sqlite"]),
+            "add -p app pravel-orm@0.6.0 --features sqlite"
+        );
     }
 }

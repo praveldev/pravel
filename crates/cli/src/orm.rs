@@ -892,8 +892,11 @@ fn generate(
     if let Some(error) = value.get("error").and_then(Value::as_str) {
         // The tool points to `migration:run`, which needs a migration first.
         let is_without_file = run.is_first && error.contains("`migration:run` creates the file");
-        let hint = "There is no migration yet: run `pravel migration:create <name>`, then `pravel migration:run`, \
-                    which creates the file, then this command again";
+        let hint = format!(
+            "There is no migration yet: run `{}`, then `{}`, which creates the file, then this command again",
+            command_line("migration:create <name>", arguments),
+            command_line("migration:run", arguments)
+        );
         let error = match is_without_file {
             true => format!("{error}. {hint}"),
             false => error.to_owned(),
@@ -975,15 +978,7 @@ fn generate(
     }
     let closing = match file {
         Some(file) => {
-            let mut next = "pravel migration:run".to_owned();
-            for (option, typed) in [
-                ("--database", arguments.database),
-                ("-p", arguments.package),
-            ] {
-                if let Some(typed) = typed {
-                    next.push_str(&format!(" {option} {}", safe(typed)));
-                }
-            }
+            let next = command_line("migration:run", arguments);
             format!("\nNext steps:\n  read {file}\n  {next}")
         }
         None if code != 0 => "no migration was written".to_owned(),
@@ -1208,6 +1203,21 @@ fn plan_migration(
     Ok(New { plan, file })
 }
 
+/// Returns the line `pravel <command>` to print for the user, with the `--database` and `-p` that this command got:
+/// without them it would not find the same database.
+fn command_line(command: &str, arguments: &Arguments) -> String {
+    let mut line = format!("pravel {command}");
+    for (option, typed) in [
+        ("--database", arguments.database),
+        ("-p", arguments.package),
+    ] {
+        if let Some(typed) = typed {
+            line.push_str(&format!(" {option} {}", safe(typed)));
+        }
+    }
+    line
+}
+
 /// `migration:create`: writes an empty migration and lists it (rule CO9). Everything is written or nothing is.
 fn create(
     arguments: &Arguments,
@@ -1286,9 +1296,10 @@ fn create(
     for note in notes {
         writeln!(out, "{note}").ok();
     }
+    let next = command_line("migration:run", arguments);
     writeln!(
         out,
-        "\nNext steps:\n  write `up` and `down` in {file}\n  pravel migration:run"
+        "\nNext steps:\n  write `up` and `down` in {file}\n  {next}"
     )
     .ok();
     Ok(0)

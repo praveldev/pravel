@@ -515,6 +515,29 @@ fn co25_the_statement() {
     project.refused(&["query", "SELECT 1", "--file", "report.sql"], 2);
 }
 
+/// CO7: the command printed as the next step names the database and the package that were given, so that it chooses
+/// the same ones.
+#[test]
+fn co7_the_next_step_keeps_the_options() {
+    let project = Project::with_database("next-step");
+    project.write("code", "1");
+    let run = project.run(&[
+        "migration:create",
+        "add-stock",
+        "--database",
+        "MainDb",
+        "-p",
+        "shop",
+    ]);
+    assert_eq!(run.code, 0, "{}{}", run.stdout, run.stderr);
+    assert!(
+        run.stdout
+            .ends_with("\n  pravel migration:run --database MainDb -p shop\n"),
+        "{}",
+        run.stdout
+    );
+}
+
 /// CO9 and CO10: without a `Migrator` it is written, the options name it, and the tool is there. A second migration
 /// is added to its list. Nothing is built.
 #[test]

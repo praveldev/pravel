@@ -261,7 +261,8 @@ pub fn plan(
             "The table is created by the migration when the application starts.".to_owned()
         }
         (None, false, true) => format!(
-            "`{marker}` does not run its migrations at the start. Run `pravel migration:run` to create the table."
+            "`{marker}` does not run its migrations at the start. Run `pravel migration:run --database {marker}` to \
+             create the table."
         ),
         (None, false, false) => format!(
             "note: nothing runs the migrations of `{marker}` yet. Add `{}` to its `OrmOptions`",
