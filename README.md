@@ -175,7 +175,7 @@ How to read them:
 
 Compare figures from one run with each other, not with those of another machine.
 
-pravel stays small on purpose: at most 25,250 lines for the framework itself, so that one person can read all of it in a few days. Databases, authentication and queues are not in it: they are [extension crates](#extension-crates) on top.
+pravel stays small on purpose: at most 25,800 lines for the framework itself, so that one person can read all of it in a few days. Databases, authentication and queues are not in it: they are [extension crates](#extension-crates) on top.
 
 ## Try it
 
