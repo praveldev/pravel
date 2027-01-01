@@ -838,6 +838,13 @@ impl FilesController {
         Ok(StreamableFile::from_file(file).await)
     }
 
+    /// SS5-a: a file that no test writes.
+    #[get("missing")]
+    async fn missing(&self) -> Result<StreamableFile> {
+        let file = tokio::fs::File::open(temp_file("missing")).await?;
+        Ok(StreamableFile::from_file(file).await)
+    }
+
     /// SS5-b: bytes with a type and a disposition.
     #[get("csv")]
     fn csv(&self) -> StreamableFile {
@@ -889,7 +896,7 @@ async fn ss5_a_a_file_from_disk() {
 #[tokio::test]
 async fn ss5_a_a_missing_file_is_an_error() {
     let router = serve::<FilesModule>().await;
-    let answer = call("GET", "/files/big").send(&router).await;
+    let answer = call("GET", "/files/missing").send(&router).await;
     assert_eq!(answer.status, 500);
 }
 
