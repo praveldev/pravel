@@ -1,0 +1,23 @@
+error: duplicate serde attribute `rename_all`
+ --> tests/ui/if_r8_beside_serde.rs:7:9
+  |
+7 | #[serde(rename_all = "lowercase")]
+  |         ^^^^^^^^^^
+
+error: duplicate serde attribute `skip_serializing`
+  --> tests/ui/if_r8_beside_serde.rs:16:13
+   |
+16 |     #[serde(skip)]
+   |             ^^^^
+
+error: duplicate serde attribute `default`
+  --> tests/ui/if_r8_beside_serde.rs:19:13
+   |
+19 |     #[serde(default)]
+   |             ^^^^^^^
+
+error: duplicate serde attribute `rename`
+  --> tests/ui/if_r8_beside_serde.rs:22:13
+   |
+22 |     #[serde(rename = "e")]
+   |             ^^^^^^

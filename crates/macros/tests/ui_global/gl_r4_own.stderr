@@ -1,0 +1,45 @@
+error[E0283]: type annotations needed
+  --> tests/ui_global/gl_r4_own.rs:22:23
+   |
+22 | #[module(providers = [Users, Database])]
+   |                       ^^^^^ cannot infer type
+   |
+note: multiple `impl`s satisfying `__PravelUsersModuleScope: Resolve<Database, _>` found
+  --> tests/ui_global/gl_r4_own.rs:22:30
+   |
+22 | #[module(providers = [Users, Database])]
+   | -----------------------------^^^^^^^^--- in this attribute macro expansion
+23 | pub struct UsersModule;
+   |            ^^^^^^^^^^^
+   = note: required for `std::sync::Arc<Database>` to implement `ResolveFrom<__PravelUsersModuleScope, _>`
+   = note: required for `(std::sync::Arc<Database>,)` to implement `ResolveAll<__PravelUsersModuleScope, (_,)>`
+note: required by a bound in `pravel::inject`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub async fn inject<T, S, V>(scope: &S) -> Result<T>
+...
+   |     T::Dependencies: ResolveAll<S, V>,
+   |                      ^^^^^^^^^^^^^^^^ required by this bound in `inject`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0283]: type annotations needed
+  --> tests/ui_global/gl_r4_own.rs:22:23
+   |
+22 | #[module(providers = [Users, Database])]
+   |                       ^^^^^ cannot infer type
+   |
+note: multiple `impl`s satisfying `__PravelUsersModuleScope: Resolve<Database, _>` found
+  --> tests/ui_global/gl_r4_own.rs:22:30
+   |
+22 | #[module(providers = [Users, Database])]
+   | -----------------------------^^^^^^^^--- in this attribute macro expansion
+23 | pub struct UsersModule;
+   |            ^^^^^^^^^^^
+   = note: required for `std::sync::Arc<Database>` to implement `ResolveFrom<__PravelUsersModuleScope, _>`
+   = note: required for `(std::sync::Arc<Database>,)` to implement `ResolveAll<__PravelUsersModuleScope, (_,)>`
+note: required by a bound in `dependency_depth`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub const fn dependency_depth<D: ResolveAll<S, V>, S: Sync, V>() -> usize {
+   |                                  ^^^^^^^^^^^^^^^^ required by this bound in `dependency_depth`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -7,7 +7,6 @@ mod common;
 
 use common::Fakes;
 use pravel::prelude::*;
-use serde_json::json;
 use shop::messages::{ORDER_PLACED, OrderPlaced, QuoteShipping, ShippingQuote, quote_shipping};
 
 /// E13: a quote has a base and an amount for each piece; a country without delivery is an error with a code.

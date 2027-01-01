@@ -71,7 +71,7 @@ What happens to a request is fixed too, and it is the order of NestJS:
 
 ![The path of a request: middleware, guards, interceptors, pipes, the handler, the interceptors in reverse order, the response. An error after the middleware goes to the nearest matching exception filter.](https://raw.githubusercontent.com/praveldev/pravel/main/assets/pipeline.png)
 
-> **Status: in development and not ready for production.** The version is 0.2.0. HTTP, the macros, configurable modules, custom decorators, middleware, versioning, event streams, request scope, microservices, `pravel-testing` and the CLI work. The counterparts of the NestJS packages are [repositories of their own](#extension-crates). The API may still change before 1.0: see the [changelog](CHANGELOG.md) and the [roadmap](#roadmap).
+> **Status: in development and not ready for production.** The code here is 0.3.0, and 0.2.0 is the version on crates.io. HTTP, the macros, configurable modules, custom decorators, middleware, versioning, event streams, request scope, microservices, `pravel-testing` and the CLI work. The counterparts of the NestJS packages are [repositories of their own](#extension-crates). The API may still change before 1.0: see the [changelog](CHANGELOG.md) and the [roadmap](#roadmap).
 
 ## Why I am building this
 
@@ -175,7 +175,7 @@ How to read them:
 
 Compare figures from one run with each other, not with those of another machine.
 
-pravel stays small on purpose: at most 24,500 lines for the framework itself, so that one person can read all of it in a few days. Databases, authentication and queues are not in it: they are [extension crates](#extension-crates) on top.
+pravel stays small on purpose: at most 25,250 lines for the framework itself, so that one person can read all of it in a few days. Databases, authentication and queues are not in it: they are [extension crates](#extension-crates) on top.
 
 ## Try it
 
@@ -198,7 +198,7 @@ To use it in a project that you made by hand, add it to `Cargo.toml`:
 
 ```toml
 [dependencies]
-pravel = "0.2.0"
+pravel = "0.3.0"
 ```
 
 **Without macros.** Every macro has a hand-written form that uses the same public API, and both forms work together. To leave the macros out completely, add `default-features = false` to the `pravel` dependency.
@@ -227,7 +227,9 @@ Everything in this table is in this repository, except WebSockets.
 | Metadata | `@SetMetadata()`, `Reflector`, `ExecutionContext` | `#[set_metadata]`, `Reflector`, `ExecutionContext` |
 | Versioning | `enableVersioning()`, `@Version()`, `VERSION_NEUTRAL` | `enable_versioning(VersioningOptions)`, with versions in the URI, a header or `Accept`; `#[version]`, `VERSION_NEUTRAL` |
 | Streams and files | `@Sse()`, `MessageEvent`, `StreamableFile` | `Reply::sse`, `MessageEvent`, `StreamableFile` |
-| Lifecycle | `OnModuleInit`, `OnApplicationBootstrap`, `OnModuleDestroy`, `BeforeApplicationShutdown`, `OnApplicationShutdown` | Traits with the same names, and graceful shutdown |
+| Lifecycle | `OnModuleInit`, `OnApplicationBootstrap`, `OnModuleDestroy`, `BeforeApplicationShutdown`, `OnApplicationShutdown` | Methods of the class, `async fn on_module_init()` and the others, and graceful shutdown |
+| Global modules | `@Global()` | `#[global]`, with the feature `global`; for what nearly every module needs |
+| Data | Classes, `interface`, `@Exclude()`, `@Expose()` | `#[dto]`, `#[entity]`, `#[interface]`, `#[exclude]`, `#[expose]`: an application names neither serde nor schemars |
 | Application | `NestFactory.create()`, `createApplicationContext()`, `setGlobalPrefix()` with `exclude`, `httpsOptions` | `Factory::create()`, `create_application_context()`, `set_global_prefix()` and `set_global_prefix_excluding()`, `set_https_options()` with the feature `tls` |
 | Microservices | `@MessagePattern()`, `@EventPattern()`, `@Payload()`, `@Ctx()` | `#[message_pattern]`, `#[event_pattern]`, `#[payload]`, `#[ctx]`, with the feature `microservices` |
 | Client address and raw body | `@Ip()`, `rawBody` | `ctx.extension::<SocketAddr>()`, `HttpRequest::take_body` |
@@ -257,7 +259,7 @@ matching exception filter:
 | NestJS | Crate | What it does |
 |---|---|---|
 | `@nestjs/config` | [`pravel-config`](https://github.com/praveldev/config) | Settings from `.env` and the environment as a typed struct |
-| `class-validator` | [`pravel-validation`](https://github.com/praveldev/validation) | `#[derive(Validate)]` |
+| `class-validator` | [`pravel-validation`](https://github.com/praveldev/validation) | `#[dto]` and `#[derive(Validate)]` |
 | `@nestjs/terminus` | [`pravel-terminus`](https://github.com/praveldev/terminus) | Health checks |
 | `@nestjs/schedule` | [`pravel-schedule`](https://github.com/praveldev/schedule) | Cron jobs, intervals, timeouts |
 | `@nestjs/event-emitter` | [`pravel-event-emitter`](https://github.com/praveldev/event-emitter) | Events inside the process |
@@ -274,7 +276,7 @@ matching exception filter:
 | `@nestjs/websockets` | [`pravel-websockets`](https://github.com/praveldev/websockets) | Gateways |
 | none (Electron) | [`pravel-app`](https://github.com/praveldev/app) | A desktop window on Tauri; used on Linux, on macOS only its tests ran, Windows never tried |
 
-Each crate has its own repository, outside the core, and the version of the pravel it belongs to. What needs a server has been tested with Redis 8, NATS 2 and PostgreSQL 17, on one machine. `pravel-orm` has never been run against MySQL. The README of each repository says what its crate does not do.
+Each crate has its own repository, outside the core, and the version of the pravel it belongs to. What needs a server has been tested with Redis 8, NATS 2 and PostgreSQL 17, on one machine. `pravel-orm` has only a small suite for MySQL 8.4. The README of each repository says what its crate does not do.
 
 ## What the compiler checks
 
@@ -295,7 +297,7 @@ Each crate has its own repository, outside the core, and the version of the prav
 | A singleton that asks for a request-scoped class | No: it takes `Arc<RequestProvider<T>>` or receives the value as an argument |
 | Two routes of one method and path that answer the same version, or `#[version]` without `enable_versioning` | **Yes**, but `init` and `listen` return a duplicate route error |
 
-You do not register lifecycle hooks: `#[module]` finds them. In a hand-written module, some mistakes are not found, such as a hook that is never registered.
+You do not register lifecycle hooks: a method named like one, such as `on_module_init`, in a block of a class is a hook, and `#[module]` finds it. In a block without an attribute such a method never runs; `pravel lint` warns about it. In a hand-written module, some mistakes are not found, such as a hook that is never registered.
 
 Duplicate and invalid routes are found when the application starts. A controller listed in two modules counts as a duplicate. To see whether a controller is registered, look for its routes in the startup log.
 
@@ -333,7 +335,7 @@ Duplicate and invalid routes are found when the application starts. A controller
 
 These do not exist, and will not, because they hide wiring from the compiler or need a runtime container:
 
-- `@Global()` and `isGlobal`: a global module hides which module needs which provider
+- `isGlobal` of a configurable module: which modules are global is fixed when the application compiles
 - `forwardRef`: a cycle between providers or modules does not compile
 - `@Optional()`: a missing provider is an error
 - String tokens: a token is a type, or `dyn Trait`
@@ -359,7 +361,8 @@ These do not exist, and will not, because they hide wiring from the compiler or 
 |---|---|---|
 | 0.1.0 | Everything in [Standard features](#standard-features): modules, the request pipeline, macros with tests for their compile errors, microservices over TCP, `pravel-testing` and the CLI. With it, the 16 [extension crates](#extension-crates) | Released |
 | 0.2.0 | A faster JSON body and fewer allocations; an application must be started by `#[pravel::main]`; limits on connections and on the body of a route; more generators, `check`, `info`, the commands for the database and Windows support in the CLI; desktop windows with [`pravel-app`](https://github.com/praveldev/app) | Released |
-| 0.x | What real applications show to be missing or wrong. A minor version may break code; the [changelog](CHANGELOG.md) says how to change it | Next |
+| 0.3.0 | Less to write: `#[interface]` in place of serde, lifecycle hooks in the class, `#[global]` modules, rows that answer without a derive, `#[column]` and `find(condition)` in [`pravel-orm`](https://github.com/praveldev/orm) | Next |
+| 0.x | What real applications show to be missing or wrong. A minor version may break code; the [changelog](CHANGELOG.md) says how to change it | Later |
 | 1.0 | Stable API | Only once a real application runs well on pravel and the API has been stable across several 0.x releases |
 
 The extension crates each wrap an existing Rust library and live outside the core.

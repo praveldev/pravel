@@ -1,7 +1,7 @@
 //! Unit tests of `#[injectable]` on token streams.
 
 use super::*;
-use crate::support::testing::{assert_contains, assert_errors, messages};
+use crate::testing::{assert_contains, assert_errors, messages};
 
 /// Expands `#[injectable]` without arguments.
 fn injectable(item: TokenStream) -> TokenStream {

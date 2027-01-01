@@ -1,0 +1,23 @@
+error: a lifecycle hook returns a result, and an error stops the start: write `async fn on_module_init() -> Result<()>`
+  --> tests/ui/hk_x1_no_result.rs:10:14
+   |
+10 |     async fn on_module_init() {
+   |              ^^^^^^^^^^^^^^
+
+error: a lifecycle hook returns a result, and an error stops the start: write `async fn on_application_bootstrap() -> Result<()>`
+  --> tests/ui/hk_x1_no_result.rs:15:38
+   |
+15 |     fn on_application_bootstrap() -> () {
+   |                                      ^^
+
+error: a lifecycle hook returns a result, and an error is logged: write `async fn on_module_destroy() -> Result<()>`
+  --> tests/ui/hk_x1_no_result.rs:20:14
+   |
+20 |     async fn on_module_destroy() {
+   |              ^^^^^^^^^^^^^^^^^
+
+error: a lifecycle hook returns a result, and an error is logged: write `async fn on_application_shutdown() -> Result<()>`
+  --> tests/ui/hk_x1_no_result.rs:25:14
+   |
+25 |     async fn on_application_shutdown() {
+   |              ^^^^^^^^^^^^^^^^^^^^^^^

@@ -5,7 +5,7 @@ description: "Write, extend and debug server applications with Pravel, the Rust 
 
 # Pravel
 
-NestJS structure on Axum, wired at compile time. Names are those of NestJS in Rust spelling (`onModuleInit` is `on_module_init`). Needs Rust 1.100 or newer. Version 0.2.0 is on crates.io, and all crates of pravel in one application have the same version.
+NestJS structure on Axum, wired at compile time. Names are those of NestJS in Rust spelling (`onModuleInit` is `on_module_init`). Needs Rust 1.100 or newer. This is the skill of version 0.3.0, and all crates of pravel in one application have the same version.
 
 ## Start and grow a project
 
@@ -29,7 +29,6 @@ pravel info --json                # modules, classes with what they need, routes
 pravel start --watch              # port 3000
 pravel format && pravel check --json   # format, lint and tests in one result
 pravel add pravel-cache           # an extension, in the version of pravel
-pravel add serde --features derive
 pravel add app                    # a desktop window on Tauri (pravel-app)
 pravel update --skills            # after an upgrade: the skills in .claude/skills
 pravel build desktop              # its installers; needs cargo install tauri-cli
@@ -49,12 +48,10 @@ By hand, in `Cargo.toml`. All crates of pravel in one application must come from
 
 ```toml
 [dependencies]
-pravel = "0.2.0"   # features: microservices, tls
-serde = { version = "1", features = ["derive"] }
+pravel = "0.3.0"   # features: microservices, tls, global
 
 [dev-dependencies]
-pravel-testing = "0.2.0"
-serde_json = "1"
+pravel-testing = "0.3.0"
 tokio = { version = "1", features = ["macros", "rt"] }
 ```
 
@@ -69,11 +66,9 @@ use std::sync::Mutex;
 
 use pravel::prelude::*;
 use pravel_testing::{Test, request};
-use serde::{Deserialize, Serialize};
-use serde_json::json;
 
 /// The body of `POST /cats`.
-#[derive(Deserialize)]
+#[interface(request)]
 pub struct CreateCatDto {
     name: String,
 }
@@ -86,7 +81,8 @@ impl Validate for CreateCatDto {
 }
 
 /// A cat, as the API shows it.
-#[derive(Clone, Serialize)]
+#[interface(response)]
+#[derive(Clone)]
 pub struct Cat {
     id: u64,
     name: String,
@@ -200,7 +196,7 @@ async fn main() -> Result<(), AppError> {
 | A dependency | `fn constructor(cats: CatsService, clock: dyn Clock);` in the block, or `Arc<CatsService>` as a parameter of `new` |
 | An interface as a token | `{ provide: dyn Clock, use_class: SystemClock }`; the trait needs `Send + Sync` |
 | A value, a factory, a second name | `use_value: Config { .. }`; `use_factory: \|c: Arc<Config>\| async move { .. }, inject: [Config]`; `use_existing: PgRepository` |
-| Something asynchronous at startup | `new` may be `async` and return `Result<Self>`; or `impl OnModuleInit` |
+| Something at startup or shutdown | `async fn on_module_init() -> Result<()>` in the block of the class; also `on_application_bootstrap`, `on_module_destroy`, `before_application_shutdown`, `on_application_shutdown`. Or an `async fn new(..) -> Result<Self>` |
 | Guard, interceptor, pipe, filter | `CanActivate`, `Interceptor`, `PipeTransform`, `ExceptionFilter`, bound with `#[use_guards(A, B)]`, `#[use_interceptors]`, `#[use_pipes]`, `#[use_filters]` |
 | The same for every route | `{ provide: APP_GUARD, use_class: AuthGuard }`, also `APP_INTERCEPTOR`, `APP_PIPE`, `APP_FILTER`; or `app.use_global_guards(..)` |
 | Metadata for a guard | `static ROLES: MetadataKey<Vec<String>> = MetadataKey::new("roles");`, `#[set_metadata(ROLES, ..)]`, `Reflector::get_all_and_override` |
@@ -225,6 +221,7 @@ Order of a request: middleware, guards, interceptors, pipes, handler, intercepto
 | ``cannot find type `X` `` at an `#[injectable]` block | The block reads a field: add `fn constructor(..);` or write the struct |
 | ``no method named `x` found`` on a service | The method never uses `self`: write `&self` |
 | ``cannot tell which of `a` and `b` is the body`` | Add `#[body]` or `#[query]` to one of them |
+| ``conflicting implementations of trait `OnModuleInit` `` (E0119) | The hook is in the block of the class and in an `impl OnModuleInit`: keep the first |
 | ``route .. is declared twice`` when it starts | One path in two controllers, or one controller in two modules |
 
 `pravel check --json` prints one line: `ok`, the state of `format`, `lint` and `test`, and `problems`, each with `step`, `level`, `message`, and where known `file`, `line`, `code`, `test` and `details`, which hold the fix. `test` is `skipped` until the code compiles.
@@ -243,7 +240,74 @@ Fix the first error and build again: one mistake is often reported twice. The li
 - Start an application with `#[pravel::main]` only. Under `#[tokio::main]` it stops with `AppError::NotStartedByMain`. Tests keep `#[tokio::test]`, with `pravel-testing` as a dev-dependency.
 - An application that calls `tokio::spawn` or `tokio::time` itself adds `tokio`; `#[pravel::main]` does not need it.
 - In tests, replace what touches the outside: `.override_provider::<dyn Clock>().use_value(Arc::new(FixedClock))` before `.compile()`. A concrete class can only be replaced by a value of the same class.
-- There is no `@Global`. When most features need the same imports, write `#[module(imports = [ConfigModule, DatabaseModule], exports = [Config, DatabaseService])] pub struct SharedModule;` and give a feature `imports = [SharedModule]`, not those modules as well: two sources of a type it needs are E0283, "multiple `impl`s satisfying". `exports` lists types, not modules. The modules inside never import `SharedModule` (a cycle). No controllers in it; the root still imports every feature.
+- **Import the module that exports the provider.** `#[global]` is only for what nearly every module needs, such as
+  configuration, logging and the database connection; put it on a module that exists, and list that module in the root. Do not make a
+  module global to silence "this module does not provide `X`", and do not add a `SharedModule` that nobody asked for.
+  It needs `features = ["global"]` on `pravel`. A module that provides or imports a type that is global too is E0283:
+  remove one of them. A global module lists in `imports` what it needs, also other global ones. A library crate does not
+  see the globals of an application.
+
+```rust,ignore
+// Wrong: one feature needs it, so it is not global
+#[global]
+#[module(providers = [CatsService], exports = [CatsService])]
+pub struct CatsModule;
+
+// Right
+#[module(providers = [CatsService], exports = [CatsService])]
+pub struct CatsModule;
+#[module(imports = [CatsModule], controllers = [DogsController])]
+pub struct DogsModule;
+```
+
+- **A lifecycle hook is a method of the class. Do not write a separate `impl OnModuleInit for X`.** The block needs
+  its attribute (`#[injectable]`, `#[controller]`, `#[gateway]`, `#[commands]`, or `#[module]` for a module): in a block without one,
+  the method compiles and never runs. No `pub`, no call by hand. A shutdown hook may take
+  `signal: Option<ShutdownSignal>`. This holds for a class of `use_value` or `use_factory` too. Shutdown hooks need `app.enable_shutdown_hooks()` to run on Ctrl+C.
+
+```rust,ignore
+// Wrong: a second block
+#[injectable]
+impl OnModuleInit for Database {
+    async fn on_module_init() -> Result<()> { self.connect().await }
+}
+
+// Wrong: no attribute, so it never runs
+impl Database {
+    async fn on_module_init(&self) -> Result<()> { self.connect().await }
+}
+
+// Right
+#[injectable]
+impl Database {
+    fn constructor(config: Config);
+
+    async fn on_module_init() -> Result<()> { self.connect().await }
+}
+```
+
+- **Do not add `serde`, `serde_json` or `schemars`, and do not derive `Serialize`, `Deserialize` or `JsonSchema`.** The macros
+  do it: `#[entity]` for a row, `#[dto]` for a request or an answer, `#[interface]` for all other data, such as the
+  claims of a token, a message or a job. `json!` and `Value` are in the prelude.
+- `#[interface]` goes on a struct or an enum. A trait, such as `Clock` behind `dyn Clock`, has no attribute.
+- On fields: `#[exclude]` (never written), `#[expose(name = "firstName")]`, `#[default]` or `#[default(20)]`, `#[flatten]`. For
+  the whole type: `camel_case`, `snake_case`, `lowercase`, `forbid_non_whitelisted`, as in `#[dto(camel_case)]`.
+  `camel_case` on an enum renames variants, not the fields inside them. Use `#[serde(..)]` only for what is not in this
+  list; it needs no import.
+- An entity can be returned by a handler as it is: a secret needs `#[exclude]` or a type of its own.
+
+```rust,ignore
+// Wrong
+use serde::{Deserialize, Serialize};
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JwtPayload { pub user_id: i64 }
+
+// Right
+#[interface(camel_case)]
+pub struct JwtPayload { pub user_id: i64 }
+```
+
 - Do not look for `forwardRef`, string tokens, `@Optional`, `ModuleRef` or transient scope: they do not exist on purpose.
 
 ## Extensions

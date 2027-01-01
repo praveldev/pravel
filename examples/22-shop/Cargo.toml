@@ -13,16 +13,14 @@ default-run = "shop"
 workspace = true
 
 [dependencies]
-pravel = { workspace = true, features = ["microservices"] }
+pravel = { workspace = true, features = ["global", "microservices"] }
 pravel-auth.workspace = true
 pravel-config = { workspace = true, features = ["validation"] }
 pravel-openapi.workspace = true
-pravel-orm = { workspace = true, features = ["postgres"] }
+pravel-orm = { workspace = true, features = ["openapi", "postgres"] }
 pravel-terminus.workspace = true
 pravel-throttler.workspace = true
 pravel-validation = { workspace = true, features = ["openapi"] }
-serde.workspace = true
-serde_json.workspace = true
 # For the migrations in `migrations/`, which `sqlx::migrate!` reads.
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "macros", "migrate"] }
 tokio = { workspace = true, features = ["rt", "sync", "time"] }

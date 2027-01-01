@@ -1,0 +1,5 @@
+error: the lists of a module go on its struct. On a block, write `#[module]` alone
+ --> tests/ui/hk_x12_module_arguments.rs:9:10
+  |
+9 | #[module(providers = [Database])]
+  |          ^^^^^^^^^^^^^^^^^^^^^^

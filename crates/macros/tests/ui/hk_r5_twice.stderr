@@ -1,0 +1,8 @@
+error[E0119]: conflicting implementations of trait `pravel::OnModuleInit` for type `Database`
+  --> tests/ui/hk_r5_twice.rs:17:1
+   |
+10 |     async fn on_module_init() -> Result<()> {
+   |              -------------- first implementation here
+...
+17 | impl OnModuleInit for Database {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ conflicting implementation for `Database`

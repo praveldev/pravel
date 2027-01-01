@@ -1,0 +1,19 @@
+error: `#[global]` needs the feature `global`: `pravel = { version = "..", features = ["global"] }`
+  --> tests/ui/gl_x1_feature.rs:10:1
+   |
+10 | #[global]
+   | ^^^^^^^^^
+   |
+   = note: this error originates in the attribute macro `global` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: `#[global]` needs the feature `global`: `pravel = { version = "..", features = ["global"] }`
+  --> tests/ui/gl_x1_feature.rs:16:1
+   |
+16 | #[global(all)]
+   | ^^^^^^^^^^^^^^
+
+error: `#[global]` takes no arguments
+  --> tests/ui/gl_x1_feature.rs:16:10
+   |
+16 | #[global(all)]
+   |          ^^^

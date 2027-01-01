@@ -1,0 +1,63 @@
+error[E0277]: a request-scoped class has no lifecycle hooks
+  --> tests/ui/hk_x10_further_block.rs:19:6
+   |
+18 | #[injectable]
+   | ------------- in this attribute macro expansion
+19 | impl Tenant {
+   |      ^^^^^^ this class has `scope = REQUEST`
+   |
+help: the trait `_::__PravelSingleton` is not implemented for `_::__PravelRequest`
+  --> tests/ui/hk_x10_further_block.rs:19:6
+   |
+18 | #[injectable]
+   | ------------- in this attribute macro expansion
+19 | impl Tenant {
+   |      ^^^^^^
+   = note: put the hook in a class without `scope = REQUEST`
+help: the trait `_::__PravelSingleton` is implemented for `()`
+  --> tests/ui/hk_x10_further_block.rs:19:6
+   |
+18 | #[injectable]
+   | ------------- in this attribute macro expansion
+19 | impl Tenant {
+   |      ^^^^^^
+note: required by a bound in `_::__pravel_singleton`
+  --> tests/ui/hk_x10_further_block.rs:19:6
+   |
+18 | #[injectable]
+   | ------------- in this attribute macro expansion
+19 | impl Tenant {
+   |      ^^^^^^ required by this bound in `__pravel_singleton`
+   = note: this error originates in the attribute macro `injectable` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: a request-scoped class has no lifecycle hooks
+  --> tests/ui/hk_x10_further_block.rs:38:52
+   |
+37 | #[injectable]
+   | ------------- in this attribute macro expansion
+38 | impl<T: Send + Sync + 'static> OnModuleDestroy for Rows<T> {
+   |                                                    ^^^^ this class has `scope = REQUEST`
+   |
+help: the trait `_::__PravelSingleton` is not implemented for `_::__PravelRequest`
+  --> tests/ui/hk_x10_further_block.rs:38:52
+   |
+37 | #[injectable]
+   | ------------- in this attribute macro expansion
+38 | impl<T: Send + Sync + 'static> OnModuleDestroy for Rows<T> {
+   |                                                    ^^^^
+   = note: put the hook in a class without `scope = REQUEST`
+help: the trait `_::__PravelSingleton` is implemented for `()`
+  --> tests/ui/hk_x10_further_block.rs:38:52
+   |
+37 | #[injectable]
+   | ------------- in this attribute macro expansion
+38 | impl<T: Send + Sync + 'static> OnModuleDestroy for Rows<T> {
+   |                                                    ^^^^
+note: required by a bound in `_::__pravel_singleton`
+  --> tests/ui/hk_x10_further_block.rs:38:52
+   |
+37 | #[injectable]
+   | ------------- in this attribute macro expansion
+38 | impl<T: Send + Sync + 'static> OnModuleDestroy for Rows<T> {
+   |                                                    ^^^^ required by this bound in `__pravel_singleton`
+   = note: this error originates in the attribute macro `injectable` (in Nightly builds, run with -Z macro-backtrace for more info)

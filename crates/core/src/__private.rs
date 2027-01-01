@@ -19,9 +19,11 @@ use pravel_common::{
 
 use crate::{
     DescribedBy, Discoverable, Injectable, Injected, ModuleBuilder, ParamInfo, ParamSource,
-    ResolveAll, RoutePipes, TypeDescription, Typed, inject,
+    ResolveAll, RoutePipes, TypeDescription, Typed, dependency_depth, inject, module::larger,
 };
 
+// What `#[interface]` derives through. By hand: derive the traits from `pravel::serde`.
+pub use pravel_common::serde;
 // For `pravel-app`, and for the tests of the crates that cannot use `pravel::run`. By hand: call `pravel::run`.
 pub use crate::start::{CHECKED as START_IS_CHECKED, mark_started};
 
@@ -62,11 +64,16 @@ impl InjectableCache {
     note = "`Controller::Injectables` must be a tuple of `Arc<_>` of injectable enhancers"
 )]
 pub trait InjectableList<S, V>: Send + Sized {
+    /// Depth of the deepest enhancer. Computing it for a cycle does not compile.
+    const DEPTH: usize;
+
     /// Creates or reuses the enhancers left to right. Fails with the first error.
     fn create(cache: &mut InjectableCache, scope: &S) -> impl Future<Output = Result<Self>> + Send;
 }
 
 impl<S: Sync> InjectableList<S, ()> for () {
+    const DEPTH: usize = 0;
+
     /// Creates nothing.
     async fn create(_cache: &mut InjectableCache, _scope: &S) -> Result<Self> {
         Ok(())
@@ -81,6 +88,12 @@ macro_rules! impl_injectable_list {
         where
             $($item::Dependencies: ResolveAll<S, $source>,)+
         {
+            const DEPTH: usize = {
+                let depth = 0;
+                $(let depth = larger(depth, dependency_depth::<$item::Dependencies, S, $source>());)+
+                depth
+            };
+
             /// Creates or reuses the enhancers left to right. Fails with the first error.
             async fn create(cache: &mut InjectableCache, scope: &S) -> Result<Self> {
                 Ok(($(cache.get_or_create::<$item, S, $source>(scope).await?,)+))

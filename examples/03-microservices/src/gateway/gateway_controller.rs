@@ -1,7 +1,6 @@
 //! The HTTP routes of the gateway.
 
 use pravel::prelude::*;
-use serde_json::json;
 
 use super::{ClientErrorFilter, Math};
 use crate::math::Calculation;

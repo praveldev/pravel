@@ -5,7 +5,6 @@ use std::sync::Arc;
 use pravel::prelude::*;
 use pravel_orm::{Database, OrmOptions};
 use pravel_testing::{Test, request};
-use serde_json::json;
 
 use shop::database::MainDb;
 use shop::migrations::Migrator;

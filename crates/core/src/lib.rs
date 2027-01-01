@@ -26,6 +26,9 @@ mod discovery;
 mod dynamic_tests;
 mod error;
 mod factory;
+mod global;
+#[cfg(test)]
+mod global_tests;
 mod graph;
 mod handler;
 mod injector;
@@ -73,6 +76,7 @@ pub use describe::{
 pub use discovery::{Discoverable, Discovered};
 pub use error::AppError;
 pub use factory::Factory;
+pub use global::{Global, ImportGlobal, ViaGlobal, global};
 pub use handler::Handler;
 pub use injector::{
     DependencyList, Import, Injectable, Injected, Own, ProviderCell, Resolve, ResolveAll,

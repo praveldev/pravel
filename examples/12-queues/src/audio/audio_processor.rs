@@ -4,10 +4,9 @@ use std::sync::{Mutex, PoisonError};
 
 use pravel::prelude::*;
 use pravel_queue::{Job, JobData, process};
-use serde::{Deserialize, Serialize};
 
 /// The jobs of the queue `audio`.
-#[derive(Serialize, Deserialize)]
+#[interface]
 pub struct Transcode {
     /// The file to transcode.
     pub file: String,

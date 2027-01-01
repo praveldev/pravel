@@ -8,10 +8,10 @@ use std::{
 };
 
 use pravel::prelude::*;
-use serde::Serialize;
 
 /// A row of the cats table.
-#[derive(Debug, Clone, Serialize)]
+#[interface(response)]
+#[derive(Debug, Clone)]
 pub struct Cat {
     /// Primary key.
     pub id: i64,
@@ -68,6 +68,20 @@ impl Database {
         }
     }
 
+    /// Connects. Never fails here; a real client would return its connection error.
+    async fn on_module_init() -> Result<()> {
+        self.lock().connected = true;
+        tracing::info!("Database connected");
+        Ok(())
+    }
+
+    /// Closes the connection. This hook runs after the last request, so no handler loses its database.
+    async fn on_application_shutdown(signal: Option<ShutdownSignal>) -> Result<()> {
+        self.lock().connected = false;
+        tracing::info!("Database closed (signal: {signal:?})");
+        Ok(())
+    }
+
     /// Reports whether the client is connected.
     pub fn is_connected() -> bool {
         self.lock().connected
@@ -104,25 +118,5 @@ impl Database {
     /// Locks the state, even after a panic in another thread that held the lock.
     fn lock() -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-}
-
-#[injectable]
-impl OnModuleInit for Database {
-    /// Connects. Never fails here; a real client would return its connection error.
-    async fn on_module_init() -> Result<()> {
-        self.lock().connected = true;
-        tracing::info!("Database connected");
-        Ok(())
-    }
-}
-
-#[injectable]
-impl OnApplicationShutdown for Database {
-    /// Closes the connection. This hook runs after the last request, so no handler loses its database.
-    async fn on_application_shutdown(signal: Option<ShutdownSignal>) -> Result<()> {
-        self.lock().connected = false;
-        tracing::info!("Database closed (signal: {signal:?})");
-        Ok(())
     }
 }

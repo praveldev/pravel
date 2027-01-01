@@ -4,6 +4,7 @@
 //!
 //! The `macros` feature, on by default, adds the attribute macros. Everything also works without them.
 //! The `microservices` feature, off by default, adds message handlers, clients and the TCP transport.
+//! The `global` feature, off by default, is for applications with `#[global]` modules.
 
 // The exports are listed by name, so that an item added to a member crate does not become public here without
 // a decision.
@@ -26,21 +27,25 @@ pub use pravel_common::{
     StreamableFile, UnauthorizedException, UnprocessableEntityException,
     UnsupportedMediaTypeException, Uri, Validate, ValidationPipe, Value, default_exception_reply,
 };
+/// The crates behind the data of an application: serialization and JSON. The versions are those of pravel.
+pub use pravel_common::{serde, serde_json};
+/// Writes a JSON value: `json!({ "id": 1 })`. Also in the prelude, beside [`Value`].
+pub use serde_json::json;
 // `Factory` is defined below: it creates applications on Axum, which the one of `pravel_core` does not know.
 pub use pravel_core::{
     App, AppError, ApplicationContext, Arg, Chain, CompiledHandler, CompiledRoute, ConnectedServer,
     ContextArg, Controller, ControllerBuilder, CustomArg, Decorators, DependencyList, DescribedBy,
-    Discoverable, Discovered, Export, GlobalEnhancers, GuardRejection, Handler, HandlerRegistry,
-    HandlerTypes, HttpAdapter, HttpRoutes, HttpTrigger, HttpsOptions, Identity, Import, Injectable,
-    Injected, ListenAddress, MetadataTarget, MiddlewareBinding, Module, ModuleBuilder,
-    ModuleImports, ModuleOptions, NoHttp, NotFoundHandler, OptionsModule, Own, ParamInfo,
-    ParamSource, ParamSources, Pipeline, ProviderCell, Reflector, RequestProvider, RequestScoped,
-    RequestScopedArg, Resolve, ResolveAll, ResolveFrom, Route, RouteBuilder, RouteDescription,
-    RouteInfo, RoutePipes, RouteTree, RouteTrigger, RouterModule, Routes, RunningServer,
-    ServeOptions, ShutdownHandle, TransportTrigger, TypeDescription, TypeRef, Typed, TypedArg,
-    VERSION_NEUTRAL, Version, VersioningOptions, body, body_field, context, custom, custom_typed,
-    dependency_depth, header, inject, module_depth, param, payload, payload_field, query,
-    query_all, request_scoped,
+    Discoverable, Discovered, Export, Global, GlobalEnhancers, GuardRejection, Handler,
+    HandlerRegistry, HandlerTypes, HttpAdapter, HttpRoutes, HttpTrigger, HttpsOptions, Identity,
+    Import, ImportGlobal, Injectable, Injected, ListenAddress, MetadataTarget, MiddlewareBinding,
+    Module, ModuleBuilder, ModuleImports, ModuleOptions, NoHttp, NotFoundHandler, OptionsModule,
+    Own, ParamInfo, ParamSource, ParamSources, Pipeline, ProviderCell, Reflector, RequestProvider,
+    RequestScoped, RequestScopedArg, Resolve, ResolveAll, ResolveFrom, Route, RouteBuilder,
+    RouteDescription, RouteInfo, RoutePipes, RouteTree, RouteTrigger, RouterModule, Routes,
+    RunningServer, ServeOptions, ShutdownHandle, TransportTrigger, TypeDescription, TypeRef, Typed,
+    TypedArg, VERSION_NEUTRAL, Version, VersioningOptions, ViaGlobal, body, body_field, context,
+    custom, custom_typed, dependency_depth, global, header, inject, module_depth, param, payload,
+    payload_field, query, query_all, request_scoped,
 };
 // Starts the program without the macro. Not in the prelude, where a glob import called `run` would be a surprise.
 pub use pravel_core::run;
@@ -49,8 +54,8 @@ pub use pravel_core::run;
 pub use pravel_core::{__private, ModuleDepth, ModuleLoader};
 #[cfg(feature = "macros")]
 pub use pravel_macros::{
-    controller, injectable, main, module, set_metadata, use_filters, use_guards, use_interceptors,
-    use_pipes,
+    controller, global, injectable, interface, main, module, set_metadata, use_filters, use_guards,
+    use_interceptors, use_pipes,
 };
 #[cfg(feature = "microservices")]
 pub use pravel_microservices::{
@@ -72,12 +77,14 @@ pub mod prelude {
     pub use crate::{
         Export, Injectable, Module, ModuleBuilder, ModuleOptions, OptionsModule, module_depth,
     };
-    // Attribute macros.
+    // Attribute macros. `global` comes from their crate, because `crate::global` is a function too.
     #[cfg(feature = "macros")]
     pub use crate::{
-        controller, injectable, module, set_metadata, use_filters, use_guards, use_interceptors,
-        use_pipes,
+        controller, injectable, interface, module, set_metadata, use_filters, use_guards,
+        use_interceptors, use_pipes,
     };
+    #[cfg(feature = "macros")]
+    pub use pravel_macros::global;
     // Routes.
     pub use crate::{
         Controller, ControllerBuilder, Decorators, ParamSource, RouteBuilder, RouteInfo,
@@ -122,7 +129,7 @@ pub mod prelude {
         payload_field, rpc_context,
     };
     // Types from elsewhere.
-    pub use crate::{HeaderName, HeaderValue, StatusCode, Value};
+    pub use crate::{HeaderName, HeaderValue, StatusCode, Value, json};
     pub use std::sync::Arc;
 }
 

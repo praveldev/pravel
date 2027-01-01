@@ -1,0 +1,17 @@
+error: `#[global]` goes on a struct with `#[module(..)]`
+ --> tests/ui_global/gl_x2_no_module.rs:7:12
+  |
+7 | pub struct Database;
+  |            ^^^^^^^^
+
+error: `#[global]` goes on a struct with `#[module(..)]`
+  --> tests/ui_global/gl_x2_no_module.rs:11:8
+   |
+11 | pub fn connect() {}
+   |        ^^^^^^^
+
+error: `#[global]` goes on a struct with `#[module(..)]`
+  --> tests/ui_global/gl_x2_no_module.rs:19:1
+   |
+19 | impl AppModule {}
+   | ^^^^^^^^^^^^^^^^^

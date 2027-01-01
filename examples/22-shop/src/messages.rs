@@ -1,8 +1,6 @@
 //! What the shop and the fulfilment service say to each other: the patterns, and the data that goes with them.
 
 use pravel::prelude::*;
-use serde::{Deserialize, Serialize};
-use serde_json::json;
 
 /// Event from the shop: an order is stored. Carries [`OrderPlaced`].
 pub const ORDER_PLACED: &str = "order_placed";
@@ -17,7 +15,8 @@ pub fn quote_shipping() -> Value {
 }
 
 /// Asks what a shipment costs.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[interface]
+#[derive(Debug, Clone)]
 pub struct QuoteShipping {
     /// Two capital letters, such as `VN`.
     pub country: String,
@@ -26,14 +25,16 @@ pub struct QuoteShipping {
 }
 
 /// The price of a shipment.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[interface]
+#[derive(Debug, Clone)]
 pub struct ShippingQuote {
     /// Price in cents.
     pub shipping_cents: i64,
 }
 
 /// An order that waits for its shipment.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[interface]
+#[derive(Debug, Clone)]
 pub struct OrderPlaced {
     /// Id of the order.
     pub order_id: i64,
@@ -42,7 +43,8 @@ pub struct OrderPlaced {
 }
 
 /// An order that has left the warehouse.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[interface]
+#[derive(Debug, Clone)]
 pub struct ShipmentDispatched {
     /// Id of the order.
     pub order_id: i64,

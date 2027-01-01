@@ -1,0 +1,29 @@
+error: `#[expose]` takes the name in the JSON: `#[expose(name = "firstName")]`. A field is written without it
+ --> tests/ui/if_x7_expose.rs:8:5
+  |
+8 |     #[expose]
+  |     ^^^^^^^^^
+
+error: `#[expose]` takes the name in the JSON: `#[expose(name = "firstName")]`. A field is written without it
+  --> tests/ui/if_x7_expose.rs:10:5
+   |
+10 |     #[expose("b")]
+   |     ^^^^^^^^^^^^^^
+
+error: `#[expose]` takes the name in the JSON: `#[expose(name = "firstName")]`. A field is written without it
+  --> tests/ui/if_x7_expose.rs:12:5
+   |
+12 |     #[expose(name = c)]
+   |     ^^^^^^^^^^^^^^^^^^^
+
+error: `#[expose]` takes the name in the JSON: `#[expose(name = "firstName")]`. A field is written without it
+  --> tests/ui/if_x7_expose.rs:14:5
+   |
+14 |     #[expose(rename = "d")]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+error: `#[expose]` takes the name in the JSON: `#[expose(name = "firstName")]`. A field is written without it
+  --> tests/ui/if_x7_expose.rs:21:5
+   |
+21 |     #[expose]
+   |     ^^^^^^^^^

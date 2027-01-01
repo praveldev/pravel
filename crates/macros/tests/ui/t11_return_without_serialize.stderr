@@ -9,14 +9,14 @@ error[E0277]: the trait bound `Cat: serde::Serialize` is not satisfied
    |              |
    |              required by a bound introduced by this call
    |
-help: the trait `serde_core::ser::Serialize` is not implemented for `Cat`
+help: the trait `Serialize` is not implemented for `Cat`
   --> tests/ui/t11_return_without_serialize.rs:9:1
    |
  9 | struct Cat;
    | ^^^^^^^^^^
    = note: for local types consider adding `#[derive(serde::Serialize)]` to your `Cat` type
    = note: for types from other crates check whether the crate offers a `serde` feature flag
-   = help: the following other types implement trait `serde_core::ser::Serialize`:
+   = help: the following other types implement trait `Serialize`:
              &'a T
              &'a mut T
              ()

@@ -27,6 +27,8 @@ pub struct Requirement {
     pub name: String,
     /// The features that the manifest turns on, those of the workspace included.
     pub features: Vec<String>,
+    /// The version requirement, such as `^0.3.0`, of a dependency from a registry. `None` for a path or Git one.
+    pub registry_version: Option<String>,
     /// Whether it is in `[dev-dependencies]`.
     pub is_dev: bool,
 }
@@ -169,6 +171,11 @@ fn requirements(package: &Value) -> Vec<Requirement> {
                     .flatten()
                     .filter_map(|feature| feature.as_str().map(str::to_owned))
                     .collect(),
+                registry_version: dep
+                    .get("source")
+                    .and_then(Value::as_str)
+                    .filter(|source| !source.starts_with("git+"))
+                    .and_then(|_| dep.get("req")?.as_str().map(str::to_owned)),
                 is_dev: dep.get("kind") == Some(&Value::from("dev")),
             })
         })
@@ -601,8 +608,9 @@ mod tests {
     #[test]
     fn requirements_are_what_code_can_name() {
         let listed = serde_json::json!({"dependencies": [
-            {"name": "a", "features": ["x", "y"], "kind": null, "rename": null, "optional": false, "target": null},
-            {"name": "b", "features": [], "kind": "dev"},
+            {"name": "a", "features": ["x", "y"], "kind": null, "rename": null, "optional": false, "target": null,
+             "source": "registry+x", "req": "^0.3.0"},
+            {"name": "b", "features": [], "kind": "dev", "source": "git+x", "req": "^0.3.0"},
             {"name": "c", "kind": "build"},
             {"name": "d", "rename": "e"},
             {"name": "f", "optional": true},
@@ -611,11 +619,16 @@ mod tests {
         let found = |name: &str, features: &[&str], is_dev| Requirement {
             name: name.to_owned(),
             features: features.iter().map(|&word| word.to_owned()).collect(),
+            registry_version: None,
             is_dev,
+        };
+        let from_registry = Requirement {
+            registry_version: Some("^0.3.0".to_owned()),
+            ..found("a", &["x", "y"], false)
         };
         assert_eq!(
             requirements(&listed),
-            [found("a", &["x", "y"], false), found("b", &[], true)]
+            [from_registry, found("b", &[], true)]
         );
     }
 

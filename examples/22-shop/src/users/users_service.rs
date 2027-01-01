@@ -24,7 +24,7 @@ impl UsersService {
 
     /// Returns what a login needs, or `None` for an unknown email. Fails when the database does.
     pub async fn find_by_email(email: &str) -> Result<Option<Account>> {
-        let filter = account::Column::Email.eq(email);
-        self.accounts.find_one_by(filter).await
+        let filter = account::Email.eq(email);
+        self.accounts.find_one(filter).await
     }
 }

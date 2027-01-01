@@ -2,17 +2,16 @@
 
 use pravel::prelude::*;
 use pravel_websockets::{WebSocketModule, WsClient, WsException, WsResponse, WsServer, gateway};
-use serde::{Deserialize, Serialize};
 
 /// The data of the `say` message, and of the `said` event that every member of the room receives.
-#[derive(Serialize, Deserialize)]
+#[interface]
 pub struct Say {
     /// The room that the text is for.
     pub room: String,
     /// What is said.
     pub text: String,
     /// Who says it. The server fills it in, so a client cannot speak in the name of another.
-    #[serde(default)]
+    #[default]
     pub from: String,
 }
 

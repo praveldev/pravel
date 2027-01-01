@@ -1,0 +1,85 @@
+error[E0391]: cycle detected when simplifying constant for the type system `<impl at $DIR/tests/ui_global/gl_r6_middleware.rs:18:12: 18:25>::IMPORT_CYCLE_CHECK`
+  --> tests/ui_global/gl_r6_middleware.rs:18:12
+   |
+17 | #[module(middleware = [{ apply: [Database], for_routes: ["cats"] }])]
+   | --------------------------------------------------------------------- in this attribute macro expansion
+18 | pub struct FeatureModule;
+   |            ^^^^^^^^^^^^^
+   |
+note: ...which requires const-evaluating + checking `<impl at $DIR/tests/ui_global/gl_r6_middleware.rs:18:12: 18:25>::IMPORT_CYCLE_CHECK`...
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   |     1 + D::DEPTH
+   |         ^^^^^^^^
+note: ...which requires simplifying constant for the type system `<(A,) as pravel_core::injector::ResolveAll<S, (VA,)>>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   |             const DEPTH: usize = {
+   |             ^^^^^^^^^^^^^^^^^^
+...
+   | impl_dependency_list!(A VA);
+   | --------------------------- in this macro invocation
+note: ...which requires const-evaluating + checking `<(A,) as pravel_core::injector::ResolveAll<S, (VA,)>>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   |                 $(let depth = larger(depth, <$item as ResolveFrom<S, $source>>::DEPTH);)+
+   |                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+   | impl_dependency_list!(A VA);
+   | --------------------------- in this macro invocation
+note: ...which requires simplifying constant for the type system `<alloc::sync::Arc<T> as pravel_core::injector::ResolveFrom<S, V>>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   |     const DEPTH: usize = <S as Resolve<T, V>>::DEPTH;
+   |     ^^^^^^^^^^^^^^^^^^
+note: ...which requires const-evaluating + checking `<alloc::sync::Arc<T> as pravel_core::injector::ResolveFrom<S, V>>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   |     const DEPTH: usize = <S as Resolve<T, V>>::DEPTH;
+   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: ...which requires simplifying constant for the type system `<impl at $DIR/tests/ui_global/gl_r6_middleware.rs:18:12: 18:25>::DEPTH`...
+  --> tests/ui_global/gl_r6_middleware.rs:18:12
+   |
+17 | #[module(middleware = [{ apply: [Database], for_routes: ["cats"] }])]
+   | --------------------------------------------------------------------- in this attribute macro expansion
+18 | pub struct FeatureModule;
+   |            ^^^^^^^^^^^^^
+   = note: ...which requires const-evaluating + checking `<impl at $DIR/tests/ui_global/gl_r6_middleware.rs:18:12: 18:25>::DEPTH`...
+note: ...which requires simplifying constant for the type system `<M as pravel_core::module::ModuleDepth>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/module.rs
+   |
+   |     const DEPTH: usize = {
+   |     ^^^^^^^^^^^^^^^^^^
+note: ...which requires const-evaluating + checking `<M as pravel_core::module::ModuleDepth>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/module.rs
+   |
+   |         let _location = M::IMPORT_CYCLE_CHECK;
+   |                         ^^^^^^^^^^^^^^^^^^^^^
+note: ...which requires simplifying constant for the type system `<impl at $DIR/tests/ui_global/gl_r6_middleware.rs:23:12: 23:26>::IMPORT_CYCLE_CHECK`...
+  --> tests/ui_global/gl_r6_middleware.rs:23:12
+   |
+22 | #[module(imports = [FeatureModule], providers = [Database], exports = [Database])]
+   | ---------------------------------------------------------------------------------- in this attribute macro expansion
+23 | pub struct DatabaseModule;
+   |            ^^^^^^^^^^^^^^
+   = note: ...which requires const-evaluating + checking `<impl at $DIR/tests/ui_global/gl_r6_middleware.rs:23:12: 23:26>::IMPORT_CYCLE_CHECK`...
+   = note: ...which requires caching mir of `<impl at $DIR/tests/ui_global/gl_r6_middleware.rs:23:12: 23:26>::IMPORT_CYCLE_CHECK` for CTFE...
+note: ...which requires elaborating drops for `<impl at $DIR/tests/ui_global/gl_r6_middleware.rs:23:12: 23:26>::IMPORT_CYCLE_CHECK`...
+  --> tests/ui_global/gl_r6_middleware.rs:22:21
+   |
+22 | #[module(imports = [FeatureModule], providers = [Database], exports = [Database])]
+   |                     ^^^^^^^^^^^^^
+note: ...which requires simplifying constant for the type system `<M as pravel_core::module::ModuleDepth>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/module.rs
+   |
+   |     const DEPTH: usize = {
+   |     ^^^^^^^^^^^^^^^^^^
+note: ...which requires const-evaluating + checking `<M as pravel_core::module::ModuleDepth>::DEPTH`...
+  --> $WORKSPACE/crates/core/src/module.rs
+   |
+   |         let _location = M::IMPORT_CYCLE_CHECK;
+   |                         ^^^^^^^^^^^^^^^^^^^^^
+   = note: ...which again requires simplifying constant for the type system `<impl at $DIR/tests/ui_global/gl_r6_middleware.rs:18:12: 18:25>::IMPORT_CYCLE_CHECK`, completing the cycle
+   = note: cycle used when const-evaluating + checking `_`
+   = note: for more information, see <https://rustc-dev-guide.rust-lang.org/overview.html#queries> and <https://rustc-dev-guide.rust-lang.org/query.html>
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)

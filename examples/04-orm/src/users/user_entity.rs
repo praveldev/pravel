@@ -1,11 +1,9 @@
 //! The `users` table.
 
 use pravel_orm::prelude::*;
-use serde::Serialize;
 
 /// One user, and what the routes answer.
 #[entity("users")]
-#[derive(Serialize)]
 pub struct User {
     /// Primary key.
     #[primary_key]

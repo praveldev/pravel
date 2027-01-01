@@ -1,0 +1,17 @@
+error: `on_module_init` is a lifecycle hook, which pravel calls itself. Remove `#[get]`, or rename the method
+  --> tests/ui/hk_x8_called.rs:10:5
+   |
+10 |     #[get]
+   |     ^^^^^^
+
+error: `on_module_destroy` is a lifecycle hook, which pravel calls itself. Remove `#[event_pattern]`, or rename the method
+  --> tests/ui/hk_x8_called.rs:16:5
+   |
+16 |     #[event_pattern("closed")]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: `on_module_init` is a lifecycle hook, which pravel calls itself. Remove `#[cron]`, or rename the method
+  --> tests/ui/hk_x8_called.rs:35:5
+   |
+35 |     #[cron("0 0 3 * * *")]
+   |     ^^^^^^^^^^^^^^^^^^^^^^

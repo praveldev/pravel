@@ -1,0 +1,5 @@
+error: a trait is the interface of a service and needs no attribute: remove `#[interface]`, and provide it with `{ provide: dyn Clock, use_class: SystemClock }`
+ --> tests/ui/if_x1_trait.rs:7:11
+  |
+7 | pub trait Clock: Send + Sync {
+  |           ^^^^^

@@ -1,4 +1,5 @@
-//! Misuse: every file in `tests/ui` must fail to compile with exactly the errors in its `.stderr` file.
+//! Misuse: every file in `tests/ui` must fail to compile with exactly the errors in its `.stderr` file. With the feature
+//! `global`, rustc says less about a missing provider, and the files in `tests/ui_global` are compared instead.
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -49,5 +50,9 @@ fn misuse() {
         );
         println!("HINT: {hint}");
     }
-    trybuild::TestCases::new().compile_fail("tests/ui/*.rs");
+    trybuild::TestCases::new().compile_fail(if cfg!(feature = "global") {
+        "tests/ui_global/*.rs"
+    } else {
+        "tests/ui/*.rs"
+    });
 }

@@ -15,7 +15,6 @@ use pravel::{
     BoxFuture, ClassInfo, HandlerInfo, HttpRequest, HttpResponse, Metadata, NextHandler, prelude::*,
 };
 use pravel_testing::{Test, request};
-use serde_json::json;
 
 /// Creates the application as `main` does, initializes it and returns it with its database.
 async fn app() -> (App<AppModule, AxumAdapter>, Arc<Database>) {

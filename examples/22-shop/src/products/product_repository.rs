@@ -23,7 +23,7 @@ impl ProductRepository for Repository<Product, MainDb> {
     /// Asks for the page and the number in two statements.
     fn page(&self, page: Page) -> BoxFuture<'_, Result<(Vec<Product>, u64)>> {
         let options = FindOptions::new()
-            .order_by_asc(product::Column::Id)
+            .order_by_asc(product::Id)
             .skip(page.offset())
             .take(page.size());
         Box::pin(self.find_and_count(options))

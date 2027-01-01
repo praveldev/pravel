@@ -19,5 +19,5 @@ error: `#[module]` needs a struct that is empty or has named fields
 error: `#[module]` needs a struct that is empty or has named fields
   --> tests/ui/u07_module_shape.rs:23:1
    |
-23 | impl D {}
+23 | impl Unpin for D {}
    | ^^^^

@@ -117,6 +117,8 @@ cargo test -p shop -- --include-ignored
 
 | Question | File |
 |---|---|
+| The database in every module (`@Global()`, feature `global`): only the root imports it | [`database_module.rs`](src/database/database_module.rs) |
+| Data that is neither a row nor a DTO (`#[interface]`): messages, claims | [`messages.rs`](src/messages.rs), [`jwt_strategy.rs`](src/auth/jwt_strategy.rs) |
 | Global guards, interceptors and filters | [`app_module.rs`](src/app_module.rs) |
 | Settings from the environment (`@nestjs/config`) | [`config.rs`](src/config/config.rs) |
 | DTOs with their rules (`class-validator`), also published in the OpenAPI document (`#[dto]`) | [`credentials_dto.rs`](src/auth/dto/credentials_dto.rs), [`create_order_dto.rs`](src/orders/dto/create_order_dto.rs) |
@@ -135,7 +137,7 @@ cargo test -p shop -- --include-ignored
 
 `Repository<Product, MainDb>` itself implements `ProductRepository`, so there is no class between them.
 
-The tables are made by the SQL file in [`migrations`](migrations/0001_init.sql), which `sqlx::migrate!` runs at the start: several nodes may start at once. The entities describe the columns that the shop uses; they do not create anything.
+The tables are made by the SQL file in [`migrations`](migrations/0001_init.sql), which `sqlx::migrate!` runs at the start: several nodes may start at once. The entities describe the columns that the shop uses; they do not create anything. `#[exclude]` keeps a column out of every answer, such as the password hash of [`account_entity.rs`](src/users/account_entity.rs).
 
 `OrmExceptionFilter` of `pravel-orm` answers errors of the database for most applications. The shop keeps a filter of its own, because it words the 503 and treats other errors differently.
 

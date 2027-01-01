@@ -1,9 +1,10 @@
 //! Body of `POST /cats`.
 
-use serde::Deserialize;
+use pravel::prelude::*;
 
 /// Data needed to create a cat. A body that does not fit is answered with 400.
-#[derive(Debug, Deserialize)]
+#[interface(request)]
+#[derive(Debug)]
 pub struct CreateCatDto {
     /// Unique name.
     pub name: String,

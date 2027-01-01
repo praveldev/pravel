@@ -1,0 +1,5 @@
+error: `forbid_non_whitelisted` does not work with `#[flatten]`: the outer type does not know the fields of the inner one
+  --> tests/ui/if_x9_flatten.rs:14:5
+   |
+14 |     #[flatten]
+   |     ^^^^^^^^^^

@@ -706,7 +706,7 @@ fn plan_feature(
                     "`src/{snake}` is where the {snake} of the application are. Nothing was changed. Choose another name"
                 )));
             }
-            let ground = Ground::read(&Cargo::from_env(), cwd, fields, database)?;
+            let ground = Ground::read(&Cargo::from_env(), cwd, database)?;
             Some((fields, ground))
         }
         None => None,

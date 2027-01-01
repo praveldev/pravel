@@ -1,10 +1,11 @@
 //! `#[injectable]` on a trait implementation, such as `impl Interceptor for LoggingInterceptor`.
 
-use proc_macro2::TokenStream;
+use proc_macro2::{Span, TokenStream};
 use quote::{ToTokens, quote, quote_spanned};
 use syn::{GenericParam, ImplItem, ItemImpl, spanned::Spanned};
 
 use super::{Scope, fallback, implement, take_constructor};
+use crate::hooks::has_hook;
 use crate::receiver::{add_receivers, takes_self};
 use crate::support::{Errors, at, display};
 
@@ -54,12 +55,25 @@ pub fn expand(block: &mut ItemImpl, scope: Scope, errors: &mut Errors) -> Result
 }
 
 /// Writes a check that the class of a block is injectable. The attribute alone does not make it so, and without the
-/// check, only the module would tell.
+/// check, only the module would tell. A class that `use_factory` or `use_value` creates has lifecycle hooks too, so for a
+/// block with a hook the check is only that the class is not request-scoped.
 ///
 /// It is in an `impl`, because the `where` clause of the block may name `Self`. The trait repeats the parameters of the
 /// block, because those that only the user's trait has would not be allowed there otherwise.
 pub fn check(block: &ItemImpl) -> TokenStream {
     let class = &block.self_ty;
+    let span = at(class.span());
+    let (helpers, call) = if has_hook(block) {
+        (
+            singleton(span),
+            quote_spanned!(span=> __pravel_singleton(__PravelClass::<Self>::__pravel_scope());),
+        )
+    } else {
+        (
+            quote_spanned!(span=> fn __pravel_injectable<T: ::pravel::Injectable>() {}),
+            quote_spanned!(span=> __pravel_injectable::<Self>();),
+        )
+    };
     let (parameters, arguments, conditions) = block.generics.split_for_impl();
     let names = block
         .generics
@@ -76,17 +90,43 @@ pub fn check(block: &ItemImpl) -> TokenStream {
                 quote!(const #name: #ty)
             }
         });
-    quote_spanned! {at(class.span())=>
+    quote_spanned! {span=>
         const _: () = {
-            fn __pravel_injectable<T: ::pravel::Injectable>() {}
+            #helpers
             trait __PravelCheck<#(#names),*> {
                 fn __pravel_check();
             }
             impl #parameters __PravelCheck #arguments for #class #conditions {
                 fn __pravel_check() {
-                    __pravel_injectable::<Self>();
+                    #call
                 }
             }
         };
+    }
+}
+
+/// Writes what tells a request-scoped class from others. The function of the class itself goes before that of a trait,
+/// and exists only for a request-scoped class. What it returns is not what `__pravel_singleton` takes.
+fn singleton(span: Span) -> TokenStream {
+    quote_spanned! {span=>
+        struct __PravelRequest;
+        struct __PravelClass<T>(::std::marker::PhantomData<T>);
+        impl<T: ::pravel::RequestScoped> __PravelClass<T> {
+            fn __pravel_scope() -> __PravelRequest {
+                __PravelRequest
+            }
+        }
+        trait __PravelScope {
+            fn __pravel_scope() {}
+        }
+        impl<T> __PravelScope for __PravelClass<T> {}
+        #[diagnostic::on_unimplemented(
+            message = "a request-scoped class has no lifecycle hooks",
+            label = "this class has `scope = REQUEST`",
+            note = "put the hook in a class without `scope = REQUEST`"
+        )]
+        trait __PravelSingleton {}
+        impl __PravelSingleton for () {}
+        fn __pravel_singleton<T: __PravelSingleton>(_: T) {}
     }
 }

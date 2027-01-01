@@ -2,12 +2,12 @@
 
 #![allow(clippy::unwrap_used)]
 
+use pravel::prelude::{Value, json};
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use gateways::{app_module::AppModule, attach_gateways};
 use pravel_testing::Test;
-use serde_json::{Value, json};
 use tokio::{net::TcpListener, time::timeout};
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 
@@ -36,7 +36,7 @@ async fn the_gateway_answers_both_messages() {
     while received.len() < 4 {
         let next = timeout(Duration::from_secs(5), socket.next()).await;
         if let Message::Text(text) = next.unwrap().unwrap().unwrap() {
-            received.push(serde_json::from_str::<Value>(text.as_str()).unwrap());
+            received.push(pravel::serde_json::from_str::<Value>(text.as_str()).unwrap());
         }
     }
     for number in 1..=3 {

@@ -1,0 +1,5 @@
+error: `Database` is listed twice. Remove one
+  --> tests/ui_global/gl_x6_other_mistake.rs:11:33
+   |
+11 | #[module(providers = [Database, Database], exports = [Database])]
+   |                                 ^^^^^^^^

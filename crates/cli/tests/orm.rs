@@ -869,8 +869,6 @@ fn a_whole_way_with_the_database() {
         }
         succeeds(&app, &args);
     }
-    succeeds(&app, &["add", "serde", "-F", "derive"]);
-    succeeds(&app, &["add", "-D", "serde_json"]);
     succeeds(
         &app,
         &[

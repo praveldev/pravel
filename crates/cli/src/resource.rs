@@ -40,8 +40,8 @@ pub struct Ground {
     pub names_migrator: bool,
     /// Whether they give a function of their own to run at the start.
     pub runs_function: bool,
-    /// Whether the entity needs a schema.
-    pub has_openapi: bool,
+    /// Whether a `#[global]` module of the library exports the database, so that the resource does not import it.
+    pub is_global: bool,
     /// Whether SQLite is a driver of the application, not only of its tests.
     pub has_sqlite: bool,
     /// The file of the marker, relative to the package. `None` when the marker has to be written, or is in a file
@@ -52,12 +52,7 @@ pub struct Ground {
 impl Ground {
     /// Reads the manifest and the sources of the package at `cwd`. `database` is the marker that the user named. Fails
     /// with the commands to run when a package is missing, and when the database or the migrator is not clear.
-    pub fn read(
-        cargo: &Cargo,
-        cwd: &Path,
-        fields: &[Field],
-        database: Option<&str>,
-    ) -> Result<Self, String> {
+    pub fn read(cargo: &Cargo, cwd: &Path, database: Option<&str>) -> Result<Self, String> {
         if !cwd.join("src/lib.rs").is_file() {
             return Err(
                 "the fields need a library, because the test of the resource cannot use a binary. Nothing was \
@@ -67,7 +62,8 @@ impl Ground {
         }
         let project = Project::parse(&cargo.metadata(cwd, false)?)?;
         let package = project.select(None, cwd, false)?;
-        let needed = needs(&package.requirements, fields);
+        check_versions(&package.requirements)?;
+        let needed = needs(&package.requirements);
         check_packages(&package.requirements, &needed, "the fields need")?;
         let library = package.targets.iter().find(|target| {
             target
@@ -97,7 +93,11 @@ impl Ground {
                 .map(slashed),
             None => None,
         };
+        let is_global = marker
+            .as_ref()
+            .is_some_and(|one| is_exported_globally(&library, &one.name));
         Ok(Self {
+            is_global,
             database_file,
             krate,
             // A marker that is written here runs the migrator.
@@ -106,10 +106,6 @@ impl Ground {
             runs_function: marker.as_ref().is_some_and(|one| one.runs_function),
             database: marker.map(|one| one.path),
             migrator,
-            has_openapi: package
-                .requirements
-                .iter()
-                .any(|one| !one.is_dev && one.name == "pravel-openapi"),
             has_sqlite: has("pravel-orm", "sqlite"),
         })
     }
@@ -138,7 +134,7 @@ pub fn plan(
     let database = ground.database.as_deref().unwrap_or(new_database);
     let marker = database.rsplit("::").next().unwrap_or(database);
     let one = fields::entity_name(name, marker)?;
-    let resource = Resource::new(name, &one, fields, database, ground.has_openapi);
+    let resource = Resource::new(name, &one, fields, database, ground.is_global);
     let (snake, one) = (name.snake(), one.snake());
     let folder = format!("src/{snake}");
     plan.create(format!("{folder}/mod.rs"), resource.mod_rs());
@@ -306,9 +302,45 @@ fn ignore_database(plan: &mut Plan, cwd: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The list of the packages and features that the files of these fields need (section 2.2 of the design): the one
-/// place that says it. `present` is what the manifest has.
-fn needs(present: &[Requirement], fields: &[Field]) -> Vec<Need> {
+/// The first version of pravel whose applications can compile what is written here, as `(major, minor)`.
+const OLDEST: (u64, u64) = (0, 3);
+
+/// Refuses an application whose `pravel`, `pravel-orm` or `pravel-validation` comes from a registry in a version that
+/// is older than [`OLDEST`]. A path or Git dependency is taken as it is.
+fn check_versions(present: &[Requirement]) -> Result<(), String> {
+    let old = present.iter().find_map(|one| {
+        let name = one.name.as_str();
+        let version = one.registry_version.as_deref()?;
+        let is_checked = ["pravel", "pravel-orm", "pravel-validation"].contains(&name);
+        (is_checked && is_older(version)).then_some((name, version))
+    });
+    let Some((name, version)) = old else {
+        return Ok(());
+    };
+    let (major, minor) = OLDEST;
+    Err(format!(
+        "the files are for pravel {major}.{minor}.0 or newer, and this project asks for {name} `{version}`. Nothing \
+         was changed. Raise the version of every crate of pravel in Cargo.toml by hand, all to the same one, and read \
+         the changelog of pravel. Then run `cargo fetch`, `pravel update --skills`, and the same command again"
+    ))
+}
+
+/// Tells whether a version requirement of Cargo, such as `^0.2.0`, cannot be met by [`OLDEST`] or a later version. A
+/// requirement with a range or a `*` is taken as able to.
+fn is_older(requirement: &str) -> bool {
+    let Some(version) = requirement.strip_prefix(['^', '=', '~']) else {
+        return false;
+    };
+    let mut parts = version.split(['.', '-', ',']).map(str::parse::<u64>);
+    match (parts.next(), parts.next()) {
+        (Some(Ok(major)), Some(Ok(minor))) => !requirement.contains(',') && (major, minor) < OLDEST,
+        _ => false,
+    }
+}
+
+/// The list of the packages and features that the files need (section 2.2 of the design): the one place that says it.
+/// `present` is what the manifest has.
+fn needs(present: &[Requirement]) -> Vec<Need> {
     let normal = |name: &str| present.iter().find(|one| !one.is_dev && one.name == name);
     let has_driver = |driver: &str| {
         normal("pravel-orm").is_some_and(|orm| orm.features.iter().any(|on| on == driver))
@@ -325,30 +357,63 @@ fn needs(present: &[Requirement], fields: &[Field]) -> Vec<Need> {
     // The test runs on SQLite, whatever the application uses.
     let other_database = !has_driver("sqlite") && DRIVERS.into_iter().any(has_driver);
     let mut validation = need("pravel-validation", &[], false);
-    let mut needed = vec![orm];
-    let mut schemars = need("schemars", &[], false);
+    // Each of the two writes the schemas of its own types.
     if normal("pravel-openapi").is_some() {
+        orm.features.push("openapi");
         validation.features.push("openapi");
-        for field in fields {
-            if let Some(feature) = field.kind.info().schema_feature
-                && !schemars.features.contains(&feature)
-            {
-                schemars.features.push(feature);
-            }
-        }
     }
-    needed.push(validation);
-    needed.push(need("serde", &["derive"], false));
-    if !schemars.features.is_empty() {
-        needed.push(schemars);
-    }
-    needed.push(need("serde_json", &[], true));
+    let mut needed = vec![orm, validation];
     needed.push(need("pravel-testing", &[], true));
     needed.push(need("tokio", &["macros", "rt"], true));
     if other_database {
         needed.push(need("pravel-orm", &["sqlite"], true));
     }
     needed
+}
+
+/// Tells whether a `#[global]` module of the library exports `Database<marker>`, which every module can then inject.
+fn is_exported_globally(library: &Crate, marker: &str) -> bool {
+    let items = library
+        .modules
+        .iter()
+        .flat_map(|module| &module.items)
+        .filter_map(|item| match item {
+            syn::Item::Struct(item) => Some(item),
+            _ => None,
+        });
+    let is_named = |attribute: &&syn::Attribute, name: &str| {
+        let last = attribute.path().segments.last();
+        last.is_some_and(|last| last.ident == name)
+    };
+    let globals = items.filter(|item| item.attrs.iter().any(|one| is_named(&one, "global")));
+    let mut lists = globals
+        .flat_map(|item| item.attrs.iter().filter(|one| is_named(one, "module")))
+        .filter_map(|attribute| attribute.meta.require_list().ok());
+    lists.any(|list| {
+        let tokens: Vec<TokenTree> = list.tokens.clone().into_iter().collect();
+        exports_database(&tokens, marker)
+    })
+}
+
+/// Tells whether the tokens of `#[module(..)]` have `Database<..marker>` among their `exports`.
+fn exports_database(tokens: &[TokenTree], marker: &str) -> bool {
+    let is_key = |token: &TokenTree| matches!(token, TokenTree::Ident(word) if word == "exports");
+    let mut rest = tokens.iter().skip_while(|token| !is_key(token));
+    let Some(TokenTree::Group(list)) = rest.nth(2) else {
+        return false;
+    };
+    let words: Vec<String> = list
+        .stream()
+        .into_iter()
+        .map(|one| one.to_string())
+        .collect();
+    words.iter().enumerate().any(|(at, word)| {
+        let is_start = word == "Database" && words.get(at + 1).is_some_and(|next| next == "<");
+        // The marker may be written with a path: the last name before `>` is the one.
+        let close = words.iter().skip(at + 2).position(|one| one == ">");
+        is_start
+            && close.is_some_and(|close| words.get(at + 1 + close).is_some_and(|one| one == marker))
+    })
 }
 
 /// The types that the generated files import, which a marker of the same name would clash with.
@@ -477,7 +542,6 @@ mod tests {
     use std::fs;
 
     use super::*;
-    use crate::fields;
 
     /// A project in a folder of its own, removed at the end of the test.
     struct Temp(PathBuf);
@@ -504,10 +568,9 @@ mod tests {
             fs::write(path, text).unwrap();
         }
 
-        /// Reads the ground for one `decimal` field.
+        /// Reads the ground.
         fn read(&self, database: Option<&str>) -> Result<Ground, String> {
-            let fields = fields::parse(&["price:decimal", "at:datetime"]).unwrap();
-            Ground::read(&Cargo::from_env(), &self.0, &fields, database)
+            Ground::read(&Cargo::from_env(), &self.0, database)
         }
     }
 
@@ -521,13 +584,11 @@ mod tests {
     /// A manifest with everything that the files need.
     const COMPLETE: &str = r#"
 [dependencies]
-pravel-orm = { version = "0.1", features = ["sqlite", "migrations"] }
-pravel-validation = "0.1"
-serde = { version = "1", features = ["derive"] }
+pravel-orm = { version = "0.3", features = ["sqlite", "migrations"] }
+pravel-validation = "0.3"
 
 [dev-dependencies]
-serde_json = "1"
-pravel-testing = "0.1"
+pravel-testing = "0.3"
 tokio = { version = "1", features = ["macros", "rt"] }
 "#;
 
@@ -564,12 +625,11 @@ tokio = { version = "1", features = ["macros", "rt"] }
             (
                 "none",
                 tests.to_owned(),
-                "  pravel add pravel-orm pravel-validation serde -F \
-                 pravel-orm/sqlite,pravel-orm/migrations,serde/derive\n  pravel add -D serde_json",
+                "  pravel add pravel-orm pravel-validation -F pravel-orm/sqlite,pravel-orm/migrations",
             ),
             (
                 "one",
-                COMPLETE.replace("pravel-validation = \"0.1\"\n", ""),
+                COMPLETE.replace("pravel-validation = \"0.3\"\n", ""),
                 "  pravel add pravel-validation",
             ),
             (
@@ -584,17 +644,19 @@ tokio = { version = "1", features = ["macros", "rt"] }
             ),
             (
                 "renamed",
-                COMPLETE.replace("serde = {", "other = { package = \"serde\","),
-                "  pravel add serde -F serde/derive",
+                COMPLETE.replace(
+                    "pravel-validation = \"0.3\"",
+                    "other = { package = \"pravel-validation\", version = \"0.3\" }",
+                ),
+                "  pravel add pravel-validation",
             ),
             (
                 "openapi",
                 COMPLETE.replace(
                     "[dev-dependencies]",
-                    "pravel-openapi = \"0.1\"\n\n[dev-dependencies]",
+                    "pravel-openapi = \"0.3\"\n\n[dev-dependencies]",
                 ),
-                "  pravel add pravel-validation schemars -F \
-                 pravel-validation/openapi,schemars/rust_decimal1,schemars/chrono04",
+                "  pravel add pravel-orm pravel-validation -F pravel-orm/openapi,pravel-validation/openapi",
             ),
         ];
         for (name, manifest, lines) in cases {
@@ -605,9 +667,7 @@ tokio = { version = "1", features = ["macros", "rt"] }
         let empty = Temp::new("gr5-empty", "", &lib);
         let error = empty.read(None).unwrap_err();
         assert!(
-            error.ends_with(
-                "\n  pravel add -D serde_json pravel-testing tokio -F tokio/macros,tokio/rt"
-            ),
+            error.ends_with("\n  pravel add -D pravel-testing tokio -F tokio/macros,tokio/rt"),
             "{error}"
         );
         assert!(!empty.0.join("src/database").exists());
@@ -617,16 +677,16 @@ tokio = { version = "1", features = ["macros", "rt"] }
     #[test]
     fn gr5_inherited_from_a_workspace() {
         let inherited = COMPLETE.replace(
-            "pravel-orm = { version = \"0.1\", features = [\"sqlite\", \"migrations\"] }",
+            "pravel-orm = { version = \"0.3\", features = [\"sqlite\", \"migrations\"] }",
             "pravel-orm = { workspace = true, features = [\"migrations\"] }",
         );
-        let workspace = "[workspace]\n[workspace.dependencies]\npravel-orm = { version = \"0.1\", features = \
+        let workspace = "[workspace]\n[workspace.dependencies]\npravel-orm = { version = \"0.3\", features = \
                          [\"sqlite\"] }\n";
         let manifest = format!("{inherited}\n{workspace}");
         let temp = Temp::new("inherited", &manifest, &[("src/lib.rs", "")]);
         let ground = temp.read(None).unwrap();
         assert_eq!(ground.krate, "shop");
-        assert!(ground.has_sqlite && !ground.has_openapi);
+        assert!(ground.has_sqlite && !ground.is_global);
     }
 
     /// GR6, GR7: without a database both are to be written; with one, its path and its migrator are found.
@@ -701,6 +761,65 @@ tokio = { version = "1", features = ["macros", "rt"] }
         temp.write("src/lib.rs", "");
         let error = temp.read(Some("MainDb")).unwrap_err();
         assert!(error.contains("It has none"), "{error}");
+    }
+
+    /// A version of the registry that cannot compile the files is refused; a path and a Git dependency are not.
+    #[test]
+    fn an_application_of_an_older_pravel() {
+        for (requirement, older) in [
+            ("^0.2.0", true),
+            ("=0.2.0", true),
+            ("~0.2", true),
+            ("^0.3.0", false),
+            ("=0.3.1", false),
+            ("^0.10.0", false),
+            ("^1.0.0", false),
+            ("^0", false),
+            (">=0.2, <0.4", false),
+            ("*", false),
+        ] {
+            assert_eq!(is_older(requirement), older, "{requirement}");
+        }
+        let need = |name: &str, version: Option<&str>| Requirement {
+            name: name.to_owned(),
+            features: Vec::new(),
+            registry_version: version.map(str::to_owned),
+            is_dev: false,
+        };
+        for name in ["pravel", "pravel-orm", "pravel-validation"] {
+            let error = check_versions(&[need(name, Some("^0.2.0"))]).unwrap_err();
+            assert!(error.contains(name), "{error}");
+            check_versions(&[need(name, None)]).unwrap();
+        }
+        check_versions(&[need("serde", Some("^0.2.0"))]).unwrap();
+    }
+
+    /// GL11: a database that a `#[global]` module exports is not imported again.
+    #[test]
+    fn gl11_a_global_database() {
+        let marker = marker_rs("MainDb", "pub", "");
+        let module = |head: &str, exports: &str| {
+            format!(
+                "{marker}\n{head}#[module(imports = [OrmModule<MainDb>], exports = [{exports}])]\npub struct \
+                 DatabaseModule;\n"
+            )
+        };
+        let temp = Temp::new("global", COMPLETE, &[("src/lib.rs", "")]);
+        for (head, exports, is_global) in [
+            ("#[global]\n", "Database<MainDb>", true),
+            (
+                "#[pravel::global]\n",
+                "Logger, pravel_orm::Database<crate::MainDb>",
+                true,
+            ),
+            ("", "Database<MainDb>", false),
+            ("#[global]\n", "Database<Other>", false),
+            ("#[global]\n", "Logger", false),
+        ] {
+            temp.write("src/lib.rs", &module(head, exports));
+            let ground = temp.read(None).unwrap();
+            assert_eq!(ground.is_global, is_global, "{head}{exports}");
+        }
     }
 
     /// GR6, GR7: a folder without its declaration and a source that does not parse are refused.

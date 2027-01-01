@@ -1,0 +1,5 @@
+error: a global module has no type parameters. Write a module around it: `#[global] #[module(imports = [DbModule<MainDb>], exports = [..])]`
+  --> tests/ui_global/gl_x4_type_parameters.rs:12:27
+   |
+12 | pub struct DatabaseModule<T: Send + Sync + 'static>;
+   |                           ^^^^^^^^^^^^^^^^^^^^^^^^

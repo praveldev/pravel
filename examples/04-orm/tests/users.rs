@@ -5,7 +5,6 @@
 use orm::app_module::AppModule;
 use pravel::prelude::*;
 use pravel_testing::{Test, request};
-use serde_json::json;
 
 /// Creates, reads, changes and removes a user.
 #[tokio::test]

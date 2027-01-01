@@ -7,6 +7,7 @@ use crate::{
     auth::{AuthModule, JwtStrategy},
     common::{DbErrorFilter, LoggingInterceptor, TimeoutInterceptor},
     config::{Config, ConfigModule},
+    database::DatabaseModule,
     health::HealthModule,
     orders::OrdersModule,
     products::ProductsModule,
@@ -15,7 +16,7 @@ use crate::{
 /// Root module of the shop. The global components are here, so that a test can use a feature module without them.
 /// They apply to HTTP only: a connected microservice does not inherit them.
 #[module(
-    imports = [ConfigModule, AuthModule, ProductsModule, OrdersModule, HealthModule],
+    imports = [ConfigModule, DatabaseModule, AuthModule, ProductsModule, OrdersModule, HealthModule],
     providers = [
         { provide: APP_GUARD, use_class: AuthGuard<JwtStrategy> },
         { provide: APP_INTERCEPTOR, use_class: LoggingInterceptor },

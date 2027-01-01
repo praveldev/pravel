@@ -11,7 +11,6 @@ use microservices::{
 };
 use pravel::prelude::*;
 use pravel_testing::{Test, TestMicroservice, request};
-use serde_json::json;
 use tokio::net::TcpListener;
 
 /// Starts the math service in this process, without a port.

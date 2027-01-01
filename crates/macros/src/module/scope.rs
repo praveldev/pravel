@@ -6,11 +6,12 @@ use syn::{Expr, Generics, Ident, Type, TypeParamBound, ext::IdentExt, spanned::S
 
 use super::{
     generics::{marker, marker_value, to_extend},
+    global::Globals,
     provider::{Provider, Recipe, Token},
 };
 use crate::{
     enhancer::{detect_hooks, import_detection, register_type},
-    support::{Names, at, display, generated, tuple, ungrouped},
+    support::{Names, at, contains_word, display, generated, tuple, ungrouped},
 };
 
 /// A provider with a type as its token, and the name of its cell, method and variable.
@@ -40,6 +41,7 @@ pub struct Scope<'a> {
     generics: &'a Generics,
     imports: Vec<ImportedModule<'a>>,
     pub slots: Vec<Slot<'a>>,
+    pub globals: Globals,
 }
 
 impl<'a> Scope<'a> {
@@ -49,6 +51,7 @@ impl<'a> Scope<'a> {
         generics: &'a Generics,
         imports: &'a [Type],
         providers: &'a [Provider],
+        globals: Globals,
         names: &mut Names,
     ) -> Self {
         let import = |(index, ty): (usize, &'a Type)| ImportedModule {
@@ -90,6 +93,7 @@ impl<'a> Scope<'a> {
             generics,
             imports,
             slots,
+            globals,
         }
     }
 
@@ -103,6 +107,7 @@ impl<'a> Scope<'a> {
         let fields = self.slots.iter().map(Slot::scope_fields);
         let import_impls = self.imports.iter().enumerate();
         let import_impls = import_impls.map(|(index, import)| self.expand_import(index, import));
+        let globals = (self.globals == Globals::Reads).then(|| self.expand_globals(span));
         let slots = self.slots.iter().map(|slot| self.expand_slot(slot));
         let (parameters, _, conditions) = self.generics.split_for_impl();
         let marker = marker(self.generics, self.module.span());
@@ -117,6 +122,7 @@ impl<'a> Scope<'a> {
             }
 
             #(#import_impls)*
+            #globals
             #(#slots)*
         }
     }
@@ -202,33 +208,97 @@ impl<'a> Scope<'a> {
     }
 
     /// Returns the type of the scope, with the parameters of the module, at another place.
-    fn type_at(&self, span: Span) -> TokenStream {
+    pub fn type_at(&self, span: Span) -> TokenStream {
         let name = self.name_at(span);
         let (_, arguments, _) = self.generics.split_for_impl();
         quote!(#name #arguments)
     }
 
-    /// Makes everything an imported module exports visible in the scope.
+    /// Makes everything an imported module exports visible in the scope. A global module also sees what an imported
+    /// global module exports.
     fn expand_import(&self, index: usize, import: &ImportedModule) -> TokenStream {
         let (ty, field) = (import.ty, &import.name);
         let span = at(ty.span());
+        let exported = |owner: TokenStream| {
+            quote_spanned! {span=>
+                ::std::future::ready(::std::result::Result::Ok(#owner::export(&self.#field)))
+            }
+        };
+        let doc = format!("Returns the provider exported by `{}`.", display(ty));
+        let depth = quote_spanned!(span=> 0);
+        let import = self.expand_source(
+            quote_spanned!(span=> ::pravel::Import<#index>),
+            quote_spanned!(span=> #ty: ::pravel::Export<__PravelT>),
+            [
+                &depth,
+                &exported(quote_spanned!(span=> <#ty as ::pravel::Export<__PravelT>>)),
+            ],
+            (span, &doc),
+        );
+        let global = (self.globals == Globals::Is).then(|| {
+            self.expand_source(
+                quote_spanned!(span=> ::pravel::ImportGlobal<#index, __PravelK>),
+                quote_spanned!(span=> __PravelT: ::pravel::Global<__PravelK, Module = #ty>),
+                [
+                    &depth,
+                    &exported(quote_spanned!(span=> <__PravelT as ::pravel::Global<__PravelK>>)),
+                ],
+                (span, &doc),
+            )
+        });
+        quote!(#import #global)
+    }
+
+    /// Makes everything that global modules export visible in the scope.
+    fn expand_globals(&self, span: Span) -> TokenStream {
+        let depth = quote_spanned! {span=>
+            {
+                let __pravel_cycle =
+                    <<__PravelT as ::pravel::Global<__PravelK>>::Module as ::pravel::ModuleDepth>::DEPTH;
+                0
+            }
+        };
+        self.expand_source(
+            quote_spanned!(span=> ::pravel::ViaGlobal<__PravelK>),
+            quote_spanned!(span=> __PravelT: ::pravel::Global<__PravelK>),
+            [
+                &depth,
+                &quote_spanned!(span=> ::pravel::global::<__PravelT, __PravelK>()),
+            ],
+            (
+                span,
+                "Returns the provider of a global module. Fails when that cannot be created.",
+            ),
+        )
+    }
+
+    /// Writes `Resolve` for every type for which `condition` holds, with its depth and the future that returns it. The
+    /// parameter `__PravelK` is there when `source` names it.
+    fn expand_source(
+        &self,
+        source: TokenStream,
+        condition: TokenStream,
+        [depth, future]: [&TokenStream; 2],
+        (span, doc): (Span, &str),
+    ) -> TokenStream {
         let scope = self.type_at(self.name.span());
         let (parameters, conditions) = to_extend(self.generics);
-        let doc = format!("Returns the provider exported by `{}`.", display(ty));
+        let has_key = contains_word(source.clone(), "__PravelK");
+        let key = has_key.then(|| quote_spanned!(span=> __PravelK: 'static,));
+        let hidden = has_key.then(|| quote_spanned!(span=> #[diagnostic::do_not_recommend]));
         quote_spanned! {span=>
-            impl<__PravelT: ?::std::marker::Sized + ::std::marker::Send + ::std::marker::Sync + 'static, #parameters>
-                ::pravel::Resolve<__PravelT, ::pravel::Import<#index>> for #scope
+            #hidden
+            impl<__PravelT: ?::std::marker::Sized + ::std::marker::Send + ::std::marker::Sync + 'static, #key #parameters>
+                ::pravel::Resolve<__PravelT, #source> for #scope
             where
-                #ty: ::pravel::Export<__PravelT>,
+                #condition,
                 #conditions
             {
-                const DEPTH: ::std::primitive::usize = 0;
+                const DEPTH: ::std::primitive::usize = #depth;
 
                 #[doc = #doc]
                 fn resolve(&self) -> ::pravel::BoxFuture<'_, ::pravel::Result<::std::sync::Arc<__PravelT>>> {
-                    ::std::boxed::Box::pin(::std::future::ready(::std::result::Result::Ok(
-                        <#ty as ::pravel::Export<__PravelT>>::export(&self.#field),
-                    )))
+                    ::std::boxed::Box::pin(#future)
                 }
             }
         }

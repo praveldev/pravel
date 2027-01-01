@@ -1,4 +1,4 @@
-//! U7: `#[module]` on an enum, a tuple struct with and without a type parameter, and an `impl` block.
+//! U7: `#[module]` on an enum, a tuple struct with and without a type parameter, and the implementation of a trait.
 
 use pravel::prelude::*;
 
@@ -20,7 +20,7 @@ struct C<T: 'static>(T);
 struct D;
 
 #[module()]
-impl D {}
+impl Unpin for D {}
 
 /// Never runs.
 fn main() {}

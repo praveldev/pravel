@@ -5,7 +5,6 @@ mod common;
 use common::{customer, get, no_database, post, shop_alone, token};
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 use pravel::prelude::*;
-use serde_json::json;
 use shop::users::Role;
 use sqlx::PgPool;
 

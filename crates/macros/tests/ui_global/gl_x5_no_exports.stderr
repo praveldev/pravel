@@ -1,0 +1,13 @@
+error: a global module shares its `exports`, and this one has none. Add them, or remove `#[global]`
+  --> tests/ui_global/gl_x5_no_exports.rs:10:1
+   |
+10 | #[global]
+   | ^^^^^^^^^
+   |
+   = note: this error originates in the attribute macro `global` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: a token is a type, and `"Database"` is a value. Declare a type for it, such as `struct Config(String);`, and write `Config`
+  --> tests/ui_global/gl_x5_no_exports.rs:15:45
+   |
+15 | #[module(providers = [Database], exports = ["Database"])]
+   |                                             ^^^^^^^^^^

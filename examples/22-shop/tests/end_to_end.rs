@@ -44,7 +44,10 @@ async fn http(to: SocketAddr, line: &str, token: &str, body: &str) -> (u16, Valu
     socket.read_to_string(&mut answer).await.unwrap();
     let (head, body) = answer.split_once("\r\n\r\n").unwrap();
     let status = head.split(' ').nth(1).unwrap();
-    (status.parse().unwrap(), serde_json::from_str(body).unwrap())
+    (
+        status.parse().unwrap(),
+        pravel::serde_json::from_str(body).unwrap(),
+    )
 }
 
 /// E16: an order travels to the fulfilment service and comes back as dispatched. Then both programs stop.

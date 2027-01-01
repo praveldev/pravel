@@ -71,7 +71,7 @@ note: required because it appears within the type `Result<Arc<dyn Clock>, Except
    |
    | pub enum Result<T, E> {
    |          ^^^^^^
-note: required because it appears within the type `Option<Result<Arc<dyn Clock>, Exception>>`
+note: required because it appears within the type `std::option::Option<Result<Arc<dyn Clock>, Exception>>`
   --> $RUST/core/src/option.rs
    |
    | pub enum Option<T> {
@@ -97,7 +97,7 @@ note: required because it appears within the type `Result<Arc<dyn Clock>, Except
    |
    | pub enum Result<T, E> {
    |          ^^^^^^
-note: required because it appears within the type `Option<Result<Arc<dyn Clock>, Exception>>`
+note: required because it appears within the type `std::option::Option<Result<Arc<dyn Clock>, Exception>>`
   --> $RUST/core/src/option.rs
    |
    | pub enum Option<T> {

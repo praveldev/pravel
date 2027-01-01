@@ -7,7 +7,6 @@ use std::sync::Arc;
 use pravel::prelude::*;
 use pravel_config::ConfigService;
 use pravel_testing::{Test, request};
-use serde_json::json;
 use validation_config::app_module::AppModule;
 
 /// A good body is accepted until the limit, and a bad one lists every broken rule.

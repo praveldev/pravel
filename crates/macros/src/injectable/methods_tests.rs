@@ -4,7 +4,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 
 use super::expand;
-use crate::support::testing::{assert_contains, assert_errors, messages};
+use crate::testing::{assert_contains, assert_errors, messages};
 
 /// Expands `#[injectable]` on a class with these items.
 fn class(items: TokenStream) -> TokenStream {

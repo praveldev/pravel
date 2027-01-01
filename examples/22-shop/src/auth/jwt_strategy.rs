@@ -2,7 +2,6 @@
 
 use pravel::prelude::*;
 use pravel_auth::{JwtOptions, JwtService, Strategy, UserRole};
-use serde::{Deserialize, Serialize};
 
 use crate::{
     config::{Config, ConfigModule},
@@ -42,7 +41,7 @@ impl UserRole for Role {
 }
 
 /// The content of a token, without `exp`, which `JwtService` writes.
-#[derive(Serialize, Deserialize)]
+#[interface]
 pub struct Claims {
     /// Id of the user, as text.
     pub sub: String,

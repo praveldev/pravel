@@ -9,7 +9,6 @@ use pravel_auth::{JwtOptions, JwtService};
 use pravel_config::ConfigService;
 use pravel_orm::{Database, sea_orm::SqlxPostgresConnector};
 use pravel_testing::{Test, TestMicroservice, TestResponse, request};
-use serde_json::json;
 use shop::{
     app_module::AppModule,
     auth::{Claims, Jwt},

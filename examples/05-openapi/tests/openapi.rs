@@ -42,7 +42,7 @@ async fn an_empty_name_is_refused() {
         .unwrap();
     let mut app = module.create_application();
     app.init().await.unwrap();
-    let body = serde_json::json!({ "name": "", "age": 3, "breed": "Siamese" });
+    let body = json!({ "name": "", "age": 3, "breed": "Siamese" });
     let refused = request(&app).post("/cats").json(body).send().await.unwrap();
     assert_eq!(refused.status, StatusCode::BAD_REQUEST);
     app.close().await.unwrap();

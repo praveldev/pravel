@@ -7,7 +7,6 @@ use std::time::Duration;
 use event_emitter::{app_module::AppModule, orders::OrderCreatedListener};
 use pravel::prelude::*;
 use pravel_testing::{Test, request};
-use serde_json::json;
 use tokio::time::timeout;
 
 /// `POST /orders` emits the event that the listener receives.

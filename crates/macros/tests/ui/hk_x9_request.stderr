@@ -1,0 +1,23 @@
+error: a lifecycle hook runs without a request. Remove `#[use_guards]`
+  --> tests/ui/hk_x9_request.rs:11:5
+   |
+11 |     #[use_guards(Guard)]
+   |     ^^^^^^^^^^^^^^^^^^^^
+
+error: a lifecycle hook runs without a request. Remove `#[http_code]`
+  --> tests/ui/hk_x9_request.rs:12:5
+   |
+12 |     #[http_code(StatusCode::OK)]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: a lifecycle hook runs without a request. Remove `#[param]`
+  --> tests/ui/hk_x9_request.rs:18:38
+   |
+18 |     async fn on_application_shutdown(#[param("id")] signal: Option<ShutdownSignal>) -> Result<()> {
+   |                                      ^^^^^^^^^^^^^^
+
+error: a lifecycle hook runs without a request. Remove `#[use_guards]`
+  --> tests/ui/hk_x9_request.rs:30:5
+   |
+30 |     #[use_guards(Guard)]
+   |     ^^^^^^^^^^^^^^^^^^^^

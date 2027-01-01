@@ -150,6 +150,9 @@ Runs clippy on every package and target of the workspace, with warnings as error
 It warns about feature folders whose sources use each other in a loop. A warning does not change the exit code. List a loop
 that is meant in Cargo.toml: `allowed-loops = [[\"jobs\", \"profiles\"]]` in `[package.metadata.pravel]`.
 
+It also warns about a method named like a lifecycle hook in a block that no macro of pravel reads, which never
+runs, and about a `#[global]` module that no `imports` lists.
+
 Options:
   -h, --help             print this help
 ";

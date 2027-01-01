@@ -5,23 +5,17 @@ use pravel_validation::dto;
 /// Which part of a list to return: `?page=1&limit=20`.
 #[dto]
 #[derive(Debug, Clone, Copy)]
-#[serde(default)]
 pub struct Page {
     /// Number of the page, from 1.
     #[min(1, message = "page must be between 1 and 100000")]
     #[max(100_000, message = "page must be between 1 and 100000")]
+    #[default(1)]
     pub page: i64,
     /// Items on a page.
     #[min(1, message = "limit must be between 1 and 100")]
     #[max(100, message = "limit must be between 1 and 100")]
+    #[default(20)]
     pub limit: i64,
-}
-
-impl Default for Page {
-    /// Returns the first 20 items.
-    fn default() -> Self {
-        Self { page: 1, limit: 20 }
-    }
 }
 
 impl Page {

@@ -17,6 +17,9 @@ workspace = true
 default = ["macros"]
 # Attribute macros: `#[module]`, `#[injectable]`, `#[controller]` and the enhancer attributes.
 macros = ["dep:pravel-macros"]
+# `#[global]` modules, whose providers every module can inject. Off by default: with it, the compiler's message for a
+# provider that nobody exports says less.
+global = ["pravel-macros?/global"]
 # Message and event patterns, transports and TCP: `pravel::TcpServer`, `Factory::create_microservice` and the like.
 microservices = ["dep:pravel-microservices", "pravel-macros?/microservices"]
 # HTTPS through `App::set_https_options`: turns on the `tls` feature of `pravel-platform-axum`.

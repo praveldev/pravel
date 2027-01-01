@@ -3,8 +3,7 @@
 use pravel_validation::dto;
 
 /// A new user. A handler parameter of this type is validated before the handler runs.
-#[dto]
-#[serde(deny_unknown_fields)]
+#[dto(forbid_non_whitelisted)]
 pub struct CreateUserDto {
     /// Not empty.
     #[is_not_empty]

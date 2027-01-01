@@ -1,0 +1,11 @@
+error: pravel calls a lifecycle hook: remove `pub`
+  --> tests/ui/hk_x6_visibility.rs:10:5
+   |
+10 |     pub async fn on_module_init() -> Result<()> {
+   |     ^^^
+
+error: pravel calls a lifecycle hook: remove `pub`
+  --> tests/ui/hk_x6_visibility.rs:15:5
+   |
+15 |     pub(crate) async fn on_module_destroy() -> Result<()> {
+   |     ^^^^^^^^^^

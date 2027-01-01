@@ -1,0 +1,18 @@
+error[E0308]: mismatched types
+ --> tests/ui/if_r6_value_type.rs:8:15
+  |
+8 |     #[default(true)]
+  |               ^^^^ expected `u8`, found `bool`
+9 |     a: u8,
+  |        -- expected `u8` because of return type
+
+error[E0277]: the trait bound `bool: From<&str>` is not satisfied
+  --> tests/ui/if_r6_value_type.rs:10:15
+   |
+10 |     #[default("x")]
+   |               ^^^
+   |               |
+   |               the trait `From<&str>` is not implemented for `bool`
+   |               required by a bound introduced by this call
+   |
+   = note: required for `&str` to implement `Into<bool>`

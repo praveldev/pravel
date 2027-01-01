@@ -5,7 +5,6 @@ use std::time::Duration;
 use futures_util::stream::{self, Stream};
 use pravel::prelude::*;
 use pravel::{HeaderValue, MessageEvent, StreamableFile};
-use serde_json::json;
 
 /// An event every second, without end (`interval(1000).pipe(map(..))`).
 fn every_second() -> impl Stream<Item = Result<MessageEvent>> {

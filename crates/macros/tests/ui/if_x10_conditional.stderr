@@ -1,0 +1,17 @@
+error: `#[exclude]` cannot be inside `#[cfg_attr]`: write the field twice, each under its own `#[cfg]`, or derive the traits of serde by hand
+ --> tests/ui/if_x10_conditional.rs:8:23
+  |
+8 |     #[cfg_attr(all(), exclude, allow(dead_code))]
+  |                       ^^^^^^^
+
+error: `#[default]` cannot be inside `#[cfg_attr]`: write the field twice, each under its own `#[cfg]`, or derive the traits of serde by hand
+  --> tests/ui/if_x10_conditional.rs:10:39
+   |
+10 |     #[cfg_attr(all(), cfg_attr(all(), default(1)))]
+   |                                       ^^^^^^^^^^
+
+error: `#[expose]` cannot be inside `#[cfg_attr]`: write the variant twice, each under its own `#[cfg]`, or derive the traits of serde by hand
+  --> tests/ui/if_x10_conditional.rs:17:23
+   |
+17 |     #[cfg_attr(all(), expose(name = "a"))]
+   |                       ^^^^^^^^^^^^^^^^^^

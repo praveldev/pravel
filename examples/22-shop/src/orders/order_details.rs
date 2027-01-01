@@ -9,7 +9,7 @@ use super::{Order, OrderItem};
 #[derive(Debug)]
 pub struct OrderDetails {
     /// The order. Its fields stand beside `items` in the answer.
-    #[serde(flatten)]
+    #[flatten]
     pub order: Order,
     /// What was ordered.
     pub items: Vec<OrderItem>,

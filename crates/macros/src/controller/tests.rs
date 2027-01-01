@@ -3,7 +3,7 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 
-use crate::support::testing::{assert_contains, assert_errors, messages};
+use crate::testing::{assert_contains, assert_errors, messages};
 
 /// Expands `#[controller]` with the feature `microservices`.
 pub(super) fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {

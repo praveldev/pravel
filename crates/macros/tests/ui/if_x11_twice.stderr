@@ -1,0 +1,11 @@
+error: `#[expose]` is written twice
+ --> tests/ui/if_x11_twice.rs:9:5
+  |
+9 |     #[expose(name = "b")]
+  |     ^^^^^^^^^^^^^^^^^^^^^
+
+error: `#[exclude]` is written twice
+  --> tests/ui/if_x11_twice.rs:13:5
+   |
+13 |     #[exclude]
+   |     ^^^^^^^^^^

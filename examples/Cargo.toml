@@ -28,8 +28,6 @@ pravel-validation = { git = "https://github.com/praveldev/validation" }
 pravel-websockets = { git = "https://github.com/praveldev/websockets" }
 
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
 tokio = "1.55"
 tokio-tungstenite = "0.29"
 tracing = "0.1.45"

@@ -70,7 +70,7 @@ fn is_hook(path: &Path) -> bool {
 }
 
 /// Tells whether `#[injectable(..)]` asks for `scope = REQUEST`, which has no empty class.
-fn is_request_scoped(attribute: &Attribute) -> bool {
+pub fn is_request_scoped(attribute: &Attribute) -> bool {
     match &attribute.meta {
         Meta::List(list) => mentions(list.tokens.clone(), &["scope", "REQUEST"]),
         _ => false,

@@ -1150,3 +1150,54 @@ async fn rs_override_provider_reaches_the_request_scoped_argument() {
         assert_eq!(answer.text(), expected);
     }
 }
+
+/// GL13 and GL14: a test replaces the provider of a global module, and `get` finds it without an export of the root.
+#[tokio::test]
+async fn gl14_an_override_replaces_a_global_provider() {
+    /// The key of the module's exports.
+    struct Key;
+    /// A provider of a global module.
+    struct Greeting(&'static str);
+    /// The global module, which creates its provider through a cell, as generated code does.
+    struct Greetings(Arc<Greeting>);
+    /// A root that takes the greeting without importing its module.
+    struct Root;
+
+    impl Module for Greetings {
+        type Imports = ();
+
+        /// Creates the provider. Never fails.
+        async fn create((): ()) -> Result<Self> {
+            let cell = ProviderCell::new();
+            let real = async { Ok(Arc::new(Greeting("real"))) };
+            Ok(Self(cell.get_or_init(real).await?))
+        }
+    }
+
+    impl pravel_core::Global<Key> for Greeting {
+        type Module = Greetings;
+
+        /// Returns the shared `Greeting`.
+        fn export(module: &Greetings) -> Arc<Self> {
+            module.0.clone()
+        }
+    }
+
+    impl Module for Root {
+        type Imports = ();
+
+        /// Takes the greeting. Fails when it cannot be created.
+        async fn create((): ()) -> Result<Self> {
+            pravel_core::global::<Greeting, _>().await?;
+            Ok(Self)
+        }
+    }
+
+    let module = Test::create_testing_module::<Root>()
+        .override_provider::<Greeting>()
+        .use_value(Arc::new(Greeting("fake")))
+        .compile()
+        .await
+        .unwrap();
+    assert_eq!(module.get::<Greeting>().unwrap().0, "fake");
+}

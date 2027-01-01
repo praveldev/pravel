@@ -17,8 +17,8 @@ pub struct Resource<'a> {
     fields: &'a [Field],
     /// The path of the marker of the database, `crate::database::MainDb`.
     database: &'a str,
-    /// Whether the entity needs a schema.
-    has_openapi: bool,
+    /// Whether a `#[global]` module of the library exports that database, so that no module imports it.
+    is_global: bool,
 }
 
 impl<'a> Resource<'a> {
@@ -28,14 +28,14 @@ impl<'a> Resource<'a> {
         one: &'a Name,
         fields: &'a [Field],
         database: &'a str,
-        has_openapi: bool,
+        is_global: bool,
     ) -> Self {
         Self {
             name,
             one,
             fields,
             database,
-            has_openapi,
+            is_global,
         }
     }
 
@@ -113,23 +113,14 @@ impl<'a> Resource<'a> {
                 format!("{unique}{attribute}    pub {}: {kind},\n", field.name)
             })
             .collect();
-        let (import, derive) = match self.has_openapi {
-            true => (
-                "use pravel_openapi::{JsonSchema, schemars};\n",
-                "Serialize, JsonSchema",
-            ),
-            false => ("", "Serialize"),
-        };
         format!(
             r#"//! The table `{snake}`.
 
-{import}use pravel_orm::prelude::*;
-use serde::Serialize;
+use pravel_orm::prelude::*;
 
 /// A row of `{snake}`, and what the routes answer.
-// Put `#[serde(skip_serializing)]` on a field that nobody may see.
+// Put `#[exclude]` on a field that no answer may show.
 #[entity("{snake}")]
-#[derive({derive})]
 pub struct {single} {{
     #[primary_key]
     pub id: i64,
@@ -239,7 +230,7 @@ impl {pascal}Service {{
     pub async fn find_all(query: Find{pascal}Dto) -> Result<{pascal}Page> {{
         let (page, limit) = (query.page.unwrap_or(1), query.limit.unwrap_or(20));
         let options = FindOptions::<{one}::Entity>::new()
-            .order_by_asc({one}::Column::Id)
+            .order_by_asc({one}::Id)
             .skip(page.saturating_sub(1) * limit)
             .take(limit);
         let (items, total) = self.{snake}.find_and_count(options).await?;
@@ -337,19 +328,26 @@ impl {pascal}Controller {{
             format!("{pascal}Service"),
         ]);
         let (database, marker) = (self.database, self.marker());
+        // With the import as well, the database would have two sources, which does not compile.
+        let (orm, imported) = match self.is_global {
+            true => ("Repository".to_owned(), String::new()),
+            false => (
+                "{OrmModule, Repository}".to_owned(),
+                format!("    imports = [OrmModule<{marker}>],\n"),
+            ),
+        };
         format!(
             r#"//! Module of the {snake} feature.
 
 use pravel::prelude::*;
-use pravel_orm::{{OrmModule, Repository}};
+use pravel_orm::{orm};
 
 {imports}
 use {database};
 
 /// Owns the {snake} feature.
 #[module(
-    imports = [OrmModule<{marker}>],
-    controllers = [{pascal}Controller],
+{imported}    controllers = [{pascal}Controller],
     providers = [{pascal}Service, Repository<{single}, {marker}>],
 )]
 pub struct {pascal}Module;
@@ -473,7 +471,6 @@ use std::sync::Arc;
 use pravel::prelude::*;
 use pravel_orm::{{Database, OrmOptions}};
 use pravel_testing::{{Test, request}};
-use serde_json::json;
 
 {uses}
 /// A row of `{snake}` is created, listed, changed and deleted, and mistakes have their status codes.

@@ -60,8 +60,6 @@ pub struct TypeInfo {
     pub other: &'static str,
     /// Whether the field can be `:unique`.
     pub can_be_unique: bool,
-    /// The feature of `schemars` that the type needs in an application with a document.
-    pub schema_feature: Option<&'static str>,
 }
 
 impl FieldType {
@@ -91,12 +89,11 @@ impl FieldType {
             sample,
             other,
             can_be_unique: true,
-            schema_feature: None,
         };
         match self {
             Self::String => plain("string", "String", "string", None, "\"changed\""),
             Self::Text => TypeInfo {
-                attribute: Some("#[sea_orm(column_type = \"Text\")]"),
+                attribute: Some("#[column(type = \"text\")]"),
                 can_be_unique: false,
                 ..plain("text", "String", "text", None, "\"changed\"")
             },
@@ -110,40 +107,30 @@ impl FieldType {
                 can_be_unique: false,
                 ..plain("bool", "bool", "boolean", Some("true"), "false")
             },
-            Self::Date => TypeInfo {
-                schema_feature: Some("chrono04"),
-                ..plain(
-                    "date",
-                    "ChronoDate",
-                    "date",
-                    Some("\"2026-01-31\""),
-                    "\"2026-02-01\"",
-                )
-            },
-            Self::DateTime => TypeInfo {
-                schema_feature: Some("chrono04"),
-                ..plain(
-                    "datetime",
-                    "ChronoDateTimeUtc",
-                    "timestamp_with_time_zone",
-                    Some("\"2026-01-31T12:00:00Z\""),
-                    "\"2026-02-01T12:00:00Z\"",
-                )
-            },
-            Self::Uuid => TypeInfo {
-                schema_feature: Some("uuid1"),
-                ..plain(
-                    "uuid",
-                    "Uuid",
-                    "uuid",
-                    Some("\"00000000-0000-4000-8000-000000000001\""),
-                    "\"00000000-0000-4000-8000-000000000002\"",
-                )
-            },
+            Self::Date => plain(
+                "date",
+                "ChronoDate",
+                "date",
+                Some("\"2026-01-31\""),
+                "\"2026-02-01\"",
+            ),
+            Self::DateTime => plain(
+                "datetime",
+                "ChronoDateTimeUtc",
+                "timestamp_with_time_zone",
+                Some("\"2026-01-31T12:00:00Z\""),
+                "\"2026-02-01T12:00:00Z\"",
+            ),
+            Self::Uuid => plain(
+                "uuid",
+                "Uuid",
+                "uuid",
+                Some("\"00000000-0000-4000-8000-000000000001\""),
+                "\"00000000-0000-4000-8000-000000000002\"",
+            ),
             Self::Decimal => TypeInfo {
                 column_arguments: ", 16, 4",
                 can_be_unique: false,
-                schema_feature: Some("rust_decimal1"),
                 ..plain(
                     "decimal",
                     "Decimal",

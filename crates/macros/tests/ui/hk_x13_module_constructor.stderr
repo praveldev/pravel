@@ -1,0 +1,11 @@
+error: pravel creates a module itself: put the dependencies into the fields of the struct
+  --> tests/ui/hk_x13_module_constructor.rs:11:8
+   |
+11 |     fn constructor(database: Database);
+   |        ^^^^^^^^^^^
+
+error: pravel creates a module itself: put the dependencies into the fields of the struct
+  --> tests/ui/hk_x13_module_constructor.rs:14:8
+   |
+14 |     fn new() -> Self {
+   |        ^^^

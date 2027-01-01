@@ -21,5 +21,4 @@ pravel-validation = { workspace = true, features = ["openapi"] }
 
 [dev-dependencies]
 pravel-testing.workspace = true
-serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt", "time"] }

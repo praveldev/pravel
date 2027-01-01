@@ -1,7 +1,6 @@
 //! Prices and dispatches shipments.
 
 use pravel::prelude::*;
-use serde_json::json;
 
 use super::Shop;
 use crate::messages::{

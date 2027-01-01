@@ -18,7 +18,7 @@ use crate::{
     folder_loops, info,
     process::{GRACE, Running, describe},
     project::{Origin, Package, Project, TAURI_CONFIG},
-    signals, skills,
+    signals, silent, skills,
     task::{Parsed, Task, Verb, is_pravel},
     watch::{Looker, POLL, Watcher},
 };
@@ -133,9 +133,10 @@ pub(crate) fn warn_about_empty_classes(project: &Project, package: &Package, err
 }
 
 /// Runs clippy on the workspace (rule CR4), and looks for blocks that declare an empty class which nothing names (rule
-/// CR10) and for feature folders that use each other (rules FL-1 to FL-11). Without any finding, this process is
-/// replaced by Cargo. With some, Cargo runs first and its output comes before them. Folders that use each other are
-/// warnings, which do not change the exit code; an empty class is an error, and the exit code is then 1 when Cargo
+/// CR10), for feature folders that use each other (rules FL-1 to FL-11), and for what compiles and silently does not
+/// run (see [`silent`]). Without any finding, this process is replaced by Cargo. With some, Cargo runs first and its
+/// output comes before them. Folders that use each other and what is silent are warnings, which do not change the exit
+/// code; an empty class is an error, and the exit code is then 1 when Cargo
 /// succeeded.
 fn lint(task: &Task, cargo: &Cargo, cwd: &Path, err: &mut dyn Write) -> Result<u8, String> {
     let args = task.cargo_args(None, None);
@@ -154,7 +155,8 @@ fn lint(task: &Task, cargo: &Cargo, cwd: &Path, err: &mut dyn Write) -> Result<u
         .collect();
     let loops = folder_loops::find(&members);
     let found = empty_class::find(&members, &members);
-    if unusable.is_empty() && loops.is_empty() && found.is_empty() {
+    let silent = silent::find(&members);
+    if unusable.is_empty() && loops.is_empty() && silent.is_empty() && found.is_empty() {
         return cargo.replace_by(&args, cwd);
     }
     let code = cargo.run(&args, cwd)?;
@@ -162,6 +164,9 @@ fn lint(task: &Task, cargo: &Cargo, cwd: &Path, err: &mut dyn Write) -> Result<u
         write!(err, "{warning}").ok();
     }
     for one in &loops {
+        write!(err, "{}", one.report(&project.root)).ok();
+    }
+    for one in &silent {
         write!(err, "{}", one.report(&project.root)).ok();
     }
     if found.is_empty() {

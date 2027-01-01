@@ -28,6 +28,7 @@ mod resource;
 mod resource_templates;
 mod schema;
 mod signals;
+mod silent;
 mod skills;
 mod sources;
 mod task;

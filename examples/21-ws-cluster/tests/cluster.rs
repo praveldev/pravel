@@ -1,10 +1,10 @@
 //! Two nodes in one process, joined by a broker and a store in memory, called over real sockets as a page would.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
+use pravel::prelude::{Value, json};
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
-use serde_json::{Value, json};
 use tokio::{net::TcpListener, time::timeout};
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 use ws_cluster::node::{Link, serve};
@@ -29,7 +29,7 @@ async fn next(socket: &mut Socket) -> Option<Value> {
             .await
             .unwrap()?
         {
-            Ok(Message::Text(text)) => return serde_json::from_str(text.as_str()).ok(),
+            Ok(Message::Text(text)) => return pravel::serde_json::from_str(text.as_str()).ok(),
             Ok(Message::Ping(_) | Message::Pong(_)) => {}
             _ => return None,
         }

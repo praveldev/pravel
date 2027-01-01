@@ -1,0 +1,47 @@
+error: `#[interface]` takes `request` or `response`, `camel_case`, `snake_case` or `lowercase`, and `forbid_non_whitelisted`
+ --> tests/ui/if_x3_words.rs:6:13
+  |
+6 | #[interface(requst, camelCase, request, request)]
+  |             ^^^^^^
+
+error: `#[interface]` takes `request` or `response`, `camel_case`, `snake_case` or `lowercase`, and `forbid_non_whitelisted`
+ --> tests/ui/if_x3_words.rs:6:21
+  |
+6 | #[interface(requst, camelCase, request, request)]
+  |                     ^^^^^^^^^
+
+error: `#[interface]` takes `request` or `response`, `camel_case`, `snake_case` or `lowercase`, and `forbid_non_whitelisted`
+ --> tests/ui/if_x3_words.rs:6:41
+  |
+6 | #[interface(requst, camelCase, request, request)]
+  |                                         ^^^^^^^
+
+error: this type is never written: remove `#[exclude]`, or leave the field out
+ --> tests/ui/if_x3_words.rs:8:5
+  |
+8 |     #[exclude]
+  |     ^^^^^^^^^^
+
+error: `#[interface]` takes `request` or `response`, `camel_case`, `snake_case` or `lowercase`, and `forbid_non_whitelisted`
+  --> tests/ui/if_x3_words.rs:13:25
+   |
+13 | #[interface(camel_case, camel_case, forbid_non_whitelisted, forbid_non_whitelisted)]
+   |                         ^^^^^^^^^^
+
+error: `#[interface]` takes `request` or `response`, `camel_case`, `snake_case` or `lowercase`, and `forbid_non_whitelisted`
+  --> tests/ui/if_x3_words.rs:13:61
+   |
+13 | #[interface(camel_case, camel_case, forbid_non_whitelisted, forbid_non_whitelisted)]
+   |                                                             ^^^^^^^^^^^^^^^^^^^^^^
+
+error: `#[interface]` takes `request` or `response`, `camel_case`, `snake_case` or `lowercase`, and `forbid_non_whitelisted`
+  --> tests/ui/if_x3_words.rs:19:13
+   |
+19 | #[interface(request = true)]
+   |             ^^^^^^^^^^^^^^
+
+error: `#[interface]` takes `request` or `response`, `camel_case`, `snake_case` or `lowercase`, and `forbid_non_whitelisted`
+  --> tests/ui/if_x3_words.rs:25:13
+   |
+25 | #[interface("camelCase")]
+   |             ^^^^^^^^^^^

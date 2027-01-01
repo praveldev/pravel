@@ -2,9 +2,41 @@
 
 Pravel follows [Semantic Versioning](https://semver.org). Before 1.0, a new minor version may break code, and its entry says what to write instead. Every crate of this repository has the same version.
 
-## Unreleased
+## 0.3.0
 
-`pravel-cli`: `pravel add` with several packages and features failed in a project whose `pravel` has a version, as in the command that `pravel generate resource` prints, with `feature `sqlite` activated for crate `pravel-orm` but the crate wasn't specified`. The same happened when you wrote a version yourself, as in `pravel add serde@1 uuid -F serde/derive`. Until the next release, add the packages that have features one by one: `pravel add pravel-orm -F sqlite,migrations`, then `pravel add pravel-validation`, then `pravel add serde -F derive`.
+Look at these two first. They compile without an error and behave differently.
+
+- **An entity of `pravel-orm` can now be returned by a handler as it is.** `#[entity]` writes `Serialize`, so `Ok(user)` with a `password_hash: String` answers with the hash, where 0.2.0 did not compile. Look at every `#[entity]` that has no `Serialize` today: put `#[exclude]` on the struct to keep it as it is, or on each field that no answer may show.
+- **A method named like a lifecycle hook now runs.** In a block of `#[injectable]`, `#[controller]`, `#[gateway]` or `#[commands]`, `on_module_init`, `on_application_bootstrap`, `on_module_destroy`, `before_application_shutdown` and `on_application_shutdown` are hooks. In 0.2.0 they were ordinary methods. Search your blocks for the five names: remove calls by hand, which would run the method twice, and rename a method that is no hook.
+- Such a method that cannot be a hook is now a compile error, which says the repair:
+  - `pub`, as in `pub async fn on_module_init(&self)`, which a call by hand from elsewhere needed: remove `pub` and the call.
+  - No `async`, no `Result` to return, parameters other than the signal of a shutdown hook, `&mut self` or `self: Arc<Self>`, or generics: change the signature or rename the method.
+  - A route, `#[cron]` or another attribute that calls it: rename the method.
+  - A class with `scope = REQUEST`, which has no hooks: move the method to another class, or rename it.
+
+Other breaking changes, and what to write instead:
+
+- `repository.find()` and `User::find()` take a condition. Every row is `find_all()`; `User::find().filter(c)` is `User::find(c)`. In a method `find_all` of your own `#[repository]` class, the hidden one is `(**self).find_all()`. A function `find_all` in your own `impl User` needs another name (E0592). `find_one(condition)` and `find_one_or_fail(condition)` are new, and `find_by`, `find_one_by` and `find_one_by_or_fail` go on working.
+- A trait of your own on `Repository<..>` with a method `find_one`, `find_all` or `find_one_or_fail` now loses to the one of `Repository`, without an error: rename yours.
+- `#[derive(Serialize)]` above `#[entity]` is E0119: remove the derive. An `impl Serialize` of your own for a row is E0119: put `#[exclude]` on the struct. Below `#[entity]` a derive still compiles, except beside `#[exclude]` on the struct: remove it there.
+- A field of an entity whose type cannot be written as JSON is E0277: `#[exclude]` for a secret, `#[interface]` on the type otherwise. With the feature `openapi` of `pravel-orm`, the type also needs a schema.
+- A method and an `impl OnModuleInit for X` for one hook are E0119: keep the method.
+- In `#[dto]`, a `#[default]`, `#[exclude]`, `#[expose]` or `#[flatten]` on a field belongs to `#[dto]` now. A derive of your own that reads it goes on another type.
+- `#[dto]` of `pravel-validation` and `#[entity]` of `pravel-orm` need `pravel` itself in the manifest of the application, also in a package of a workspace that only holds these types.
+- The prelude of `pravel` has the new names `json!`, `interface` and `global`. A file with a second glob import that brings another `json!` gets E0659: import the one you mean by name, such as `use serde_json::json;`.
+- `pravel generate resource` of the 0.3.0 CLI refuses an application that is still on 0.2.0. Raise the version of every crate of pravel in `Cargo.toml`, all to the same one, then run `cargo fetch` and `pravel update --skills`.
+
+New, and nothing to change for it:
+
+- An application needs neither serde, serde_json nor schemars: `#[interface]` for plain data, with `#[exclude]`, `#[expose(name = "..")]`, `#[default]`, `#[flatten]`, `camel_case`, `snake_case`, `lowercase` and `forbid_non_whitelisted`, also in `#[dto]`; `json!` and `Value` in the prelude; `pravel::serde` and `pravel::serde_json`. To use them: `#[interface]` for `#[derive(Serialize, Deserialize)]`, then `pravel remove serde serde_json`.
+- Lifecycle hooks as methods of the class, and `#[module] impl AppModule { .. }` for those of a module.
+- `#[global]`, with the feature `global` of `pravel`, for what nearly every module needs. A library crate does not see the globals of an application.
+- `pravel-orm`: `#[column(..)]` for the settings of a column, `order::UserId` for `order::Column::UserId`.
+- `pravel lint` warns about a method with a hook's name in a block without an attribute, and about a `#[global]` module that no `imports` lists. `pravel info` marks global modules.
+
+Also fixed:
+
+`pravel-cli`: `pravel add` with several packages and features failed in a project whose `pravel` has a version, as in the command that `pravel generate resource` prints, with `feature `sqlite` activated for crate `pravel-orm` but the crate wasn't specified`. The same happened when you wrote a version yourself, as in `pravel add serde@1 uuid -F serde/derive`. In 0.2.0, add the packages that have features one by one.
 
 `pravel-cli`: the `pravel migration:run` that is printed as a next step now has the `--database` and `-p` that it needs, so that it works in an application with several databases.
 

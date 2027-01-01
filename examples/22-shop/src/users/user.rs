@@ -6,9 +6,8 @@ use pravel_validation::dto;
 use super::Account;
 
 /// What an account may do.
-#[dto(request, response)]
+#[dto(request, response, lowercase)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, EnumIter, DeriveActiveEnum)]
-#[serde(rename_all = "lowercase")]
 #[sea_orm(rs_type = "String", db_type = "Text")]
 pub enum Role {
     /// Places orders.

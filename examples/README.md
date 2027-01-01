@@ -2,7 +2,7 @@
 
 Small, complete applications, each about one topic, in the manner of the [`sample` folder of NestJS](https://github.com/nestjs/nest/tree/master/sample). Each folder has its own README and its own tests.
 
-Request and response types are declared with `#[dto]` of `pravel-validation`. Plain `serde` stays for other data, such as the claims of a token, the data of a job or the messages between the services of the shop, in `10-serializer`, which is about `serde`, and in the samples without `pravel-validation`.
+Request and response types are declared with `#[dto]` of `pravel-validation`. All other data, such as the claims of a token, the data of a job or the messages between the services of the shop, is declared with `#[interface]`, and a table with `#[entity]`. No sample names `serde`, `serde_json` or `schemars`; `10-serializer` shows the attributes that shape the JSON.
 
 ```bash
 cd examples

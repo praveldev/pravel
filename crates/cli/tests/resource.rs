@@ -28,13 +28,11 @@ struct Run {
 /// The dependencies of a project that has everything the fields need.
 const COMPLETE: &str = r#"
 [dependencies]
-pravel-orm = { version = "0.1", features = ["sqlite", "migrations"] }
-pravel-validation = "0.1"
-serde = { version = "1", features = ["derive"] }
+pravel-orm = { version = "0.3", features = ["sqlite", "migrations"] }
+pravel-validation = "0.3"
 
 [dev-dependencies]
-pravel-testing = "0.1"
-serde_json = "1"
+pravel-testing = "0.3"
 tokio = { version = "1", features = ["macros", "rt"] }
 "#;
 
@@ -253,14 +251,14 @@ fn gr3_and_gr10_refusals() {
 /// GR4, GR5: a binary only, and missing packages with the lines that add them.
 #[test]
 fn gr4_and_gr5_what_the_project_lacks() {
-    let project = Project::new("gr5", "[dev-dependencies]\npravel-testing = \"0.1\"\n");
+    let project = Project::new("gr5", "[dev-dependencies]\npravel-testing = \"0.3\"\n");
     let error = project.refused(PRODUCTS);
     assert_eq!(
         error,
         "error: the fields need packages that this project does not have. Nothing was changed. Run this, then the \
          same command again:\n  \
-         pravel add pravel-orm pravel-validation serde -F pravel-orm/sqlite,pravel-orm/migrations,serde/derive\n  \
-         pravel add -D serde_json tokio -F tokio/macros,tokio/rt\n"
+         pravel add pravel-orm pravel-validation -F pravel-orm/sqlite,pravel-orm/migrations\n  \
+         pravel add -D tokio -F tokio/macros,tokio/rt\n"
     );
     fs::rename(project.0.join("src/lib.rs"), project.0.join("src/main.rs")).unwrap();
     let error = project.refused(PRODUCTS);
@@ -659,7 +657,7 @@ fn gr6_alternatives_and_taken_names_of_a_database() {
 fn gr8_a_database_without_sqlite() {
     let manifest = COMPLETE.replace("\"sqlite\"", "\"postgres\"").replace(
         "[dev-dependencies]\n",
-        "[dev-dependencies]\npravel-orm = { version = \"0.1\", features = [\"sqlite\"] }\n",
+        "[dev-dependencies]\npravel-orm = { version = \"0.3\", features = [\"sqlite\"] }\n",
     );
     let project = Project::new("postgres", &manifest);
     project.generate(PRODUCTS);
@@ -678,28 +676,68 @@ fn gr8_a_database_without_sqlite() {
     project.assert_formatted();
 }
 
-/// Section 3: with `pravel-openapi` the entity has a schema.
+/// Section 3, EJ1: with `pravel-openapi` the entity is the same: it needs neither serde nor schemars.
 #[test]
-fn gr8_the_entity_with_a_schema() {
+fn gr8_the_entity_is_the_same_with_openapi() {
     let manifest = COMPLETE
         .replace(
-            "pravel-validation = \"0.1\"",
-            "pravel-validation = { version = \"0.1\", features = [\"openapi\"] }",
+            "features = [\"sqlite\", \"migrations\"]",
+            "features = [\"sqlite\", \"migrations\", \"openapi\"]",
+        )
+        .replace(
+            "pravel-validation = \"0.3\"",
+            "pravel-validation = { version = \"0.3\", features = [\"openapi\"] }",
         )
         .replace(
             "[dev-dependencies]",
-            "pravel-openapi = \"0.1\"\n\n[dev-dependencies]",
+            "pravel-openapi = \"0.3\"\n\n[dev-dependencies]",
         );
     let project = Project::new("schema", &manifest);
     project.generate(PRODUCTS);
-    let expected = include_str!("expected/products/product_entity.rs")
-        .replace("\r\n", "\n")
-        .replace(
-            "use pravel_orm::prelude::*;",
-            "use pravel_openapi::{JsonSchema, schemars};\nuse pravel_orm::prelude::*;",
-        )
-        .replace("#[derive(Serialize)]", "#[derive(Serialize, JsonSchema)]");
+    let expected = include_str!("expected/products/product_entity.rs").replace("\r\n", "\n");
     assert_eq!(project.read("src/products/product_entity.rs"), expected);
+}
+
+/// Section 2.1, 0.11 without serde: no file names serde, serde_json or schemars, and a `text` column says so to pravel.
+#[test]
+fn gr8_no_file_names_serde() {
+    let project = Project::new("no-serde", COMPLETE);
+    project.generate(&resource("order-items", EVERY_TYPE));
+    for (file, text) in project.snapshot() {
+        if file.extension().is_some_and(|one| one == "rs") {
+            for word in ["serde", "schemars", "sea_orm(column_type"] {
+                assert!(!text.contains(word), "{}: {word}", file.display());
+            }
+        }
+    }
+    let entity = project.read("src/order_items/order_item_entity.rs");
+    assert!(
+        entity.contains("    #[column(type = \"text\")]\n    pub body: String,\n"),
+        "{entity}"
+    );
+}
+
+/// GL11: a database that a `#[global]` module exports is injected without an import.
+#[test]
+fn gl11_a_resource_beside_a_global_database() {
+    let project = Project::new("global", COMPLETE);
+    let database = marker("MainDb", "Ok(OrmOptions::new(\"x\"))");
+    project.write(
+        "src/lib.rs",
+        &format!(
+            "pub mod app_module;\npub struct MainDb;\n{database}#[global]\n#[module(imports = \
+             [OrmModule<MainDb>], exports = [Database<MainDb>])]\npub struct DatabaseModule;\n"
+        ),
+    );
+    project.generate(PRODUCTS);
+    let module = project.read("src/products/products_module.rs");
+    assert!(module.contains("use pravel_orm::Repository;\n"), "{module}");
+    assert!(
+        module.contains("#[module(\n    controllers = [ProductsController],"),
+        "{module}"
+    );
+    assert!(!module.contains("OrmModule"), "{module}");
+    project.assert_formatted();
 }
 
 /// GR10: a folder that cannot be written undoes what was written before it.
@@ -756,21 +794,14 @@ fn build_an_application(test: &str, with_openapi: bool) {
         succeeds(&app, pravel, &args);
     };
     add("pravel-orm", "sqlite,migrations");
-    add(
-        "pravel-validation",
-        if with_openapi { "openapi" } else { "" },
-    );
-    succeeds(&app, pravel, &["add", "serde", "-F", "derive"]);
-    succeeds(&app, pravel, &["add", "-D", "serde_json"]);
+    add("pravel-validation", "");
+    succeeds(&app, pravel, PRODUCTS);
+    // The document comes after the first resource, whose sources stay as they are (section 14.5).
     if with_openapi {
         add("pravel-openapi", "");
-        succeeds(
-            &app,
-            pravel,
-            &["add", "schemars", "-F", "chrono04,uuid1,rust_decimal1"],
-        );
+        add("pravel-orm", "openapi");
+        add("pravel-validation", "openapi");
     }
-    succeeds(&app, pravel, PRODUCTS);
     succeeds(&app, pravel, &resource("order-items", EVERY_TYPE));
     succeeds(&app, pravel, &resource("news", "headline:string:optional"));
     // Names whose module `#[entity]` parts in its own way.

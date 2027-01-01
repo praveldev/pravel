@@ -9,7 +9,6 @@ use http_client::{app_module::AppModule, cats::CatApi};
 use pravel::prelude::*;
 use pravel_http_client::{HttpModuleOptions, HttpService};
 use pravel_testing::{Test, request};
-use serde_json::json;
 
 /// The answer of the fake comes out of the route, and an error of the other service is not passed on as it is.
 #[tokio::test]

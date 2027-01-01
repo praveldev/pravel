@@ -1,0 +1,5 @@
+error: a type has one case: remove `lowercase`
+ --> tests/ui/if_x4_two_cases.rs:6:25
+  |
+6 | #[interface(camel_case, lowercase)]
+  |                         ^^^^^^^^^

@@ -1,7 +1,6 @@
 //! Turns an error that the service sent into an HTTP answer.
 
 use pravel::prelude::*;
-use serde_json::json;
 
 /// Answers 400 with the content of an `RpcException` that the service sent.
 ///

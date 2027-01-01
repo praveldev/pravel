@@ -21,7 +21,7 @@ impl ProductsService {
     pub async fn find_all(query: FindProductsDto) -> Result<ProductsPage> {
         let (page, limit) = (query.page.unwrap_or(1), query.limit.unwrap_or(20));
         let options = FindOptions::<product::Entity>::new()
-            .order_by_asc(product::Column::Id)
+            .order_by_asc(product::Id)
             .skip(page.saturating_sub(1) * limit)
             .take(limit);
         let (items, total) = self.products.find_and_count(options).await?;

@@ -8,7 +8,10 @@ use syn::{
     spanned::Spanned,
 };
 
-use crate::support::{Errors, Names, at, display, type_path, unbraced};
+use crate::{
+    hooks::HOOKS,
+    support::{Errors, Names, at, display, type_path, unbraced},
+};
 
 /// Largest number of enhancer classes of a controller, the size of the tuples `pravel-core` supports.
 const MAX_CLASSES: usize = 16;
@@ -145,21 +148,17 @@ impl Classes {
     }
 }
 
-/// The lifecycle hooks and `Discoverable`, as `pravel-core` names them in its detection traits and functions.
-const HOOKS: [(&str, &str); 6] = [
-    ("OnModuleInit", "on_module_init"),
-    ("OnApplicationBootstrap", "on_application_bootstrap"),
-    ("OnModuleDestroy", "on_module_destroy"),
-    ("BeforeApplicationShutdown", "before_application_shutdown"),
-    ("OnApplicationShutdown", "on_application_shutdown"),
-    ("Discoverable", "discover"),
-];
+/// Lists the lifecycle hooks and `Discoverable`, as `pravel-core` names them in its detection traits and functions.
+fn detected() -> impl Iterator<Item = (&'static str, &'static str)> {
+    let hooks = HOOKS.into_iter().map(|(method, hook, _)| (hook, method));
+    hooks.chain([("Discoverable", "discover")])
+}
 
 /// Writes the import of the traits behind [`detect_hooks`]. They stay unnamed, so they cannot hide a user's type.
 pub fn import_detection() -> TokenStream {
     let span = at(Span::call_site());
-    let detect = HOOKS.map(|(hook, _)| format_ident!("Detect{hook}", span = span));
-    let skip = HOOKS.map(|(hook, _)| format_ident!("Skip{hook}", span = span));
+    let detect = detected().map(|(hook, _)| format_ident!("Detect{hook}", span = span));
+    let skip = detected().map(|(hook, _)| format_ident!("Skip{hook}", span = span));
     quote_spanned! {span=>
         #[allow(unused_imports)]
         use ::pravel::__private::{#(#detect as _, #skip as _,)*};
@@ -181,7 +180,8 @@ pub fn register_type(span: Span) -> TokenStream {
 /// offers as a `Discoverable`.
 pub fn detect_hooks(target: &TokenStream) -> TokenStream {
     let span = at(target.span());
-    let methods = HOOKS.map(|(_, method)| format_ident!("__pravel_detect_{method}", span = span));
+    let methods =
+        detected().map(|(_, method)| format_ident!("__pravel_detect_{method}", span = span));
     quote_spanned! {span=>
         let __pravel_probe = &::pravel::__private::HookProbe(#target);
         #(__pravel_probe.#methods(__pravel_module);)*

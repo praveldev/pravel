@@ -1,0 +1,29 @@
+error: `#[global]` takes no arguments
+  --> tests/ui_global/gl_x3_arguments.rs:10:10
+   |
+10 | #[global(all)]
+   |          ^^^
+
+error: `#[global]` takes no arguments
+  --> tests/ui_global/gl_x3_arguments.rs:16:18
+   |
+16 | #[pravel::global(all)]
+   |                  ^^^
+
+error: `#[global]` is written twice
+  --> tests/ui_global/gl_x3_arguments.rs:21:1
+   |
+21 | #[global]
+   | ^^^^^^^^^
+
+error: `#[global]` is written twice
+  --> tests/ui_global/gl_x3_arguments.rs:28:1
+   |
+28 | #[global]
+   | ^^^^^^^^^
+
+error: `#[global]` is written twice
+  --> tests/ui_global/gl_x3_arguments.rs:34:1
+   |
+34 | #[global]
+   | ^^^^^^^^^

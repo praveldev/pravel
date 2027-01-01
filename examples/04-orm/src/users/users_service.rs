@@ -21,7 +21,7 @@ impl UsersService {
 
     /// Returns every user.
     pub async fn find_all() -> Result<Vec<User>> {
-        self.users.find().await
+        self.users.find_all().await
     }
 
     /// Returns one user. Fails with 404 when there is none.

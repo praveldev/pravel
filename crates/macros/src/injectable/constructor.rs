@@ -199,6 +199,14 @@ fn is_value(ty: &TokenStream) -> bool {
     }
 }
 
+/// Returns the name of a function that creates a class, `constructor` or `new`.
+pub fn creator_name(item: &ImplItem) -> Option<Ident> {
+    match item {
+        ImplItem::Fn(new) if new.sig.ident == "new" => Some(new.sig.ident.clone()),
+        _ => Declaration::read(item, false).map(|one| one.signature.ident),
+    }
+}
+
 /// Tells whether a block has a constructor.
 pub fn has_constructor(block: &ItemImpl) -> bool {
     let may_have_body = block.trait_.is_some() && may_have_body(block);

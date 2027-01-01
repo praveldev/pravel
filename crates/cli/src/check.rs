@@ -10,7 +10,9 @@ use std::{
 
 use serde_json::{Value, json};
 
-use crate::{cargo::Cargo, empty_class, folder_loops, plan::shown, project::Project, task::Task};
+use crate::{
+    cargo::Cargo, empty_class, folder_loops, plan::shown, project::Project, silent, task::Task,
+};
 
 /// The most lines that are kept of a text without a structure, such as what a test printed.
 const KEPT_LINES: usize = 20;
@@ -570,7 +572,8 @@ fn place(span: &Value) -> Option<Place> {
     }
 }
 
-/// Returns what `pravel lint` finds beside clippy: empty classes, which are errors, and folders that use each other.
+/// Returns what `pravel lint` finds beside clippy: empty classes, which are errors, folders that use each other, hooks
+/// that never run and global modules that nobody imports.
 fn own_findings(project: &Project) -> Vec<Problem> {
     let root = project.root.as_path();
     let place = |file: &Path, line: usize, column: usize| Place {
@@ -598,6 +601,13 @@ fn own_findings(project: &Project) -> Vec<Problem> {
         problem.details = places
             .map(|place| format!("{}: and here", place.text()))
             .collect();
+        found.push(problem);
+    }
+    for one in silent::find(&members) {
+        let mut problem = Problem::new(LINT, one.message.clone());
+        problem.error = false;
+        problem.place = Some(place(&one.file, one.line, one.column));
+        problem.code = Some(one.code.to_owned());
         found.push(problem);
     }
     for one in empty_class::find(&members, &members) {

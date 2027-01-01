@@ -3,7 +3,6 @@
 use pravel::prelude::*;
 use pravel_auth::{JwtOptions, JwtService, Strategy};
 use pravel_validation::dto;
-use serde::{Deserialize, Serialize};
 
 /// Names the `JwtModule.register` of the sample.
 pub struct Jwt;
@@ -21,7 +20,7 @@ impl ModuleOptions for Jwt {
 }
 
 /// The content of a token, without `exp`, which `JwtService` writes.
-#[derive(Serialize, Deserialize)]
+#[interface]
 pub struct Claims {
     /// Id of the user, as text.
     pub sub: String,

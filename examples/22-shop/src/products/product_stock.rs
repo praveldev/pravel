@@ -17,12 +17,9 @@ impl ProductStock {
     pub async fn take(id: i64, quantity: i64) -> Result<Option<i64>> {
         // `decrement` of `Repository` is as safe, but does not return the price: that would be a second statement.
         let update = product::Entity::update_many()
-            .col_expr(
-                product::Column::Stock,
-                Expr::col(product::Column::Stock).sub(quantity),
-            )
-            .filter(product::Column::Id.eq(id))
-            .filter(product::Column::Stock.gte(quantity));
+            .col_expr(product::Stock, Expr::col(product::Stock).sub(quantity))
+            .filter(product::Id.eq(id))
+            .filter(product::Stock.gte(quantity));
         let taken = update.exec_with_returning(self.connection()).await?;
         Ok(taken.first().map(|product| product.price_cents))
     }

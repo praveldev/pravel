@@ -3,7 +3,7 @@
 use quote::quote;
 
 use super::tests::{controller, expand};
-use crate::support::testing::{assert_contains, assert_errors, messages};
+use crate::testing::{assert_contains, assert_errors, messages};
 
 /// VR4: every form of a version becomes one builder call.
 #[test]

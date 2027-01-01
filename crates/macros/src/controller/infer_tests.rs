@@ -3,7 +3,7 @@
 use quote::quote;
 
 use super::tests::{controller, expand};
-use crate::support::testing::assert_errors;
+use crate::testing::assert_errors;
 
 /// Parameters without an attribute give the same code as with the attribute that stands for them.
 #[test]

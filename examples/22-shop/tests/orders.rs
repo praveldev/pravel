@@ -6,7 +6,6 @@ use common::{Fakes, customer, database, get, number, order, product, shop, test_
 use pravel::prelude::*;
 use pravel_orm::Database;
 use pravel_testing::{Test, request};
-use serde_json::json;
 use shop::{
     config::Config,
     database::MainDb,

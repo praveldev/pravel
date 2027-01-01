@@ -1,6 +1,6 @@
 # Login with a JWT
 
-`pravel-auth`: password hashes, a token from `POST /auth/login`, a global `AuthGuard` and one public route. The body and the answers are declared with `#[dto]` of `pravel-validation`, and an empty name or password is a 400; the claims of the token are plain serde. Accounts: `john` / `changeme` and `maria` / `guess`.
+`pravel-auth`: password hashes, a token from `POST /auth/login`, a global `AuthGuard` and one public route. The body and the answers are declared with `#[dto]` of `pravel-validation`, and an empty name or password is a 400; the claims of the token are an `#[interface]`. Accounts: `john` / `changeme` and `maria` / `guess`.
 
 NestJS sample: `19-auth-jwt`.
 

@@ -1,7 +1,6 @@
 //! Exception filter for database errors.
 
 use pravel::prelude::*;
-use serde_json::json;
 
 use crate::database::DbError;
 

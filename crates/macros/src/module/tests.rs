@@ -3,8 +3,12 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 
-use super::expand;
-use crate::support::testing::{assert_contains, assert_errors, messages};
+use crate::testing::{assert_contains, assert_errors, messages};
+
+/// Expands `#[module]` without the feature `global`.
+fn expand(arguments: TokenStream, item: TokenStream) -> TokenStream {
+    super::expand(arguments, item, false)
+}
 
 /// Expands `#[module(..)]` on an empty struct.
 fn module(arguments: TokenStream) -> TokenStream {
@@ -437,4 +441,157 @@ fn middleware_misuse() {
             "`#[cfg]` is not supported inside `#[module]`",
         ),
     ]);
+}
+
+/// A block of a module gives its hooks and `&self`, and no module.
+#[test]
+fn block() {
+    let output = expand(
+        quote!(),
+        quote!(
+            impl AppModule {
+                async fn on_module_init() -> Result<()> {
+                    self.check()
+                }
+                fn check() -> Result<()> {
+                    self.x
+                }
+            }
+        ),
+    );
+    assert!(messages(output.clone()).is_empty(), "{output}");
+    let output = output.to_string();
+    assert!(output.starts_with("impl AppModule { fn check (& self)"));
+    assert!(output.contains("impl :: pravel :: OnModuleInit for AppModule"));
+}
+
+/// GL1 and GL5: what the feature and `#[global]` add, and that nothing changes without the feature.
+#[test]
+fn globals() {
+    let class = quote!(
+        #[global]
+        pub(crate) struct A;
+    );
+    let lists = quote!(imports = [B], providers = [C], exports = [C]);
+    let output = super::expand(lists.clone(), class, true);
+    assert!(messages(output.clone()).is_empty(), "{output}");
+    assert_contains(
+        &output,
+        quote!(
+            pub(crate) struct __PravelAGlobal;
+        ),
+    );
+    assert_contains(
+        &output,
+        quote!(impl ::pravel::Global<__PravelAGlobal> for C { type Module = A; })
+            .into_iter()
+            .take(9)
+            .collect(),
+    );
+    assert_contains(
+        &output,
+        quote!(__PravelT: ::pravel::Global<__PravelK, Module = B>),
+    );
+    let text = output.to_string();
+    assert!(!text.contains("ViaGlobal") && !text.contains("impl :: pravel :: Export"));
+
+    let class = quote!(
+        pub struct A;
+    );
+    let output = super::expand(lists.clone(), class.clone(), true);
+    assert_contains(&output, quote!(::pravel::ViaGlobal<__PravelK>));
+    assert_contains(&output, quote!(impl ::pravel::Export<C> for A));
+    let output = super::expand(lists, class, false).to_string();
+    assert!(!output.contains("Global"));
+}
+
+/// GL-X1 to GL-X5: every misuse has its message, whatever the order of the attributes.
+#[test]
+fn misuse_of_global() {
+    let lists = || quote!(exports = [C]);
+    assert_errors([
+        (
+            super::expand(
+                lists(),
+                quote!(
+                    #[global]
+                    struct A;
+                ),
+                false,
+            ),
+            "`#[global]` needs the feature",
+        ),
+        (
+            super::expand_global(
+                &quote!(),
+                quote!(
+                    struct A;
+                ),
+            ),
+            "`#[global]` goes on a struct",
+        ),
+        (
+            super::expand(
+                lists(),
+                quote!(
+                    #[global(a)]
+                    struct A;
+                ),
+                true,
+            ),
+            "`#[global]` takes no arguments",
+        ),
+        (
+            super::expand(
+                lists(),
+                quote!(
+                    #[global]
+                    #[pravel::global]
+                    struct A;
+                ),
+                true,
+            ),
+            "`#[global]` is written twice",
+        ),
+        (
+            super::expand(
+                lists(),
+                quote!(
+                    #[global]
+                    struct A<T: B>;
+                ),
+                true,
+            ),
+            "a global module has no type parameters",
+        ),
+        (
+            super::expand(
+                quote!(),
+                quote!(
+                    #[global]
+                    struct A;
+                ),
+                true,
+            ),
+            "a global module shares its `exports`",
+        ),
+    ]);
+    let output = super::expand_global(
+        &quote!(),
+        quote!(
+            #[module(x)]
+            #[allow(y)]
+            struct A;
+        ),
+    );
+    assert_eq!(
+        output.to_string(),
+        quote!(
+            #[module(x)]
+            #[allow(y)]
+            #[global]
+            struct A;
+        )
+        .to_string()
+    );
 }

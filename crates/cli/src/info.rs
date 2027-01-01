@@ -75,6 +75,8 @@ struct ModuleInfo {
     place: Place,
     /// Whether it is an `impl Module for`, whose lists are code and are not read.
     by_hand: bool,
+    /// Whether it has `#[global]`, so that every module can inject what it exports.
+    is_global: bool,
     /// The lists of `#[module]`, each with its entries as they are written.
     lists: Vec<(String, Vec<Value>)>,
     /// The names of the classes that `controllers` and `providers` name.
@@ -211,11 +213,10 @@ impl Info {
                     Item::Struct(item) => {
                         let at = place(item.ident.span());
                         if let Some(attribute) = find(&item.attrs, "module") {
-                            self.modules.push(ModuleInfo::read(
-                                item.ident.to_string(),
-                                at,
-                                attribute,
-                            ));
+                            let name = item.ident.to_string();
+                            let mut module = ModuleInfo::read(name, at, attribute);
+                            module.is_global = find(&item.attrs, "global").is_some();
+                            self.modules.push(module);
                         } else if find(&item.attrs, "injectable").is_some() {
                             let name = item.ident.to_string();
                             if let Some(class) = class(&mut classes, scope, &name, at)
@@ -300,12 +301,13 @@ impl Info {
             text.push_str(&format!("{call}  {}:{}\n", place.file, place.line));
         }
         for module in &self.modules {
-            let by_hand = match module.by_hand {
-                true => "  (written by hand; its lists are not read)",
-                false => "",
+            let note = match (module.by_hand, module.is_global) {
+                (true, _) => "  (written by hand; its lists are not read)",
+                (false, true) => "  (global)",
+                (false, false) => "",
             };
             let Place { file, line } = &module.place;
-            text.push_str(&format!("\n{}  {file}:{line}{by_hand}\n", module.name));
+            text.push_str(&format!("\n{}  {file}:{line}{note}\n", module.name));
             for (key, entries) in &module.lists {
                 let entries: Vec<String> = entries.iter().map(entry_text).collect();
                 text.push_str(&format!("  {key}: {}\n", entries.join(", ")));
@@ -370,6 +372,7 @@ impl ModuleInfo {
             name,
             place,
             by_hand: true,
+            is_global: false,
             lists: Vec::new(),
             classes: Vec::new(),
         }
@@ -430,6 +433,9 @@ impl ModuleInfo {
         fields.insert("line".to_owned(), json!(self.place.line));
         if self.by_hand {
             fields.insert("by_hand".to_owned(), json!(true));
+        }
+        if self.is_global {
+            fields.insert("global".to_owned(), json!(true));
         }
         for (key, entries) in &self.lists {
             fields.insert(key.clone(), json!(entries));

@@ -1,0 +1,5 @@
+error[E0425]: cannot find type `Database` in this scope
+ --> tests/ui/hk_r6_no_constructor.rs:6:6
+  |
+6 | impl Database {
+  |      ^^^^^^^^ not found in this scope

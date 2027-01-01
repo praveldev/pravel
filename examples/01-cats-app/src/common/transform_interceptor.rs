@@ -1,7 +1,6 @@
 //! Interceptor that gives every successful reply the same shape.
 
 use pravel::prelude::*;
-use serde_json::json;
 
 /// Wraps every successful reply in a `data` field.
 #[injectable]

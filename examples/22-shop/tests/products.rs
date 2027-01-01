@@ -7,7 +7,6 @@ use pravel::{BoxFuture, prelude::*};
 use pravel_openapi::SwaggerModule;
 use pravel_orm::Database;
 use pravel_testing::Test;
-use serde_json::json;
 use shop::{
     api,
     app_module::AppModule,

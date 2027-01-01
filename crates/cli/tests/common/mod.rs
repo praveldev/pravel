@@ -25,8 +25,8 @@ pub fn plain(dir: &Path) -> PathBuf {
     )
 }
 
-/// Makes the application at `app` take `pravel` from this copy. The extensions take it from Git, and both must be one
-/// crate.
+/// Makes the application at `app` take `pravel` from this copy, and `pravel-openapi` from the extensions. The extensions
+/// take both from Git, and each must be one crate.
 pub fn patch_pravel(app: &Path) {
     let crates = plain(&Path::new(env!("CARGO_MANIFEST_DIR")).join(".."));
     let mut manifest = fs::read_to_string(app.join("Cargo.toml")).unwrap();
@@ -35,6 +35,14 @@ pub fn patch_pravel(app: &Path) {
         env!("CARGO_PKG_REPOSITORY"),
         crates.join("pravel").display(),
         crates.join("testing").display(),
+    ));
+    let repository = env!("CARGO_PKG_REPOSITORY");
+    let owner = repository
+        .rsplit_once('/')
+        .map_or(repository, |(owner, _)| owner);
+    manifest.push_str(&format!(
+        "\n[patch.\"{owner}/openapi\"]\npravel-openapi = {{ path = '{}' }}\n",
+        extensions().join("openapi").display(),
     ));
     fs::write(app.join("Cargo.toml"), manifest).unwrap();
 }

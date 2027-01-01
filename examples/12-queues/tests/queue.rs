@@ -7,7 +7,6 @@ use std::time::Duration;
 use pravel::prelude::*;
 use pravel_testing::{Test, request};
 use queues::{app_module::AppModule, audio::AudioProcessor};
-use serde_json::json;
 use tokio::{net::TcpListener, time::timeout};
 
 /// The answer comes first, and the worker does the job after it.

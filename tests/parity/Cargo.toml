@@ -70,7 +70,8 @@ publish = false
 workspace = true
 
 [dependencies]
-pravel = { workspace = true, features = ["microservices"] }
+# `global`: the `#[global]` modules of 0.3 (GL rules).
+pravel = { workspace = true, features = ["global", "microservices"] }
 axum.workspace = true
 http-body-util = { workspace = true, features = ["channel"] }
 serde = { workspace = true, features = ["derive"] }

@@ -1,0 +1,5 @@
+error: a lifecycle hook is `async`: write `async fn on_module_init() -> Result<()>`
+  --> tests/ui/hk_x2_not_async.rs:10:5
+   |
+10 |     fn on_module_init() -> Result<()> {
+   |     ^^

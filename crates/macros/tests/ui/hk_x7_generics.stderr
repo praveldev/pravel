@@ -1,0 +1,18 @@
+error: a lifecycle hook has no generics
+  --> tests/ui/hk_x7_generics.rs:10:28
+   |
+10 |     async fn on_module_init<T>() -> Result<()> {
+   |                            ^^^
+
+error: a lifecycle hook has no generics
+  --> tests/ui/hk_x7_generics.rs:15:31
+   |
+15 |     async fn on_module_destroy<'a>(&'a self) -> Result<()> {
+   |                               ^^^^
+
+error: a lifecycle hook has no generics
+  --> tests/ui/hk_x7_generics.rs:21:5
+   |
+21 | /     where
+22 | |         Self: Sized,
+   | |____________________^

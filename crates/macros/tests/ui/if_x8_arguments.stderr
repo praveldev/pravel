@@ -1,0 +1,23 @@
+error: `#[exclude]` takes no arguments
+  --> tests/ui/if_x8_arguments.rs:14:15
+   |
+14 |     #[exclude(always)]
+   |               ^^^^^^
+
+error: `#[flatten]` takes no arguments
+  --> tests/ui/if_x8_arguments.rs:16:15
+   |
+16 |     #[flatten(true)]
+   |               ^^^^
+
+error: unexpected end of input, expected an expression
+  --> tests/ui/if_x8_arguments.rs:18:15
+   |
+18 |     #[default()]
+   |               ^
+
+error: expected parentheses: #[default(...)]
+  --> tests/ui/if_x8_arguments.rs:20:15
+   |
+20 |     #[default = 1]
+   |               ^

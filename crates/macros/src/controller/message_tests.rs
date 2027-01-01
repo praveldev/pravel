@@ -4,7 +4,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 
 use super::tests::{controller, expand};
-use crate::support::testing::{assert_contains, assert_errors, messages};
+use crate::testing::{assert_contains, assert_errors, messages};
 
 /// MK1 and MK2: a message handler is a route that starts with another builder function.
 #[test]

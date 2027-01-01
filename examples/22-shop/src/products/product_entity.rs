@@ -1,12 +1,9 @@
 //! The table `products`.
 
-use pravel_openapi::{JsonSchema, schemars};
 use pravel_orm::prelude::*;
-use serde::Serialize;
 
 /// Something that the shop sells.
 #[entity("products")]
-#[derive(Serialize, JsonSchema)]
 pub struct Product {
     /// Primary key.
     #[primary_key]

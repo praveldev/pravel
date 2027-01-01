@@ -1,7 +1,6 @@
 //! The message and event handlers of the service.
 
 use pravel::prelude::*;
-use serde_json::json;
 
 use super::{Calculation, DivideDto, History, MathService};
 

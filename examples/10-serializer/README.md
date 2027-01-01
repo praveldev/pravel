@@ -1,6 +1,6 @@
 # Serializer
 
-Fields are hidden and reshaped with `serde` attributes (`skip`, `rename`, `serialize_with`). A rule that depends on the request, here who may see the email, is an interceptor. The `x-role` header stands in for real authentication: never trust it in an application.
+Fields are hidden and renamed with `#[exclude]` and `#[expose(name = "..")]`. `@Transform` has no attribute of pravel, so the role is written with `#[serde(serialize_with = "..")]`. A rule that depends on the request, here who may see the email, is an interceptor. The `x-role` header stands in for real authentication: never trust it in an application.
 
 NestJS sample: `21-serializer`.
 

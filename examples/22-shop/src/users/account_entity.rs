@@ -17,7 +17,8 @@ impl fmt::Debug for PasswordHash {
     }
 }
 
-/// A row of `users`. Not `Serialize`, so that no answer can show the hash: answers show a [`User`](super::User).
+/// A row of `users`. Answers show a [`User`](super::User). `PasswordHash` cannot be written as JSON, so the build
+/// fails without the `#[exclude]`.
 #[entity("users")]
 pub struct Account {
     /// Primary key.
@@ -27,6 +28,7 @@ pub struct Account {
     #[unique]
     pub email: String,
     /// The hash of the password.
+    #[exclude]
     pub password_hash: PasswordHash,
     /// What the account may do.
     pub role: Role,

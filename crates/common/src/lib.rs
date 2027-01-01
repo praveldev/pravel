@@ -33,6 +33,9 @@ pub const NAMESPACE: &str = "pravel";
 
 pub use bytes::Bytes;
 pub use http::{Extensions, HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri};
+/// The crates behind JSON, so that an application and the code of macros name the versions that pravel uses.
+pub use serde;
+pub use serde_json;
 pub use serde_json::Value;
 
 pub use body::Body;

@@ -5,7 +5,6 @@
 use auth_jwt::app_module::AppModule;
 use pravel::prelude::*;
 use pravel_testing::{Test, request};
-use serde_json::json;
 
 /// The profile needs the token that a right password gives.
 #[tokio::test]

@@ -92,8 +92,8 @@ impl OrdersService {
     /// Returns one page of the user's orders, the oldest first. Fails when the database does.
     pub async fn page(user: AuthUser, page: Page) -> Result<Paged<Order>> {
         let options = FindOptions::new()
-            .filter(order::Column::UserId.eq(user.id))
-            .order_by_asc(order::Column::Id)
+            .filter(order::UserId.eq(user.id))
+            .order_by_asc(order::Id)
             .skip(page.offset())
             .take(page.size());
         Ok(page.of(self.orders.find_and_count(options).await?))
@@ -102,13 +102,13 @@ impl OrdersService {
     /// Returns one order with its items. Fails with 404 when the user has no such order.
     pub async fn find_one(user: AuthUser, id: i64) -> Result<OrderDetails> {
         let own = Condition::all()
-            .add(order::Column::Id.eq(id))
-            .add(order::Column::UserId.eq(user.id));
-        let order = self.orders.find_one_by(own).await?;
+            .add(order::Id.eq(id))
+            .add(order::UserId.eq(user.id));
+        let order = self.orders.find_one(own).await?;
         let order = order.ok_or_else(|| NotFoundException::new(format!("Order {id} not found")))?;
         let options = FindOptions::new()
-            .filter(order_item::Column::OrderId.eq(id))
-            .order_by_asc(order_item::Column::ProductId);
+            .filter(order_item::OrderId.eq(id))
+            .order_by_asc(order_item::ProductId);
         let items = self.lines.find_with(options).await?;
         Ok(OrderDetails { order, items })
     }
@@ -119,8 +119,8 @@ impl OrdersService {
         let order_id = event.order_id;
         // One `UPDATE` checks the status and changes it, so that only the first event counts.
         let waiting = Condition::all()
-            .add(order::Column::Id.eq(order_id))
-            .add(order::Column::Status.eq("placed"));
+            .add(order::Id.eq(order_id))
+            .add(order::Status.eq("placed"));
         let change = order::ActiveModel {
             status: Set("dispatched".to_owned()),
             tracking_code: Set(Some(event.tracking_code.clone())),

@@ -4,7 +4,6 @@
 
 use pravel::prelude::*;
 use pravel_testing::{Test, request};
-use serde_json::json;
 use serializer::app_module::AppModule;
 
 /// The password never leaves, the role is a name, and the email is for administrators.

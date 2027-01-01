@@ -1,0 +1,17 @@
+error: this type is never read: remove `forbid_non_whitelisted`
+ --> tests/ui/if_x6_never_read.rs:6:23
+  |
+6 | #[interface(response, forbid_non_whitelisted)]
+  |                       ^^^^^^^^^^^^^^^^^^^^^^
+
+error: this type is never read: remove `#[default]`
+ --> tests/ui/if_x6_never_read.rs:8:5
+  |
+8 |     #[default]
+  |     ^^^^^^^^^^
+
+error: this type is never read: remove `#[default]`
+  --> tests/ui/if_x6_never_read.rs:10:5
+   |
+10 |     #[default(1)]
+   |     ^^^^^^^^^^^^^

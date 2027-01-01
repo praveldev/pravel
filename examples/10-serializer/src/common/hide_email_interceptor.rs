@@ -1,4 +1,4 @@
-//! A rule that depends on the request, which a `serde` attribute cannot do.
+//! A rule that depends on the request, which an attribute on a field cannot do.
 
 use pravel::prelude::*;
 

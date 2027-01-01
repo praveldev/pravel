@@ -19,6 +19,8 @@ proc-macro = true
 [features]
 # Lets `#[controller]` expand `#[message_pattern]` and `#[event_pattern]`. `pravel/microservices` turns it on.
 microservices = []
+# Lets `#[module]` expand `#[global]`, and lets every module inject what global modules export. `pravel/global` turns it on.
+global = []
 
 [dependencies]
 proc-macro2.workspace = true

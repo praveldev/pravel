@@ -1,0 +1,17 @@
+error: `on_module_init` takes no parameters. List what it needs in `constructor`
+  --> tests/ui/hk_x3_parameters.rs:10:29
+   |
+10 |     async fn on_module_init(url: String, #[context] port: u16) -> Result<()> {
+   |                             ^^^^^^^^^^^
+
+error: `on_module_init` takes no parameters. List what it needs in `constructor`
+  --> tests/ui/hk_x3_parameters.rs:10:42
+   |
+10 |     async fn on_module_init(url: String, #[context] port: u16) -> Result<()> {
+   |                                          ^^^^^^^^^^^^^^^^^^^^
+
+error: `on_module_destroy` takes no parameters. List what it needs in `constructor`
+  --> tests/ui/hk_x3_parameters.rs:15:39
+   |
+15 |     async fn on_module_destroy(&self, signal: Option<ShutdownSignal>) -> Result<()> {
+   |                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

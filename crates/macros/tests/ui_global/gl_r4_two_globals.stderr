@@ -1,0 +1,61 @@
+error[E0283]: type annotations needed
+  --> tests/ui_global/gl_r4_two_globals.rs:27:23
+   |
+27 | #[module(providers = [Users])]
+   |                       ^^^^^ cannot infer type
+   |
+note: multiple `impl`s satisfying `Database: pravel::Global<_>` found
+  --> tests/ui_global/gl_r4_two_globals.rs:11:45
+   |
+11 | #[module(providers = [Database], exports = [Database])]
+   |                                             ^^^^^^^^
+...
+23 | #[module(providers = [Database], exports = [Database])]
+   |                                             ^^^^^^^^
+note: required for `__PravelUsersModuleScope` to implement `Resolve<Database, ViaGlobal<_>>`
+  --> tests/ui_global/gl_r4_two_globals.rs:28:12
+   |
+27 | #[module(providers = [Users])]
+   | ------------------------------ in this attribute macro expansion
+28 | pub struct UsersModule;
+   |            ^^^^^^^^^^^
+   = note: required for `std::sync::Arc<Database>` to implement `ResolveFrom<__PravelUsersModuleScope, ViaGlobal<_>>`
+   = note: required for `(std::sync::Arc<Database>,)` to implement `ResolveAll<__PravelUsersModuleScope, (ViaGlobal<_>,)>`
+note: required by a bound in `pravel::inject`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub async fn inject<T, S, V>(scope: &S) -> Result<T>
+...
+   |     T::Dependencies: ResolveAll<S, V>,
+   |                      ^^^^^^^^^^^^^^^^ required by this bound in `inject`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0283]: type annotations needed
+  --> tests/ui_global/gl_r4_two_globals.rs:27:23
+   |
+27 | #[module(providers = [Users])]
+   |                       ^^^^^ cannot infer type
+   |
+note: multiple `impl`s satisfying `Database: pravel::Global<_>` found
+  --> tests/ui_global/gl_r4_two_globals.rs:11:45
+   |
+11 | #[module(providers = [Database], exports = [Database])]
+   |                                             ^^^^^^^^
+...
+23 | #[module(providers = [Database], exports = [Database])]
+   |                                             ^^^^^^^^
+note: required for `__PravelUsersModuleScope` to implement `Resolve<Database, ViaGlobal<_>>`
+  --> tests/ui_global/gl_r4_two_globals.rs:28:12
+   |
+27 | #[module(providers = [Users])]
+   | ------------------------------ in this attribute macro expansion
+28 | pub struct UsersModule;
+   |            ^^^^^^^^^^^
+   = note: required for `std::sync::Arc<Database>` to implement `ResolveFrom<__PravelUsersModuleScope, ViaGlobal<_>>`
+   = note: required for `(std::sync::Arc<Database>,)` to implement `ResolveAll<__PravelUsersModuleScope, (ViaGlobal<_>,)>`
+note: required by a bound in `dependency_depth`
+  --> $WORKSPACE/crates/core/src/injector.rs
+   |
+   | pub const fn dependency_depth<D: ResolveAll<S, V>, S: Sync, V>() -> usize {
+   |                                  ^^^^^^^^^^^^^^^^ required by this bound in `dependency_depth`
+   = note: this error originates in the attribute macro `module` (in Nightly builds, run with -Z macro-backtrace for more info)

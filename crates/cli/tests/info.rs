@@ -75,6 +75,18 @@ impl LostController {}
 )]
 pub struct CatsModule;
 
+/// The log of every module.
+#[global]
+#[module(providers = [Log], exports = [Log])]
+pub struct LogModule;
+
+#[module]
+impl LogModule {
+    async fn on_module_init() -> Result<()> {
+        Ok(())
+    }
+}
+
 /// Written by hand.
 pub struct PlainModule;
 impl Module for PlainModule {
@@ -158,7 +170,7 @@ fn in1_modules_and_settings() {
         json!([{"call": "set_global_prefix(\"api\")", "file": "src/main.rs", "line": 6}])
     );
     let modules = info["modules"].as_array().unwrap();
-    assert_eq!(modules.len(), 2, "{info}");
+    assert_eq!(modules.len(), 3, "{info}");
     assert_eq!(modules[0]["name"], "CatsModule");
     assert_eq!(modules[0]["file"], "src/cats.rs");
     assert_eq!(modules[0]["imports"], json!(["DatabaseModule<Main>"]));
@@ -175,8 +187,12 @@ fn in1_modules_and_settings() {
             },
         ])
     );
-    assert_eq!(modules[1]["name"], "PlainModule");
-    assert_eq!(modules[1]["by_hand"], true);
+    assert_eq!(modules[0].get("global"), None);
+    assert_eq!(modules[1]["name"], "LogModule");
+    assert_eq!(modules[1]["global"], true);
+    assert_eq!(modules[1]["exports"], json!(["Log"]));
+    assert_eq!(modules[2]["name"], "PlainModule");
+    assert_eq!(modules[2]["by_hand"], true);
 }
 
 /// IN3: the classes with what they need, and a controller that no module lists.

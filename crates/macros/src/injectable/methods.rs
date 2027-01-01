@@ -10,6 +10,7 @@ use syn::{
 };
 
 use super::Scope;
+use crate::hooks::reject_call;
 use crate::receiver::add_receiver;
 use crate::support::{
     Errors, at, carried_attributes, display, generated, is_attribute, reject_cfg, type_name,
@@ -119,6 +120,11 @@ fn bind(
     errors: &mut Errors,
 ) -> Vec<TokenStream> {
     let mut own = Errors::default();
+    for one in claimed {
+        if let Some(message) = reject_call(&method.sig.ident, &display(one.path())) {
+            own.push(one, message);
+        }
+    }
     let types = read_parameters(method, &mut own);
     let triggers = claimed.iter().filter_map(|one| read_trigger(one, &mut own));
     let triggers: Vec<_> = triggers.collect();

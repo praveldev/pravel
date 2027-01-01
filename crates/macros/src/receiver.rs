@@ -4,6 +4,8 @@ use proc_macro2::{Delimiter, Span, TokenStream, TokenTree};
 use quote::ToTokens;
 use syn::{ImplItem, ImplItemFn, ItemImpl, Path, parse_quote_spanned};
 
+use crate::hooks::HOOKS;
+
 /// The traits of pravel for classes that handle requests. Their methods all take `&self`.
 const ENHANCERS: [&str; 5] = [
     "CanActivate",
@@ -13,15 +15,6 @@ const ENHANCERS: [&str; 5] = [
     "Middleware",
 ];
 
-/// The traits of pravel for lifecycle hooks. Their methods all take `&self`.
-const HOOKS: [&str; 5] = [
-    "OnModuleInit",
-    "OnApplicationBootstrap",
-    "OnModuleDestroy",
-    "BeforeApplicationShutdown",
-    "OnApplicationShutdown",
-];
-
 /// Tells whether every method of a trait takes `&self`, which is known for those of pravel, by name.
 pub fn takes_self(path: &Path) -> bool {
     is_one_of(path, &ENHANCERS) || is_hook(path)
@@ -29,7 +22,7 @@ pub fn takes_self(path: &Path) -> bool {
 
 /// Tells whether a trait is a lifecycle hook of pravel.
 pub fn is_hook(path: &Path) -> bool {
-    is_one_of(path, &HOOKS)
+    is_one_of(path, &HOOKS.map(|(_, hook, _)| hook))
 }
 
 /// Tells whether a path names one of these traits of pravel. A longer path must begin with the crate, because an

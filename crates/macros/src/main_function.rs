@@ -74,7 +74,7 @@ fn check_signature(function: &ItemFn, errors: &mut Errors) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::support::testing::{assert_contains, assert_errors, messages};
+    use crate::testing::{assert_contains, assert_errors, messages};
 
     /// NM1: the attributes, the visibility and the return type stay, and the body moves.
     #[test]

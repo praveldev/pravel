@@ -1,0 +1,5 @@
+error: a request-scoped class has no lifecycle hooks. Put `on_module_init` in a class without `scope = REQUEST`
+  --> tests/ui/hk_x10_request_scope.rs:16:12
+   |
+16 |     pub fn on_module_init() {}
+   |            ^^^^^^^^^^^^^^

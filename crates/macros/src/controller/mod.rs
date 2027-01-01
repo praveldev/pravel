@@ -20,14 +20,16 @@ use quote::{ToTokens, quote};
 use syn::{Expr, Generics, Item, ItemImpl, Type};
 
 use crate::{
+    hooks::take_hooks,
     injectable::{
         Creation, Scope, fallback, implement, item_name, read_constructor, reject_methods,
         take_constructor, with_controller,
     },
     receiver::add_receivers,
-    support::{Errors, take_attribute, with_attributes},
+    support::{Errors, parse_item, take_attribute, with_attributes},
 };
 use attributes::Decorations;
+pub use attributes::take_inert;
 pub use infer::is_single_value;
 use parse::Route;
 use version::Version;
@@ -48,13 +50,9 @@ struct ControllerInput {
 pub fn expand(arguments: TokenStream, item: TokenStream, has_microservices: bool) -> TokenStream {
     let mut errors = Errors::default();
     let (path, version) = version::parse_arguments(arguments, &mut errors);
-    let mut item = match syn::parse2::<Item>(item.clone()) {
+    let mut item = match parse_item(item, &mut errors) {
         Ok(item) => item,
-        Err(error) => {
-            errors.add(error);
-            let errors = errors.to_compile_errors();
-            return quote!(#item #errors);
-        }
+        Err(expansion) => return expansion,
     };
     let implementation = match &mut item {
         Item::Impl(block) if block.trait_.is_none() => {
@@ -81,6 +79,7 @@ pub fn expand(arguments: TokenStream, item: TokenStream, has_microservices: bool
                 }
                 creation
             };
+            let hooks = take_hooks(block, Scope::Singleton, &mut errors);
             let routes = parse::take_routes(block, path.as_ref(), has_microservices, &mut errors);
             let input = ControllerInput {
                 generics: block.generics.clone(),
@@ -101,7 +100,7 @@ pub fn expand(arguments: TokenStream, item: TokenStream, has_microservices: bool
             } else {
                 input.expand(&classes)
             };
-            with_attributes(&block.attrs, quote!(#class #injectable #controller))
+            with_attributes(&block.attrs, quote!(#class #injectable #controller #hooks))
         }
         other => {
             let place = match &*other {

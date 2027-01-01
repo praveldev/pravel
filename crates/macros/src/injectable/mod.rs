@@ -17,17 +17,18 @@ use syn::{
     ReturnType, Type, spanned::Spanned,
 };
 
-pub use constructor::take_constructor;
+pub use constructor::{creator_name, take_constructor};
 pub use fallback::fallback;
 pub use fields::suggest_owned;
 pub use methods::reject_methods;
 
 use fields::read_fields;
 
+use crate::hooks::take_hooks;
 use crate::receiver::add_receivers;
 use crate::support::{
     Errors, at, carried_attributes, display, first_type_argument, generated, is_attribute, is_self,
-    reject_cfg, tuple, type_name, ungrouped, with_attributes,
+    parse_item, reject_cfg, tuple, type_name, ungrouped, with_attributes,
 };
 
 /// Largest number of constructor parameters or injected fields, the size of the tuples `pravel-core` supports.
@@ -105,13 +106,9 @@ impl Scope {
 pub fn expand(arguments: &TokenStream, item: TokenStream) -> TokenStream {
     let mut errors = Errors::default();
     let scope = Scope::read(arguments, &mut errors);
-    let mut item = match syn::parse2::<Item>(item.clone()) {
+    let mut item = match parse_item(item, &mut errors) {
         Ok(item) => item,
-        Err(error) => {
-            errors.add(error);
-            let errors = errors.to_compile_errors();
-            return quote!(#item #errors);
-        }
+        Err(expansion) => return expansion,
     };
     let implementation = match &mut item {
         Item::Impl(block)
@@ -136,7 +133,9 @@ pub fn expand(arguments: &TokenStream, item: TokenStream) -> TokenStream {
             let Ok(implementation) = expand_impl(block, scope, &mut errors) else {
                 return errors.to_compile_errors();
             };
-            with_attributes(&block.attrs, quote!(#implementation #discoverable))
+            // Last, because the hooks tell whether the block declares its class.
+            let hooks = take_hooks(block, scope, &mut errors);
+            with_attributes(&block.attrs, quote!(#implementation #discoverable #hooks))
         }
         Item::Struct(class) if class.attrs.iter().any(|one| is_attribute(one, "module")) => {
             errors.add(syn::Error::new(Span::call_site(), WITH_MODULE));

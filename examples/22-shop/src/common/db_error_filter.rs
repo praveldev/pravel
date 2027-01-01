@@ -5,7 +5,6 @@ use pravel_orm::{
     sea_orm::{DbErr, RuntimeErr, SqlErr},
     sqlx,
 };
-use serde_json::json;
 
 /// Answers errors of the database. The answer never contains text from the database.
 #[injectable]

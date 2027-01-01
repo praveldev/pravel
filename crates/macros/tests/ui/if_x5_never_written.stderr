@@ -1,0 +1,5 @@
+error: this type is never written: remove `#[exclude]`, or leave the field out
+ --> tests/ui/if_x5_never_written.rs:8:5
+  |
+8 |     #[exclude]
+  |     ^^^^^^^^^^

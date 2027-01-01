@@ -1,0 +1,17 @@
+error: a lifecycle hook runs on a shared class: write `&self`, or leave it out
+  --> tests/ui/hk_x5_receiver.rs:10:29
+   |
+10 |     async fn on_module_init(self) -> Result<()> {
+   |                             ^^^^
+
+error: a lifecycle hook runs on a shared class: write `&self`, or leave it out
+  --> tests/ui/hk_x5_receiver.rs:15:32
+   |
+15 |     async fn on_module_destroy(&mut self) -> Result<()> {
+   |                                ^^^^^^^^^
+
+error: a lifecycle hook runs on a shared class: write `&self`, or leave it out
+  --> tests/ui/hk_x5_receiver.rs:20:38
+   |
+20 |     async fn on_application_shutdown(self: Arc<Self>) -> Result<()> {
+   |                                      ^^^^^^^^^^^^^^^

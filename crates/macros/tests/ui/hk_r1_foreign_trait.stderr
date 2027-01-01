@@ -1,0 +1,7 @@
+error[E0407]: method `on_module_init` is not a member of trait `Clock`
+  --> tests/ui/hk_r1_foreign_trait.rs:15:5
+   |
+15 | /     async fn on_module_init() -> Result<()> {
+16 | |         Ok(())
+17 | |     }
+   | |_____^ not a member of trait `Clock`

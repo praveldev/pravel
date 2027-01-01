@@ -187,7 +187,7 @@ pub struct Block {
 
 /// Tells whether an attribute marks what it is on as compiled for tests only (rule FL-4): `test`, an attribute whose
 /// last name is `test`, or a `cfg` that contains `test` outside `not(..)`.
-fn is_test_meta(meta: &Meta) -> bool {
+pub fn is_test_meta(meta: &Meta) -> bool {
     let path = meta.path();
     if matches!(meta, Meta::Path(_) | Meta::List(_))
         && path
@@ -526,7 +526,7 @@ pub struct Module {
     pub inside: HashMap<String, usize>,
     /// The blocks for which the macro writes an empty class.
     pub blocks: Vec<Block>,
-    /// The structs, enums and `impl` blocks that are not for tests.
+    /// The structs, enums, type aliases and `impl` blocks that are not for tests.
     pub items: Vec<Item>,
     /// The calls that change every route of an application, such as `set_global_prefix("api")`, with their place.
     pub settings: Vec<(String, Span)>,
@@ -681,7 +681,7 @@ impl Walk<'_> {
                         settings(&trees, &mut module.settings);
                         match other {
                             Item::Use(item) => module.uses.push(item),
-                            Item::Struct(_) | Item::Enum(_) | Item::Impl(_) => {
+                            Item::Struct(_) | Item::Enum(_) | Item::Impl(_) | Item::Type(_) => {
                                 module.items.push(other);
                             }
                             _ => {}
@@ -859,7 +859,7 @@ pub fn declares_module(item: &Item) -> bool {
                 .items
                 .iter()
                 .any(|item| matches!(item, ImplItem::Type(one) if one.ident == "Imports"));
-            block.attrs.iter().any(is_attribute)
+            (block.trait_.is_some() && block.attrs.iter().any(is_attribute))
                 || (has_imports && last.is_some_and(|last| last.ident == "Module"))
         }
         _ => false,

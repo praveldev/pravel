@@ -10,8 +10,9 @@ use std::{
     process::Command,
 };
 
-/// The version of the framework and of its extensions in the registry of the sandbox.
-const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// The version of the framework and of its extensions in the registry of the sandbox: one that `generate resource`
+/// accepts, whatever the version of this crate.
+const VERSION: &str = "0.3.0";
 
 /// A folder with an application, a registry that stands for crates.io and a home of Cargo. It is removed when the test
 /// ends.
@@ -29,7 +30,7 @@ impl Sandbox {
             (
                 "pravel-orm",
                 VERSION,
-                &["sqlite", "postgres", "mysql", "migrations"],
+                &["sqlite", "postgres", "mysql", "migrations", "openapi"],
             ),
             ("pravel-validation", VERSION, &["openapi"]),
             ("pravel-openapi", VERSION, &[]),
@@ -147,23 +148,21 @@ fn gr5_the_printed_lines_add_what_is_missing() {
     assert!(succeeded, "{message}");
 }
 
-/// GR5: the line with the features for OpenAPI names two packages, one of them of pravel, and runs as printed.
+/// GR5: the line with the features for OpenAPI names two packages of pravel, and runs as printed.
 #[test]
 fn gr5_the_printed_line_for_openapi() {
     let sandbox = Sandbox::new("openapi");
     sandbox.manifest(&format!(
         "pravel-openapi = \"{VERSION}\"\npravel-orm = {{ version = \"{VERSION}\", features = [\"sqlite\", \
-         \"migrations\"] }}\nserde = {{ version = \"1\", features = [\"derive\"] }}\n\n[dev-dependencies]\n\
-         pravel-testing = \"{VERSION}\"\nserde_json = \"1\"\ntokio = {{ version = \"1\", features = [\"macros\", \
-         \"rt\"] }}\n"
+         \"migrations\"] }}\npravel-validation = \"{VERSION}\"\n\n[dev-dependencies]\npravel-testing = \
+         \"{VERSION}\"\ntokio = {{ version = \"1\", features = [\"macros\", \"rt\"] }}\n"
     ));
-    // A `decimal` makes `schemars` needed, so the line has two packages.
-    let priced = ["generate", "resource", "products", "price:decimal"];
-    let (succeeded, message) = sandbox.pravel(&priced);
+    let (succeeded, message) = sandbox.pravel(&PRODUCTS);
     assert!(!succeeded, "{message}");
-    assert!(message.contains("schemars/rust_decimal1"), "{message}");
+    let features = "-F pravel-orm/openapi,pravel-validation/openapi";
+    assert!(message.contains(features), "{message}");
     assert_eq!(sandbox.run_printed(&message), 1, "{message}");
-    let (succeeded, message) = sandbox.pravel(&priced);
+    let (succeeded, message) = sandbox.pravel(&PRODUCTS);
     assert!(succeeded, "{message}");
 }
 

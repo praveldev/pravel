@@ -1,12 +1,12 @@
-error[E0277]: `?` couldn't convert the error: `Missing: std::error::Error` is not satisfied
+error[E0277]: `?` couldn't convert the error: `Missing: StdError` is not satisfied
   --> tests/ui/t12_value_error.rs:17:59
    |
 17 | #[module(providers = [{ provide: Config, use_value: read()? }])]
-   |                                                     ------^ the trait `std::error::Error` is not implemented for `Missing`
+   |                                                     ------^ the trait `StdError` is not implemented for `Missing`
    |                                                     |
    |                                                     this has type `Result<_, Missing>`
    |
-note: `Missing` needs to implement `std::error::Error`
+note: `Missing` needs to implement `StdError`
   --> tests/ui/t12_value_error.rs:9:1
    |
  9 | struct Missing;

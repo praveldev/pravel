@@ -5,12 +5,20 @@
 
 mod controller;
 mod enhancer;
+mod hooks;
+#[cfg(test)]
+mod hooks_tests;
 mod injectable;
+mod interface;
+#[cfg(test)]
+mod interface_tests;
 mod main_function;
 mod marker;
 mod module;
 mod receiver;
 mod support;
+#[cfg(test)]
+mod testing;
 
 use proc_macro::TokenStream;
 
@@ -105,6 +113,21 @@ use proc_macro::TokenStream;
 /// struct AppModule;
 /// ```
 ///
+/// A lifecycle hook of the module itself is a method in a further block, with `#[module]` alone above it:
+///
+/// ```
+/// # use pravel::prelude::*;
+/// # #[module]
+/// # struct AppModule;
+/// #[module]
+/// impl AppModule {
+///     async fn on_module_init() -> Result<()> {
+///         println!("ready");
+///         Ok(())
+///     }
+/// }
+/// ```
+///
 /// In a generic module, the implementation of a lifecycle hook must not have bounds beyond those of the module. The
 /// hook of such a provider, for example `impl OnModuleInit for Database<MainDb>`, is **skipped without an error**.
 ///
@@ -112,7 +135,31 @@ use proc_macro::TokenStream;
 /// without type parameters imports it, directly or through others.
 #[proc_macro_attribute]
 pub fn module(arguments: TokenStream, item: TokenStream) -> TokenStream {
-    module::expand(arguments.into(), item.into()).into()
+    module::expand(arguments.into(), item.into(), cfg!(feature = "global")).into()
+}
+
+/// Makes the exports of a module available in every module of the application (`@Global()`). It stands on a struct with
+/// `#[module(..)]`, above or below it, and needs the feature `global` of `pravel`.
+///
+/// ```ignore
+/// #[global]
+/// #[module(imports = [ConfigModule], providers = [Database], exports = [Database])]
+/// pub struct DatabaseModule;
+///
+/// // `CatsService` injects `Database`, and nothing is imported for it.
+/// #[module(providers = [CatsService])]
+/// pub struct CatsModule;
+/// ```
+///
+/// - By hand: `impl Global<Key> for Database` in place of `Export`, with a type `Key` of the application.
+/// - List the module in the `imports` of the root, where a reader looks for it. It is created without that too.
+/// - A global module sees another one only when it imports it.
+/// - A type has one source. When a module provides or imports a type that is global too, rustc says "type annotations
+///   needed" (E0283): remove one of them.
+/// - A global module has no type parameters: write a module around the generic one, which imports it.
+#[proc_macro_attribute]
+pub fn global(arguments: TokenStream, item: TokenStream) -> TokenStream {
+    module::expand_global(&arguments.into(), item.into()).into()
 }
 
 /// Lets a module create a class (`@Injectable()`).
@@ -184,10 +231,7 @@ pub fn module(arguments: TokenStream, item: TokenStream) -> TokenStream {
 ///         self.logger.log(context.get_handler().name());
 ///         next.handle().await
 ///     }
-/// }
 ///
-/// #[injectable]
-/// impl OnModuleInit for LoggingInterceptor {
 ///     async fn on_module_init() -> Result<()> {
 ///         self.logger.log("ready");
 ///         Ok(())
@@ -195,8 +239,14 @@ pub fn module(arguments: TokenStream, item: TokenStream) -> TokenStream {
 /// }
 /// ```
 ///
-/// - One block of a class has the `constructor`. On any other block of the class, as on the second one here or on an
-///   `impl` block with helper functions, the attribute only adds `&self`, and checks that the class is injectable.
+/// - A method called `on_module_init`, `on_application_bootstrap`, `on_module_destroy`, `before_application_shutdown` or
+///   `on_application_shutdown` is a lifecycle hook, as if it stood in `impl OnModuleInit for ..`, which works too. The
+///   last two may take `signal: Option<ShutdownSignal>`. In a generic class, write it in the block with `constructor`.
+///   The block of a trait that is not of pravel has no hooks.
+/// - One block of a class has the `constructor`. On any other block of the class, such as an `impl` block with helper
+///   functions, the attribute only adds `&self`, takes the hooks, and checks that the class is injectable. It does not
+///   check a block with a lifecycle hook, because a class that `use_factory` or `use_value` creates has hooks too; a
+///   module that lists the class in `providers` without either reports it.
 /// - A class without dependencies needs `fn constructor();` in one block when it has two blocks that are not lifecycle
 ///   hooks, or only hooks. Without it, rustc reports that the name "is ambiguous" or that it cannot find the type.
 /// - "Is ambiguous" also comes up when the class arrives through `use super::*`. Import it by name.
@@ -309,7 +359,8 @@ pub fn injectable(arguments: TokenStream, item: TokenStream) -> TokenStream {
 /// controller without dependencies does not need it. A struct written by hand carries `#[injectable]`, unless the block
 /// contains `new`.
 ///
-/// Routes and handlers get `&self` when it is left out, and so do other functions that use `self`.
+/// Routes and handlers get `&self` when it is left out, and so do other functions that use `self`. Lifecycle hooks work
+/// as in `#[injectable]`.
 ///
 /// It reads `#[get]`, `#[post]`, `#[put]`, `#[patch]`, `#[delete]`, `#[head]`, `#[options]`, `#[all]`, `#[sse]`,
 /// `#[http_code]`, `#[version]`, `#[use_guards]`, `#[use_interceptors]`, `#[use_pipes]`, `#[use_filters]`, `#[set_metadata]` and
@@ -383,6 +434,38 @@ pub fn injectable(arguments: TokenStream, item: TokenStream) -> TokenStream {
 pub fn controller(arguments: TokenStream, item: TokenStream) -> TokenStream {
     let has_microservices = cfg!(feature = "microservices");
     controller::expand(arguments.into(), item.into(), has_microservices).into()
+}
+
+/// Lets plain data be written to JSON and read from it, such as the claims of a token, a message or the data of a job
+/// (`interface JwtPayload { .. }`). It goes on a struct or an enum. `request` only reads, `response` only writes.
+///
+/// ```
+/// # use pravel::prelude::*;
+/// #[interface(camel_case)]
+/// struct Session {
+///     user_id: i64,
+///     #[expose(name = "roles")]
+///     role_names: Vec<String>,
+///     #[default(3600)]
+///     expires_in: i64,
+/// }
+/// ```
+///
+/// | Written | By hand, with the derives of `pravel::serde` |
+/// |---|---|
+/// | `#[exclude]` on a field: never written | `#[serde(skip_serializing)]` |
+/// | `#[expose(name = "id")]` on a field or a variant | `#[serde(rename = "id")]` |
+/// | `#[default]`, `#[default(20)]` on a field that the JSON may lack | `#[serde(default)]`, `#[serde(default = "..")]` |
+/// | `#[flatten]` on a field | `#[serde(flatten)]` |
+/// | `camel_case`, `snake_case` or `lowercase` in the brackets | `#[serde(rename_all = "..")]` |
+/// | `forbid_non_whitelisted` in the brackets | `#[serde(deny_unknown_fields)]` |
+///
+/// - `#[serde(..)]` works beside them, for everything else.
+/// - What has an `#[exclude]` cannot be read back, unless the field has a `#[default]` too.
+/// - For macros of other crates, `schemars = path` derives `JsonSchema` of the crate schemars at that path.
+#[proc_macro_attribute]
+pub fn interface(arguments: TokenStream, item: TokenStream) -> TokenStream {
+    interface::expand(arguments.into(), item.into()).into()
 }
 
 /// Starts an application: runs `async fn main` on a multi-thread Tokio runtime. Every application needs it.
@@ -541,7 +624,7 @@ mod tests {
             super::controller::expand(quote!(version = ["1", VERSION_NEUTRAL]), controller, true),
             &mut found,
         );
-        collect_methods(super::module::expand(lists, class), &mut found);
+        collect_methods(super::module::expand(lists, class, true), &mut found);
         found.retain(|name| !name.starts_with("__pravel_"));
         assert_eq!(found, ALLOWED.map(str::to_owned).into());
     }

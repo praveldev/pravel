@@ -1,0 +1,5 @@
+error: `on_application_shutdown` takes at most the signal: `signal: Option<ShutdownSignal>`
+  --> tests/ui/hk_x4_two_parameters.rs:10:70
+   |
+10 |     async fn on_application_shutdown(signal: Option<ShutdownSignal>, url: String) -> Result<()> {
+   |                                                                      ^^^^^^^^^^^
