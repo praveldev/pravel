@@ -334,8 +334,6 @@ dependencies = [
  "pravel-auth",
  "pravel-testing",
  "pravel-validation",
- "serde",
- "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -529,8 +527,6 @@ dependencies = [
  "pravel",
  "pravel-cache",
  "pravel-testing",
- "serde",
- "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -543,8 +539,6 @@ dependencies = [
  "axum",
  "pravel",
  "pravel-testing",
- "serde",
- "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -696,8 +690,6 @@ dependencies = [
  "pravel",
  "pravel-cqrs",
  "pravel-testing",
- "serde",
- "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -995,8 +987,6 @@ version = "0.1.0"
 dependencies = [
  "pravel",
  "pravel-testing",
- "serde",
- "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -1104,7 +1094,6 @@ dependencies = [
  "pravel-event-emitter",
  "pravel-testing",
  "pravel-validation",
- "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -1279,7 +1268,6 @@ dependencies = [
  "pravel",
  "pravel-testing",
  "pravel-websockets",
- "serde_json",
  "tokio",
  "tokio-tungstenite",
  "tracing",
@@ -1395,7 +1383,6 @@ dependencies = [
  "pravel",
  "pravel-terminus",
  "pravel-testing",
- "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -1480,7 +1467,6 @@ dependencies = [
  "pravel-http-client",
  "pravel-testing",
  "pravel-validation",
- "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -2068,7 +2054,6 @@ dependencies = [
  "pravel",
  "pravel-testing",
  "pravel-validation",
- "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -2218,7 +2203,6 @@ dependencies = [
  "pravel-openapi",
  "pravel-testing",
  "pravel-validation",
- "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -2247,8 +2231,6 @@ dependencies = [
  "pravel-orm",
  "pravel-testing",
  "pravel-validation",
- "serde",
- "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -2494,7 +2476,7 @@ dependencies = [
 
 [[package]]
 name = "pravel"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "pravel-common",
  "pravel-core",
@@ -2505,8 +2487,8 @@ dependencies = [
 
 [[package]]
 name = "pravel-auth"
-version = "0.2.0"
-source = "git+https://github.com/praveldev/auth#9bb3f41aa04a5e86a6b55f0078129e813441d51e"
+version = "0.3.0"
+source = "git+https://github.com/praveldev/auth#bf7d893c229f8cd761bab413ca9436356194ee30"
 dependencies = [
  "argon2",
  "jsonwebtoken",
@@ -2519,8 +2501,8 @@ dependencies = [
 
 [[package]]
 name = "pravel-cache"
-version = "0.2.0"
-source = "git+https://github.com/praveldev/cache#eee4e5f3f03d95ad6312fa070ac7225037420d9a"
+version = "0.3.0"
+source = "git+https://github.com/praveldev/cache#233b2d5776d77df36b2008d157d4221851788a4d"
 dependencies = [
  "bytes",
  "http",
@@ -2534,7 +2516,7 @@ dependencies = [
 
 [[package]]
 name = "pravel-common"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "bytes",
  "futures-core",
@@ -2550,8 +2532,8 @@ dependencies = [
 
 [[package]]
 name = "pravel-config"
-version = "0.2.0"
-source = "git+https://github.com/praveldev/config#2f78b33869ba2def481cae4ed4d4c41e9b8bdbfe"
+version = "0.3.0"
+source = "git+https://github.com/praveldev/config#0e40c46ef3f863c5eda0d3d476c2bab3527ff733"
 dependencies = [
  "dotenv-ng",
  "pravel",
@@ -2563,8 +2545,8 @@ dependencies = [
 
 [[package]]
 name = "pravel-config-macros"
-version = "0.2.0"
-source = "git+https://github.com/praveldev/config#2f78b33869ba2def481cae4ed4d4c41e9b8bdbfe"
+version = "0.3.0"
+source = "git+https://github.com/praveldev/config#0e40c46ef3f863c5eda0d3d476c2bab3527ff733"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2573,7 +2555,7 @@ dependencies = [
 
 [[package]]
 name = "pravel-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "http",
  "pravel-common",
@@ -2585,8 +2567,8 @@ dependencies = [
 
 [[package]]
 name = "pravel-cqrs"
-version = "0.2.0"
-source = "git+https://github.com/praveldev/cqrs#bb0f26507b92755e5da28af5179d406e95c3d98e"
+version = "0.3.0"
+source = "git+https://github.com/praveldev/cqrs#801d8f4b041d5eb462a00458076d248d9cc2b173"
 dependencies = [
  "pravel",
  "tokio",
@@ -2595,8 +2577,8 @@ dependencies = [
 
 [[package]]
 name = "pravel-event-emitter"
-version = "0.2.0"
-source = "git+https://github.com/praveldev/event-emitter#501cf70ab5a15c51b2cbc1df0c5d142f9b578f4b"
+version = "0.3.0"
+source = "git+https://github.com/praveldev/event-emitter#c63deaadd2bd32389854583a7561cf473dec88b9"
 dependencies = [
  "pravel",
  "tokio",
@@ -2605,8 +2587,8 @@ dependencies = [
 
 [[package]]
 name = "pravel-http-client"
-version = "0.2.0"
-source = "git+https://github.com/praveldev/http-client#5cf55c7853279e31c6c2119f252bf950a9519b19"
+version = "0.3.0"
+source = "git+https://github.com/praveldev/http-client#db42a964a550a7f945350a2a6e474770dee226eb"
 dependencies = [
  "bytes",
  "http",
@@ -2623,7 +2605,7 @@ dependencies = [
 
 [[package]]
 name = "pravel-macros"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2632,7 +2614,7 @@ dependencies = [
 
 [[package]]
 name = "pravel-microservices"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "bytes",
  "pravel-common",
@@ -2645,8 +2627,8 @@ dependencies = [
 
 [[package]]
 name = "pravel-openapi"
-version = "0.2.0"
-source = "git+https://github.com/praveldev/openapi#fad0bc8af8daac78bc199d9192f20a4a0755079b"
+version = "0.3.0"
+source = "git+https://github.com/praveldev/openapi#4a735c74283e53702e531b3feef67cd4183a42bc"
 dependencies = [
  "pravel",
  "schemars",
@@ -2655,12 +2637,14 @@ dependencies = [
 
 [[package]]
 name = "pravel-orm"
-version = "0.2.0"
-source = "git+https://github.com/praveldev/orm#ca4b6d0429b67abf21024eca505785984b029879"
+version = "0.3.0"
+source = "git+https://github.com/praveldev/orm#95440c3beb93a9c151ffe11435205a6c63565936"
 dependencies = [
  "percent-encoding",
  "pravel",
+ "pravel-openapi",
  "pravel-orm-macros",
+ "schemars",
  "sea-orm",
  "sea-orm-migration",
  "sea-schema",
@@ -2672,8 +2656,8 @@ dependencies = [
 
 [[package]]
 name = "pravel-orm-macros"
-version = "0.2.0"
-source = "git+https://github.com/praveldev/orm#ca4b6d0429b67abf21024eca505785984b029879"
+version = "0.3.0"
+source = "git+https://github.com/praveldev/orm#95440c3beb93a9c151ffe11435205a6c63565936"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2682,7 +2666,7 @@ dependencies = [
 
 [[package]]
 name = "pravel-platform-axum"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "axum",
  "http",
@@ -2697,8 +2681,8 @@ dependencies = [
 
 [[package]]
 name = "pravel-queue"
-version = "0.2.0"
-source = "git+https://github.com/praveldev/queue#14c8b3413e610da5c6b44d585b53ee6fa4dc9920"
+version = "0.3.0"
+source = "git+https://github.com/praveldev/queue#d0f432537419e2c5b337b2bdca98db713885df69"
 dependencies = [
  "getrandom 0.3.4",
  "pravel",
@@ -2711,8 +2695,8 @@ dependencies = [
 
 [[package]]
 name = "pravel-schedule"
-version = "0.2.0"
-source = "git+https://github.com/praveldev/schedule#f71438bb4da524dc05c7b3878fd43a3ab414acdb"
+version = "0.3.0"
+source = "git+https://github.com/praveldev/schedule#f012b4f298ffac4d18c51faa668a75440c7bd4fe"
 dependencies = [
  "croner",
  "jiff",
@@ -2723,8 +2707,8 @@ dependencies = [
 
 [[package]]
 name = "pravel-terminus"
-version = "0.2.0"
-source = "git+https://github.com/praveldev/terminus#9bd52a1d8e24c8b0408faeeb58625648c323d6ce"
+version = "0.3.0"
+source = "git+https://github.com/praveldev/terminus#a31309645ec71760c955d1e088a1576c946500ff"
 dependencies = [
  "fs4",
  "http-body-util",
@@ -2740,7 +2724,7 @@ dependencies = [
 
 [[package]]
 name = "pravel-testing"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "axum",
  "pravel-common",
@@ -2755,8 +2739,8 @@ dependencies = [
 
 [[package]]
 name = "pravel-throttler"
-version = "0.2.0"
-source = "git+https://github.com/praveldev/throttler#d2e6542e1192ec40573b78adc05d1ba705cdc635"
+version = "0.3.0"
+source = "git+https://github.com/praveldev/throttler#6a6fe36a9bbb425af869a197995d963055c9a5b2"
 dependencies = [
  "ipnet",
  "pravel",
@@ -2767,22 +2751,22 @@ dependencies = [
 
 [[package]]
 name = "pravel-validation"
-version = "0.2.0"
-source = "git+https://github.com/praveldev/validation#f3d2695d6be6b1519d8bc8bafa3b72cce06dec09"
+version = "0.3.0"
+source = "git+https://github.com/praveldev/validation#67f3fba4d0144896dbef32a255d1954a766476da"
 dependencies = [
  "pravel",
+ "pravel-openapi",
  "pravel-validation-macros",
  "regex",
  "schemars",
- "serde",
  "tracing",
  "validator",
 ]
 
 [[package]]
 name = "pravel-validation-macros"
-version = "0.2.0"
-source = "git+https://github.com/praveldev/validation#f3d2695d6be6b1519d8bc8bafa3b72cce06dec09"
+version = "0.3.0"
+source = "git+https://github.com/praveldev/validation#67f3fba4d0144896dbef32a255d1954a766476da"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2792,8 +2776,8 @@ dependencies = [
 
 [[package]]
 name = "pravel-websockets"
-version = "0.2.0"
-source = "git+https://github.com/praveldev/websockets#914f4acdf0d5dd95ad579a1431b12cfef6948fb6"
+version = "0.3.0"
+source = "git+https://github.com/praveldev/websockets#e304e43b0d03b6924d47e44b7cb785be66541ec5"
 dependencies = [
  "axum",
  "futures-util",
@@ -2810,8 +2794,8 @@ dependencies = [
 
 [[package]]
 name = "pravel-websockets-macros"
-version = "0.2.0"
-source = "git+https://github.com/praveldev/websockets#914f4acdf0d5dd95ad579a1431b12cfef6948fb6"
+version = "0.3.0"
+source = "git+https://github.com/praveldev/websockets#e304e43b0d03b6924d47e44b7cb785be66541ec5"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2884,8 +2868,6 @@ dependencies = [
  "pravel-queue",
  "pravel-testing",
  "pravel-validation",
- "serde",
- "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -3099,8 +3081,6 @@ version = "0.1.0"
 dependencies = [
  "pravel",
  "pravel-testing",
- "serde",
- "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -3326,7 +3306,6 @@ dependencies = [
  "pravel-schedule",
  "pravel-testing",
  "pravel-validation",
- "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -3338,11 +3317,14 @@ version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ab508826f74a77ca9d5aba6ff19b522583ee3eaf28a19384ff3d0e5835fadf6e"
 dependencies = [
+ "chrono",
  "dyn-clone",
  "ref-cast",
+ "rust_decimal",
  "schemars_derive",
  "serde",
  "serde_json",
+ "uuid",
 ]
 
 [[package]]
@@ -3659,8 +3641,6 @@ version = "0.1.0"
 dependencies = [
  "pravel",
  "pravel-testing",
- "serde",
- "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -3728,8 +3708,6 @@ dependencies = [
  "pravel-testing",
  "pravel-throttler",
  "pravel-validation",
- "serde",
- "serde_json",
  "sqlx",
  "tokio",
  "tracing",
@@ -4020,8 +3998,6 @@ dependencies = [
  "futures-util",
  "pravel",
  "pravel-testing",
- "serde",
- "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -4175,7 +4151,6 @@ dependencies = [
  "pravel",
  "pravel-testing",
  "pravel-throttler",
- "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -4572,7 +4547,6 @@ dependencies = [
  "pravel-config",
  "pravel-testing",
  "pravel-validation",
- "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -5035,8 +5009,6 @@ dependencies = [
  "futures-util",
  "pravel",
  "pravel-websockets",
- "serde",
- "serde_json",
  "tokio",
  "tokio-tungstenite",
  "tracing",
