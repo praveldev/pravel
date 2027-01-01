@@ -71,7 +71,7 @@ What happens to a request is fixed too, and it is the order of NestJS:
 
 ![The path of a request: middleware, guards, interceptors, pipes, the handler, the interceptors in reverse order, the response. An error after the middleware goes to the nearest matching exception filter.](https://raw.githubusercontent.com/praveldev/pravel/main/assets/pipeline.png)
 
-> **Status: in development and not ready for production.** The code here is 0.3.0, and 0.2.0 is the version on crates.io. HTTP, the macros, configurable modules, custom decorators, middleware, versioning, event streams, request scope, microservices, `pravel-testing` and the CLI work. The counterparts of the NestJS packages are [repositories of their own](#extension-crates). The API may still change before 1.0: see the [changelog](CHANGELOG.md) and the [roadmap](#roadmap).
+> **Status: in development and not ready for production.** The version is 0.3.0. HTTP, the macros, configurable modules, custom decorators, middleware, versioning, event streams, request scope, microservices, `pravel-testing` and the CLI work. The counterparts of the NestJS packages are [repositories of their own](#extension-crates). The API may still change before 1.0: see the [changelog](CHANGELOG.md) and the [roadmap](#roadmap).
 
 ## Why I am building this
 
@@ -361,8 +361,8 @@ These do not exist, and will not, because they hide wiring from the compiler or 
 |---|---|---|
 | 0.1.0 | Everything in [Standard features](#standard-features): modules, the request pipeline, macros with tests for their compile errors, microservices over TCP, `pravel-testing` and the CLI. With it, the 16 [extension crates](#extension-crates) | Released |
 | 0.2.0 | A faster JSON body and fewer allocations; an application must be started by `#[pravel::main]`; limits on connections and on the body of a route; more generators, `check`, `info`, the commands for the database and Windows support in the CLI; desktop windows with [`pravel-app`](https://github.com/praveldev/app) | Released |
-| 0.3.0 | Less to write: `#[interface]` in place of serde, lifecycle hooks in the class, `#[global]` modules, rows that answer without a derive, `#[column]` and `find(condition)` in [`pravel-orm`](https://github.com/praveldev/orm) | Next |
-| 0.x | What real applications show to be missing or wrong. A minor version may break code; the [changelog](CHANGELOG.md) says how to change it | Later |
+| 0.3.0 | Less to write: `#[interface]` in place of serde, lifecycle hooks in the class, `#[global]` modules, rows that answer without a derive, `#[column]` and `find(condition)` in [`pravel-orm`](https://github.com/praveldev/orm) | Released |
+| 0.x | What real applications show to be missing or wrong. A minor version may break code; the [changelog](CHANGELOG.md) says how to change it | Next |
 | 1.0 | Stable API | Only once a real application runs well on pravel and the API has been stable across several 0.x releases |
 
 The extension crates each wrap an existing Rust library and live outside the core.
