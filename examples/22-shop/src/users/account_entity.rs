@@ -31,5 +31,6 @@ pub struct Account {
     #[exclude]
     pub password_hash: PasswordHash,
     /// What the account may do.
+    #[column(default = "customer")]
     pub role: Role,
 }

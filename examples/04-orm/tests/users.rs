@@ -25,6 +25,11 @@ async fn a_user_goes_through_crud() {
         .await
         .unwrap();
     assert_eq!(created.status, StatusCode::CREATED);
+    // `active` is not in the body: the default of its column fills it in.
+    assert_eq!(
+        created.json::<Value>().unwrap(),
+        json!({ "id": 1, "name": "Ada", "email": "ada@example.com", "active": true })
+    );
     let taken = agent.post("/users").json(body).send().await.unwrap();
     assert_eq!(taken.status, StatusCode::CONFLICT);
 
@@ -33,7 +38,7 @@ async fn a_user_goes_through_crud() {
     let all = agent.get("/users").send().await.unwrap();
     assert_eq!(
         all.json::<Value>().unwrap(),
-        json!([{ "id": 1, "name": "Ada L.", "email": "ada@example.com" }])
+        json!([{ "id": 1, "name": "Ada L.", "email": "ada@example.com", "active": true }])
     );
 
     let removed = agent.delete("/users/1").send().await.unwrap();

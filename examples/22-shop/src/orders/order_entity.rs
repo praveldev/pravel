@@ -12,6 +12,7 @@ pub struct Order {
     #[exclude]
     pub user_id: i64,
     /// `placed`, then `dispatched`.
+    #[column(default = "placed")]
     pub status: String,
     /// Where it goes.
     pub country: String,

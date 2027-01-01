@@ -10,8 +10,9 @@ use super::user_entity::user;
 #[derive(DeriveIntoActiveModel)]
 #[sea_orm(active_model = "user::ActiveModel")]
 pub struct CreateUserDto {
-    /// Name, not empty.
+    /// Name, not empty and as long as the column takes.
     #[is_not_empty]
+    #[max_length(80)]
     pub name: String,
     /// An email address.
     #[is_email]
@@ -23,7 +24,8 @@ pub struct CreateUserDto {
 #[derive(DeriveIntoActiveModel)]
 #[sea_orm(active_model = "user::ActiveModel")]
 pub struct UpdateUserDto {
-    /// New name, not empty.
+    /// New name, not empty and as long as the column takes.
     #[is_not_empty]
+    #[max_length(80)]
     pub name: String,
 }
